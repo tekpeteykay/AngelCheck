@@ -1,6 +1,7 @@
 import { getContent } from "@/lib/cms";
 import { NextResponse, after } from "next/server";
 import { sendSubmissionEmails } from "@/lib/email";
+import { pushToCrm } from "@/lib/crm";
 import { countFoundingCustomers, createPaymentLink, getPlan, insertEnquiry } from "@/lib/db";
 import { createCheckoutSession, isBookable } from "@/lib/checkout";
 import { checkCoverage } from "@/lib/coverage";
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       payload: { person_name: person_name || full_name, address_line, town, postcode, start_date, founding },
     };
     const enquiry = await insertEnquiry(record);
-    after(() => sendSubmissionEmails({ ...record, ref: enquiry.ref }));
+    after(() => Promise.all([sendSubmissionEmails({ ...record, ref: enquiry.ref }), pushToCrm(record)]));
     const link = await createPaymentLink({
       enquiry_id: enquiry.id,
       plan_id: plan.id,

@@ -1,6 +1,7 @@
 import { getContent } from "@/lib/cms";
 import { NextResponse, after } from "next/server";
 import { sendSubmissionEmails } from "@/lib/email";
+import { pushToCrm } from "@/lib/crm";
 import { insertEnquiry, type EnquiryType } from "@/lib/db";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
 import { clientIp, humanCheck, looksLikeBot, rateLimited } from "@/lib/spam";
@@ -135,7 +136,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
       payload,
     };
     const { ref } = await insertEnquiry(record);
-    after(() => sendSubmissionEmails({ ...record, ref }));
+    after(() => Promise.all([sendSubmissionEmails({ ...record, ref }), pushToCrm(record)]));
     return NextResponse.json({ ok: true, ref, message: thanks(type, content.forms.thanks) });
   } catch (e) {
     console.error("[forms]", e);

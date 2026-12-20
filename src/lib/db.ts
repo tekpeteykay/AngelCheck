@@ -115,7 +115,7 @@ export function liveWithoutDatabase() {
   return !!process.env.VERCEL && !sb();
 }
 
-const NO_DB_MESSAGE = "The database isn’t connected on the live site, so nothing can be saved. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel and redeploy.";
+export const NO_DB_MESSAGE = "The database isn’t connected on the live site, so nothing can be saved. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel and redeploy.";
 
 export function storageMode(): "supabase" | "local" {
   return sb() ? "supabase" : "local";
@@ -523,7 +523,7 @@ let bucketReady = false;
 async function ensureBucket(client: SupabaseClient) {
   if (bucketReady) return;
   const { data } = await client.storage.getBucket(BUCKET);
-  if (!data) await client.storage.createBucket(BUCKET, { public: true, fileSizeLimit: 10 * 1024 * 1024 });
+  if (!data) await client.storage.createBucket(BUCKET, { public: true, fileSizeLimit: 50 * 1024 * 1024 });
   bucketReady = true;
 }
 
@@ -540,6 +540,19 @@ export async function uploadMedia(name: string, bytes: Buffer, contentType: stri
   await fs.mkdir(localMediaDir, { recursive: true });
   await fs.writeFile(localMediaPath(name), bytes);
   return { name, url: `/api/media/${encodeURIComponent(name)}`, size: bytes.length, created_at: new Date().toISOString() };
+}
+
+/**
+ * A one-time address the browser can upload a large file (a film) to directly,
+ * so it never passes through the website's own servers. Null when Supabase isn't set up.
+ */
+export async function mediaUploadTicket(name: string): Promise<{ uploadUrl: string; url: string } | null> {
+  const client = sb();
+  if (!client) return null;
+  await ensureBucket(client);
+  const { data, error } = await client.storage.from(BUCKET).createSignedUploadUrl(name);
+  if (error || !data) throw new Error(error?.message || "Could not start the upload.");
+  return { uploadUrl: data.signedUrl, url: client.storage.from(BUCKET).getPublicUrl(name).data.publicUrl };
 }
 
 export async function listMedia(): Promise<MediaItem[]> {

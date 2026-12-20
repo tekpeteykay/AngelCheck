@@ -26,6 +26,7 @@ export const defaults = {
       keywords:
         "welfare checks Birmingham, welfare check service UK, wellbeing visits West Midlands, elderly companionship Birmingham, companionship services Dudley, someone to check on my elderly parents",
       shareImage: "/images/hero-1.jpg",
+      googleVerification: "",
     },
     contact: {
       emails: k.contacts.map((c) => ({ ...c })),
@@ -160,6 +161,19 @@ export const defaults = {
       tag: "Services",
       title: "Whatever the distance. Whatever the circumstances. We’re here to help.",
       lead: "Our flexible services are designed around individual needs, whether you require a single welfare visit, regular companionship or ongoing family reassurance.",
+    },
+    film: {
+      tag: "Our story",
+      title: "You cannot always be there. We can.",
+      text: "A short film about distance, connection and peace of mind.",
+      video: "",
+      videoMobile: "",
+      poster: "",
+      captions: "",
+      notice: "Fictional dramatisation with actors. App screens are illustrative until launch.",
+      playLabel: "Play film",
+      pauseLabel: "Pause film",
+      button: cta("Arrange a Visit", "/arrange-a-visit"),
     },
     audiences: { tag: "Who we support", title: "Because someone you love matters.", button: cta("Explore Our Services", "/services") },
     howItWorks: { tag: "How it works", title: "Reassurance made simple.", lead: "Five clear steps, from your first conversation to ongoing peace of mind.", button: cta("Let’s Get Started", "/arrange-a-visit") },

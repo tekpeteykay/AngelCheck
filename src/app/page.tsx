@@ -8,6 +8,7 @@ import { PlanCards } from "@/components/PlanCards";
 import { CoverageChecker } from "@/components/CoverageChecker";
 import { Faq } from "@/components/Faq";
 import { PhoneMockups } from "@/components/PhoneMockups";
+import { FilmPlayer } from "@/components/FilmPlayer";
 import { EmergencyBanner } from "@/components/Notices";
 import { Rich } from "@/components/Rich";
 import { ArrowCircle, Container, Cta, IconBadge, SectionHeading, Tag } from "@/components/ui";
@@ -120,6 +121,31 @@ export default async function HomePage() {
               ) : null}
             </Container>
           </div>
+        </section>
+      ) : null}
+
+      {on("film") && h.film.video ? (
+        <section className="py-20 sm:py-28">
+          <Container>
+            <Reveal>
+              <SectionHeading tag={h.film.tag} title={h.film.title} lead={h.film.text} />
+            </Reveal>
+            <Reveal delay={120} className="mt-12">
+              <FilmPlayer
+                video={h.film.video}
+                videoMobile={h.film.videoMobile}
+                poster={h.film.poster}
+                captions={h.film.captions}
+                title={h.film.title}
+                playLabel={h.film.playLabel}
+                pauseLabel={h.film.pauseLabel}
+              />
+            </Reveal>
+            <Reveal delay={240} className="mt-6 flex flex-col items-center gap-5 text-center">
+              {h.film.notice ? <p className="text-[13px] text-navy-900/60">{h.film.notice}</p> : null}
+              <Cta c={h.film.button} />
+            </Reveal>
+          </Container>
         </section>
       ) : null}
 

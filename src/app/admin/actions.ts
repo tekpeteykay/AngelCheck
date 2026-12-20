@@ -31,6 +31,9 @@ import {
   listCmsRevisions,
   listCmsRows,
   listMedia,
+  liveWithoutDatabase,
+  mediaUploadTicket,
+  NO_DB_MESSAGE,
   savePlan,
   saveCmsRow,
   updateAdminUser,
@@ -111,7 +114,7 @@ function refreshSite() {
   revalidatePath("/", "layout");
 }
 
-const IMAGE_OK = /^(\/(?!\/)|https:\/\/([a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/|images\.pexels\.com\/))/i;
+const MEDIA_OK = /^(\/(?!\/)|https:\/\/([a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/|images\.pexels\.com\/))/i;
 const LINK_OK = /^(\/|#|https?:\/\/|mailto:|tel:)/i;
 
 /** Keep image addresses to ones the site can show, and links to safe kinds. Bad values fall back to the default. */
@@ -128,7 +131,7 @@ function tidy(def: unknown, val: unknown, key = ""): unknown {
   if (typeof val === "string" && typeof def === "string") {
     const v = val.trim();
     const kind = fieldKind(key, def);
-    if (kind === "image" && v && !IMAGE_OK.test(v)) return def;
+    if ((kind === "image" || kind === "video" || kind === "captions") && v && !MEDIA_OK.test(v)) return def;
     if (kind === "link" && v && !LINK_OK.test(v)) return def;
     return val;
   }
@@ -208,6 +211,43 @@ export async function uploadImage(formData: FormData): Promise<{ ok: true; item:
     const item = await uploadMedia(name, Buffer.from(await file.arrayBuffer()), file.type);
     revalidatePath("/admin/media");
     return { ok: true, item };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Upload failed." };
+  }
+}
+
+const FILE_TYPES = {
+  video: { exts: ["mp4", "webm"], max: 50 * 1024 * 1024, error: "Please upload an MP4 or WebM film of 50 MB or less." },
+  captions: { exts: ["vtt"], max: 1024 * 1024, error: "Please upload a WebVTT captions file (.vtt) of 1 MB or less." },
+};
+
+/**
+ * Start uploading a film or captions file. With Supabase the browser sends the file straight to storage
+ * (films are too big to pass through the site); without it the file goes to the local admin upload route.
+ */
+export async function startFileUpload(
+  kind: "video" | "captions",
+  fileName: string,
+  size: number,
+): Promise<{ ok: true; mode: "direct"; uploadUrl: string; url: string } | { ok: true; mode: "local"; name: string } | { ok: false; error: string }> {
+  await requireAdmin();
+  const rule = FILE_TYPES[kind];
+  if (!rule) return { ok: false, error: "Unknown file type." };
+  const ext = (fileName.match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
+  if (!rule.exts.includes(ext) || !(size > 0) || size > rule.max) return { ok: false, error: rule.error };
+  const base =
+    fileName
+      .replace(/\.[^.]+$/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 50) || kind;
+  const name = `${base}-${Date.now().toString(36)}.${ext}`;
+  try {
+    const ticket = await mediaUploadTicket(name);
+    if (ticket) return { ok: true, mode: "direct", ...ticket };
+    if (liveWithoutDatabase()) return { ok: false, error: NO_DB_MESSAGE };
+    return { ok: true, mode: "local", name };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Upload failed." };
   }

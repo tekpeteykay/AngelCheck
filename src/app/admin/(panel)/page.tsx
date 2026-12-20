@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { listAdminUsers, listCmsRows, listEnquiries, listPaymentLinks, liveWithoutDatabase, recentCmsChanges, storageMode } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
+import { crmConfigured } from "@/lib/crm";
 import { stripe } from "@/lib/stripe";
 import { pageById, sectionLabel } from "@/lib/cms/schema";
 import { Glyph } from "../_components/AdminNav";
@@ -114,12 +115,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         </div>
       </section>
 
-      <section className={`${card} mt-6 grid gap-3 text-[14px] sm:grid-cols-3 lg:grid-cols-5`}>
+      <section className={`${card} mt-6 grid gap-3 text-[14px] sm:grid-cols-3 lg:grid-cols-6`}>
         <p><span className="text-navy-900/55">Content saved in</span><br /><strong>{storageMode() === "supabase" ? "Supabase database" : "Local file (Supabase keys not set)"}</strong></p>
         <p><span className="text-navy-900/55">Stripe payments</span><br /><strong>{stripeMode}</strong></p>
         <p><span className="text-navy-900/55">Team logins</span><br /><strong>{users.filter((u) => u.active).length} active</strong></p>
         <p><span className="text-navy-900/55">Emails</span><br /><strong>{emailConfigured() ? "On" : "Off (add RESEND_API_KEY + EMAIL_FROM)"}</strong></p>
         <p><span className="text-navy-900/55">Spam check</span><br /><strong>{process.env.TURNSTILE_SECRET_KEY && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? "Turnstile on" : "Basic (add Turnstile keys)"}</strong></p>
+        <p><span className="text-navy-900/55">HubSpot CRM</span><br /><strong>{crmConfigured() ? "On" : "Off (optional: HUBSPOT_ACCESS_TOKEN)"}</strong></p>
       </section>
     </div>
   );

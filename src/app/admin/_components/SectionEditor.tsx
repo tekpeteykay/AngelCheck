@@ -5,7 +5,7 @@ import { Icon, iconNames, type IconName } from "@/components/Icon";
 import { blankOf, templateOf } from "@/lib/cms/merge";
 import { choices, fieldKind, fieldLabel, itemTitle, sitePaths } from "@/lib/cms/schema";
 import type { CmsRevision } from "@/lib/db";
-import { resetSection, restoreRevision, saveSection, sectionHistory, type SaveResult } from "../actions";
+import { resetSection, restoreRevision, saveSection, sectionHistory, startFileUpload, type SaveResult } from "../actions";
 import { MediaLibrary } from "./MediaLibrary";
 
 type Json = unknown;
@@ -490,6 +490,8 @@ function Leaf({ k, def, val, path, onChange, ctx }: { k: string; def: Json; val:
       </div>,
     );
 
+  if (kind === "video" || kind === "captions") return wrap(<FileField id={id} kind={kind} value={str} onChange={onChange} />);
+
   if (kind === "link")
     return wrap(
       <>
@@ -505,4 +507,72 @@ function Leaf({ k, def, val, path, onChange, ctx }: { k: string; def: Json; val:
   if (kind === "textarea") return wrap(<AutoText id={id} value={str} onChange={onChange} />);
 
   return wrap(<input id={id} value={str} onChange={(e) => onChange(e.target.value)} className="field !py-2.5" />);
+}
+
+/** Upload field for a film (MP4/WebM) or a captions file (.vtt). Large films go straight to storage. */
+function FileField({ id, kind, value, onChange }: { id: string; kind: "video" | "captions"; value: string; onChange: (v: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const isVideo = kind === "video";
+
+  async function upload(file: File) {
+    setError(null);
+    setBusy("Starting upload…");
+    try {
+      const t = await startFileUpload(kind, file.name, file.size);
+      if (!t.ok) throw new Error(t.error);
+      setBusy(isVideo ? "Uploading film… this can take a minute" : "Uploading…");
+      if (t.mode === "direct") {
+        const body = new FormData();
+        body.append("cacheControl", "31536000");
+        body.append("", file);
+        const r = await fetch(t.uploadUrl, { method: "PUT", body, headers: { "x-upsert": "false" } });
+        if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "Upload failed. Please try again.");
+        onChange(t.url);
+      } else {
+        const r = await fetch(`/api/admin/upload?name=${encodeURIComponent(t.name)}`, { method: "POST", body: file });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Upload failed.");
+        onChange(j.url);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {isVideo && value ? (
+        <video src={value} controls preload="metadata" className="aspect-video w-full max-w-sm rounded-xl bg-navy-900" />
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="cursor-pointer rounded-full bg-navy-800 px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-navy-700">
+          {busy ? busy : value ? (isVideo ? "Replace film" : "Replace captions") : isVideo ? "Upload film" : "Upload captions"}
+          <input
+            type="file"
+            className="sr-only"
+            disabled={!!busy}
+            accept={isVideo ? "video/mp4,video/webm,.mp4,.webm" : ".vtt,text/vtt"}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) upload(f);
+            }}
+          />
+        </label>
+        {value ? (
+          <button type="button" onClick={() => onChange("")} className="cursor-pointer rounded-full border border-navy-900/15 px-4 py-2 text-[13.5px] font-semibold text-navy-900/70 hover:border-navy-900/40">
+            Remove
+          </button>
+        ) : null}
+      </div>
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} className="field !py-2 !text-[14px] text-navy-900/70" aria-label={isVideo ? "Film address" : "Captions address"} />
+      {error ? <p className="text-[13px] font-medium text-red-700">{error}</p> : null}
+      <p className="text-[12px] text-navy-900/50">
+        {isVideo ? "MP4 or WebM, up to 50 MB. Compress a 60 second film to about 1080p first." : "A WebVTT (.vtt) file. Most video editors and captioning tools can export one."}
+      </p>
+    </div>
+  );
 }

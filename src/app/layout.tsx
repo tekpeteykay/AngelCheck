@@ -41,6 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: seo.shareImage ? [{ url: seo.shareImage, alt: settings.brand.name }] : undefined,
     },
     twitter: { card: "summary_large_image" },
+    ...(seo.googleVerification?.trim() ? { verification: { google: seo.googleVerification.trim().replace(/^[\s\S]*content="([^"]+)"[\s\S]*$/, "$1") } } : {}),
   };
 }
 

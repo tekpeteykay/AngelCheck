@@ -2,8 +2,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import { localMediaPath } from "@/lib/db";
 
-// Serves images uploaded in the admin media library when Supabase Storage isn't set up (local use).
-const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif" };
+// Serves images, films and captions uploaded in the admin media library when Supabase Storage isn't set up (local use).
+const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".mp4": "video/mp4", ".webm": "video/webm", ".vtt": "text/vtt; charset=utf-8" };
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/media/[name]">) {
   const { name } = await ctx.params;

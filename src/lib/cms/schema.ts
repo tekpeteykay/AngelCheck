@@ -106,6 +106,7 @@ const sectionNames: Record<string, string> = {
   careers: "Careers application form",
   interest: "Register interest form",
   pages: "Legal pages",
+  film: "Promotional film",
 };
 
 export function sectionLabel(page: string, section: string) {
@@ -182,6 +183,13 @@ const fieldNames: Record<string, string> = {
   placesText: "Founding places text ({remaining} and {limit} are filled in)",
   coveredTitle: "Covered title ({district} and {area} are filled in)",
   notCoveredTitle: "Not covered title ({district} is filled in)",
+  googleVerification: "Google Search Console code (the content=\"…\" part of the HTML tag)",
+  video: "Film (MP4, landscape)",
+  videoMobile: "Phone version of the film (MP4, portrait, optional)",
+  poster: "Cover picture shown before the film plays",
+  captions: "Captions file (.vtt)",
+  playLabel: "Play button label (for screen readers)",
+  pauseLabel: "Pause button label (for screen readers)",
 };
 
 export function fieldLabel(key: string) {
@@ -194,7 +202,7 @@ export function humanize(key: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export type FieldKind = "text" | "textarea" | "image" | "link" | "icon" | "number" | "boolean" | "readonly" | "choice";
+export type FieldKind = "text" | "textarea" | "image" | "video" | "captions" | "link" | "icon" | "number" | "boolean" | "readonly" | "choice";
 
 /** Fields picked from a fixed set of choices. */
 export const choices: Record<string, string[]> = {
@@ -213,7 +221,9 @@ export function fieldKind(key: string, def: unknown): FieldKind {
   if (key === "icon") return "icon";
   if (choices[key]) return "choice";
   const v = typeof def === "string" ? def : "";
-  if (/^(image|photo|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
+  if (/^video\w*$/.test(key)) return "video";
+  if (key === "captions") return "captions";
+  if (/^(image|photo|poster|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
   if (/^(href|link|url)$/i.test(key)) return "link";
   if (v.length > 70 || v.includes("\n") || (LONG_KEYS.test(key) && (v.length > 40 || v === ""))) return "textarea";
   return "text";
@@ -264,7 +274,7 @@ export function flatten(content: Record<string, Record<string, unknown>>): FlatF
 /** Sections the website can hide. Others (menus, settings, labels) are always needed. */
 const hideable: Record<string, string> = {
   settings: "emergency scope",
-  home: "hero cards story services audiences howItWorks plans welfare international technology trust coverage faqs closing",
+  home: "hero cards story film services audiences howItWorks plans welfare international technology trust coverage faqs closing",
   about: "hero story vision mission values scope closing",
   howItWorks: "hero steps beforeVisit emergency",
   trust: "hero commitments people verified",
@@ -299,6 +309,7 @@ const sectionHelp: Record<string, string> = {
   "plans.cards": "Labels on the price cards. Plan names and prices themselves are under Plans & prices in the menu.",
   "forms.options": "The choices people pick from in the forms. Keep each “value” short and don’t change it for existing choices: it’s how requests are sorted in the admin.",
   "forms.thanks": "Shown after someone sends a form.",
+  "home.film": "The 45–60 second homepage film. This section only appears once a film is added. It never plays by itself or with sound unasked: visitors press play. Add a captions file so people can follow without sound.",
   "book.flow": "Every label, button and message in the online booking steps.",
 };
 
