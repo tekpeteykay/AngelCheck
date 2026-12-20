@@ -30,6 +30,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lets phones and other computers on your home/office Wi-Fi open the dev site
+  // (npm run dev -- -H 0.0.0.0, then http://192.168.x.x:3000). Development only.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*", "*.local"],
   turbopack: {
     rules: {
       "*.css": {

@@ -70,7 +70,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-GB" suppressHydrationWarning className={`${display.variable} ${text.variable} antialiased`}>
       <body className="flex min-h-svh flex-col">
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script
+          dangerouslySetInnerHTML={{
+            // Hide reveal sections until they animate in. If the page's scripts don't start within
+            // 3 seconds (slow phone, blocked script), show everything so nothing stays blank.
+            __html:
+              "var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!d.hasAttribute('data-reveal-ready'))d.classList.remove('js')},3000)",
+          }}
+        />
         <a href="#main" className="skip-link">
           Skip to content
         </a>
