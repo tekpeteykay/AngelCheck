@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
-import { getPlans, listEnquiries } from "@/lib/db";
+import { getPlans, listActivity, listEnquiries } from "@/lib/db";
 import { gbp } from "@/lib/pricing";
 import { makePaymentLink, setStatus } from "../../actions";
 import { Notice, PageTitle, param } from "../../_components/bits";
@@ -20,12 +20,12 @@ const typeLabels: Record<string, string> = {
 const statuses = ["new", "screening", "accepted", "declined", "closed"];
 
 export default async function Requests({ searchParams }: PageProps<"/admin/requests">) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const sp = await searchParams;
   const type = param(sp.type) ?? "all";
   const status = param(sp.status) ?? "all";
   const q = (param(sp.q) ?? "").trim().toLowerCase();
-  const [enquiries, plans] = await Promise.all([listEnquiries(), getPlans()]);
+  const [enquiries, plans, activity] = await Promise.all([listEnquiries(), getPlans(), listActivity({ limit: 1000 })]);
   const shown = enquiries.filter(
     (e) =>
       (type === "all" || e.type === type) &&
@@ -62,7 +62,7 @@ export default async function Requests({ searchParams }: PageProps<"/admin/reque
           </Link>
         ))}
       </div>
-      {shown.length === 0 ? <p className="mt-8 text-navy-900/60">Nothing here yet.</p> : null}
+      {shown.length === 0 ? <p className="mt-8 text-navy-900/70">Nothing here yet.</p> : null}
       <ul className="mt-6 space-y-3">
         {shown.map((e) => (
           <li key={e.id} className="rounded-[1.3rem] bg-white p-5 text-navy-900">
@@ -83,7 +83,7 @@ export default async function Requests({ searchParams }: PageProps<"/admin/reque
                 </p>
                 {e.message ? <p className="mt-3 max-w-3xl whitespace-pre-wrap rounded-xl bg-mist p-3 text-[14px]">{e.message}</p> : null}
                 {Object.keys(e.payload || {}).length ? (
-                  <p className="mt-2 text-[12.5px] text-navy-900/60">{Object.entries(e.payload).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}</p>
+                  <p className="mt-2 text-[12.5px] text-navy-900/70">{Object.entries(e.payload).map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}</p>
                 ) : null}
               </div>
               <form action={setStatus} className="flex items-center gap-2">
@@ -94,7 +94,21 @@ export default async function Requests({ searchParams }: PageProps<"/admin/reque
                 <button className="rounded-full bg-navy-800 px-4 py-2.5 text-[13px] font-semibold text-white">Update</button>
               </form>
             </div>
-            {["enquiry", "welfare", "booking"].includes(e.type) ? (
+            {activity.some((a) => a.target === e.id) ? (
+              <details className="mt-3 text-[12.5px] text-navy-900/70">
+                <summary className="cursor-pointer font-semibold">History</summary>
+                <ul className="mt-2 space-y-1">
+                  {activity
+                    .filter((a) => a.target === e.id)
+                    .map((a) => (
+                      <li key={a.id}>
+                        {new Date(a.at).toLocaleString("en-GB")} · {a.actor}: {a.action}
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            ) : null}
+            {me.role === "owner" && ["enquiry", "welfare", "booking"].includes(e.type) ? (
               <form action={makePaymentLink} className="mt-4 flex flex-wrap items-center gap-2 border-t border-navy-900/8 pt-4">
                 <input type="hidden" name="id" value={e.id} />
                 <span className="text-[13px] font-semibold">After screening, send a payment link:</span>

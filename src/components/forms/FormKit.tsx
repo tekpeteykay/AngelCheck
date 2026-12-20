@@ -84,7 +84,7 @@ export function Field({
         {required ? <span className="text-lime-600"> *</span> : <OptionalTag dark={dark} />}
       </label>
       {children}
-      {hint && !error ? <p className={cx("mt-1.5 text-[12.5px]", dark ? "text-white/55" : "text-navy-900/55")}>{hint}</p> : null}
+      {hint && !error ? <p className={cx("mt-1.5 text-[12.5px]", dark ? "text-white/55" : "text-navy-900/65")}>{hint}</p> : null}
       {error ? (
         <p id={`${name}-error`} className="mt-1.5 text-[13px] font-medium text-[#d2373c]">
           {error}
@@ -211,7 +211,7 @@ export function Success({ state, onReset, dark, children }: { state: Extract<Sub
       </span>
       <h3 className="mt-5 text-[26px] font-medium">{t.common.successTitle}</h3>
       <p className={cx("mt-3 max-w-xl leading-relaxed", dark ? "text-white/75" : "text-navy-900/70")}>{state.message}</p>
-      <p className={cx("mt-4 text-[14px]", dark ? "text-white/60" : "text-navy-900/55")}>
+      <p className={cx("mt-4 text-[14px]", dark ? "text-white/60" : "text-navy-900/65")}>
         {t.common.referenceLabel} <strong className={dark ? "text-lime-400" : "text-navy-800"}>{state.ref}</strong>
       </p>
       {children}
@@ -224,7 +224,7 @@ export function Success({ state, onReset, dark, children }: { state: Extract<Sub
 
 function OptionalTag({ dark }: { dark?: boolean }) {
   const t = useFormText();
-  return <span className={cx("font-normal", dark ? "text-white/50" : "text-navy-900/45")}> {t.common.optional}</span>;
+  return <span className={cx("font-normal", dark ? "text-white/50" : "text-navy-900/65")}> {t.common.optional}</span>;
 }
 
 function SendingText() {

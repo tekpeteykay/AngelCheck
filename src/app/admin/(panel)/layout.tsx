@@ -13,9 +13,14 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin/content", label: "Website content", icon: "pen" },
     { href: "/admin/requests", label: "Requests & bookings", icon: "inbox", badge: fresh },
     { href: "/admin/payments", label: "Payments", icon: "card" },
-    { href: "/admin/plans", label: "Plans & prices", icon: "tag" },
+    ...(me.role === "owner" ? [{ href: "/admin/plans", label: "Plans & prices", icon: "tag" }] : []),
     { href: "/admin/media", label: "Images", icon: "image" },
-    ...(me.role === "owner" ? [{ href: "/admin/users", label: "Team logins", icon: "people" }] : []),
+    ...(me.role === "owner"
+      ? [
+          { href: "/admin/users", label: "Team logins", icon: "people" },
+          { href: "/admin/privacy", label: "Privacy & backups", icon: "shield" },
+        ]
+      : []),
   ];
   return (
     <div className="flex min-h-svh flex-col bg-mist lg:flex-row">

@@ -41,7 +41,7 @@ export function ContentSearch({ fields, sections, pageLabels, children }: { fiel
   return (
     <div>
       <div className="relative">
-        <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-navy-900/45" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+        <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-navy-900/65" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="6.5" />
           <path d="m16 16 4 4" />
         </svg>
@@ -59,7 +59,7 @@ export function ContentSearch({ fields, sections, pageLabels, children }: { fiel
         <div className="mt-5 space-y-5">
           {results.secHits.length ? (
             <div>
-              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-navy-900/50">Sections</p>
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-navy-900/65">Sections</p>
               <div className="flex flex-wrap gap-2">
                 {results.secHits.map((s) => (
                   <Link key={s.page + s.section} href={`/admin/content/${s.page}?section=${s.section}`} className="rounded-full bg-white px-4 py-2 text-[14px] font-medium text-navy-900 hover:bg-lime-300">
@@ -70,7 +70,7 @@ export function ContentSearch({ fields, sections, pageLabels, children }: { fiel
             </div>
           ) : null}
           <div>
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-navy-900/50">
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-navy-900/65">
               {results.fieldHits.length ? `${results.fieldHits.length === 80 ? "80+" : results.fieldHits.length} matching fields` : "No matching text"}
             </p>
             <ul className="space-y-2">

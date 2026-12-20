@@ -14,6 +14,7 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
   const id = typeof sp.session_id === "string" ? sp.session_id : "";
   let ok = false;
   let email: string | null = null;
+  let billing: string | null = null;
   const demo = typeof sp.demo === "string" ? await getPaymentLink(sp.demo) : null;
   if (demo && demo.status === "paid") {
     ok = true;
@@ -27,6 +28,7 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
       ok = session.status === "complete";
       const token = session.metadata?.token || session.client_reference_id;
       // Also confirm here so local testing works without the webhook.
+      if (ok && token && session.customer) billing = `/billing/${token}`;
       if (ok && token && (session.payment_status === "paid" || session.payment_status === "no_payment_required")) {
         await updatePaymentLink(token, {
           status: "paid",
@@ -49,6 +51,11 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
           <p className="mt-6 font-display text-[24px] text-navy-900">{t.closing}</p>
           <div className="mt-8 flex justify-center gap-3">
             <Cta c={t.button} variant="navy" />
+            {billing ? (
+              <a href={billing} className="inline-flex h-12 items-center rounded-full border border-navy-900/20 px-6 text-[14.5px] font-semibold text-navy-900 hover:border-navy-900/50">
+                Manage billing
+              </a>
+            ) : null}
           </div>
         </Container>
       </section>

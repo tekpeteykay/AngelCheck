@@ -71,7 +71,7 @@ export default async function WelfarePage() {
                           <span className="font-medium text-navy-900">{p.name}</span>
                           <span className="font-display text-[20px] font-semibold text-navy-900">
                             {gbp(p.introPence ?? p.standardPence)}
-                            {p.introPence ? <span className="ml-2 text-[12px] font-normal text-navy-900/60">std {gbp(p.standardPence)}</span> : null}
+                            {p.introPence ? <span className="ml-2 text-[12px] font-normal text-navy-900/70">std {gbp(p.standardPence)}</span> : null}
                           </span>
                         </li>
                       ))}

@@ -63,7 +63,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy-900 text-lime-400"><Glyph name={t.icon} /></span>
             <span>
               <span className="block text-[26px] font-semibold leading-none text-navy-900">{t.value}</span>
-              <span className="text-[13.5px] text-navy-900/60">{t.label}</span>
+              <span className="text-[13.5px] text-navy-900/70">{t.label}</span>
             </span>
           </Link>
         ))}
@@ -72,13 +72,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <section className={card}>
           <h2 className="text-[18px] font-semibold text-navy-900">Newest requests</h2>
-          {enquiries.length === 0 ? <p className="mt-3 text-[14.5px] text-navy-900/60">Nothing yet. Requests from the website forms and online bookings appear here.</p> : null}
+          {enquiries.length === 0 ? <p className="mt-3 text-[14.5px] text-navy-900/70">Nothing yet. Requests from the website forms and online bookings appear here.</p> : null}
           <ul className="mt-3 divide-y divide-navy-900/8">
             {enquiries.slice(0, 6).map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-navy-900">{e.full_name || e.email}</p>
-                  <p className="text-[13px] text-navy-900/55">{e.type} · {e.ref} · {when(e.created_at)}</p>
+                  <p className="text-[13px] text-navy-900/65">{e.type} · {e.ref} · {when(e.created_at)}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${e.status === "new" ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/70"}`}>{e.status}</span>
               </li>
@@ -89,7 +89,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
 
         <section className={card}>
           <h2 className="text-[18px] font-semibold text-navy-900">Recent website changes</h2>
-          {changes.length === 0 ? <p className="mt-3 text-[14.5px] text-navy-900/60">No edits yet. Every save is listed here and can be undone.</p> : null}
+          {changes.length === 0 ? <p className="mt-3 text-[14.5px] text-navy-900/70">No edits yet. Every save is listed here and can be undone.</p> : null}
           <ul className="mt-3 space-y-2.5">
             {changes.map((c) => {
               const [page, section] = c.key.split(".");
@@ -97,7 +97,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
                 <li key={c.id}>
                   <Link href={`/admin/content/${page}?section=${section}`} className="block rounded-xl px-3 py-2 hover:bg-mist">
                     <p className="text-[14.5px] font-semibold text-navy-900">{pageById[page]?.label ?? page} › {sectionLabel(page, section)}</p>
-                    <p className="text-[12.5px] text-navy-900/55">{c.saved_by || "Someone"} · {when(c.saved_at)}{c.value === null ? " · reset" : c.hidden ? " · hidden" : ""}</p>
+                    <p className="text-[12.5px] text-navy-900/65">{c.saved_by || "Someone"} · {when(c.saved_at)}{c.value === null ? " · reset" : c.hidden ? " · hidden" : ""}</p>
                   </Link>
                 </li>
               );
@@ -116,12 +116,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
       </section>
 
       <section className={`${card} mt-6 grid gap-3 text-[14px] sm:grid-cols-3 lg:grid-cols-6`}>
-        <p><span className="text-navy-900/55">Content saved in</span><br /><strong>{storageMode() === "supabase" ? "Supabase database" : "Local file (Supabase keys not set)"}</strong></p>
-        <p><span className="text-navy-900/55">Stripe payments</span><br /><strong>{stripeMode}</strong></p>
-        <p><span className="text-navy-900/55">Team logins</span><br /><strong>{users.filter((u) => u.active).length} active</strong></p>
-        <p><span className="text-navy-900/55">Emails</span><br /><strong>{emailConfigured() ? "On" : "Off (add RESEND_API_KEY + EMAIL_FROM)"}</strong></p>
-        <p><span className="text-navy-900/55">Spam check</span><br /><strong>{process.env.TURNSTILE_SECRET_KEY && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? "Turnstile on" : "Basic (add Turnstile keys)"}</strong></p>
-        <p><span className="text-navy-900/55">HubSpot CRM</span><br /><strong>{crmConfigured() ? "On" : "Off (optional: HUBSPOT_ACCESS_TOKEN)"}</strong></p>
+        <p><span className="text-navy-900/65">Content saved in</span><br /><strong>{storageMode() === "supabase" ? "Supabase database" : "Local file (Supabase keys not set)"}</strong></p>
+        <p><span className="text-navy-900/65">Stripe payments</span><br /><strong>{stripeMode}</strong></p>
+        <p><span className="text-navy-900/65">Team logins</span><br /><strong>{users.filter((u) => u.active).length} active</strong></p>
+        <p><span className="text-navy-900/65">Emails</span><br /><strong>{emailConfigured() ? "On" : "Off (add RESEND_API_KEY + EMAIL_FROM)"}</strong></p>
+        <p><span className="text-navy-900/65">Spam check</span><br /><strong>{process.env.TURNSTILE_SECRET_KEY && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? "Turnstile on" : "Basic (add Turnstile keys)"}</strong></p>
+        <p><span className="text-navy-900/65">HubSpot CRM</span><br /><strong>{crmConfigured() ? "On" : "Off (optional: HUBSPOT_ACCESS_TOKEN)"}</strong></p>
       </section>
     </div>
   );

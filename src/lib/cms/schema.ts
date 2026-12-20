@@ -107,6 +107,7 @@ const sectionNames: Record<string, string> = {
   interest: "Register interest form",
   pages: "Legal pages",
   film: "Promotional film",
+  billing: "Billing page (/billing)",
 };
 
 export function sectionLabel(page: string, section: string) {
@@ -118,6 +119,7 @@ export function sectionLabel(page: string, section: string) {
   if (page === "notFound" && section === "page") return "Page not found (404)";
   if (page === "notFound" && section === "error") return "Error page (when something breaks)";
   if (page === "forms" && section === "welfare") return "Welfare check request form";
+  if (page === "settings" && section === "privacy") return "Privacy & data retention";
   return sectionNames[section] ?? humanize(section);
 }
 
@@ -185,6 +187,18 @@ const fieldNames: Record<string, string> = {
   notCoveredTitle: "Not covered title ({district} is filled in)",
   googleVerification: "Google Search Console code (the content=\"…\" part of the HTML tag)",
   video: "Film (MP4, landscape)",
+  paidSubject: "Payment confirmed: subject",
+  paidText: "Payment confirmed: message ({plan} is filled in)",
+  billingButton: "Billing page button",
+  billingNote: "Billing page note",
+  failedSubject: "Payment failed: subject",
+  failedText: "Payment failed: message ({plan} is filled in)",
+  linksSubject: "Billing links email: subject",
+  linksText: "Billing links email: message",
+  teamPaymentSubject: "Team payment alert subject ({event} and {name} are filled in)",
+  errorAlertsTo: "Send website error alerts to (email, leave empty to use the “All forms” address)",
+  retentionMonths: "Delete closed and declined requests after this many months (0 = never)",
+  noBilling: "Message when there is no billing page yet",
   videoMobile: "Phone version of the film (MP4, portrait, optional)",
   poster: "Cover picture shown before the film plays",
   captions: "Captions file (.vtt)",
@@ -309,6 +323,7 @@ const sectionHelp: Record<string, string> = {
   "plans.cards": "Labels on the price cards. Plan names and prices themselves are under Plans & prices in the menu.",
   "forms.options": "The choices people pick from in the forms. Keep each “value” short and don’t change it for existing choices: it’s how requests are sorted in the admin.",
   "forms.thanks": "Shown after someone sends a form.",
+  "settings.privacy": "How long requests are kept. Every night, closed and declined requests older than this are deleted automatically. Paid bookings are kept for the accounts.",
   "home.film": "The 45–60 second homepage film. This section only appears once a film is added. It never plays by itself or with sound unasked: visitors press play. Add a captions file so people can follow without sound.",
   "book.flow": "Every label, button and message in the online booking steps.",
 };

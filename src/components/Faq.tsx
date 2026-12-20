@@ -32,6 +32,7 @@ export function Faq({ items, idPrefix = "faq", startIndex = 0 }: { items: { q: s
             <h3>
               <button
                 type="button"
+                id={`${id}-button`}
                 aria-expanded={isOpen}
                 aria-controls={`${id}-panel`}
                 onClick={() => setOpen(isOpen ? null : n)}
@@ -43,7 +44,7 @@ export function Faq({ items, idPrefix = "faq", startIndex = 0 }: { items: { q: s
                 </span>
               </button>
             </h3>
-            <div id={`${id}-panel`} role="region" className={cx("grid transition-all duration-300", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+            <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-button`} inert={!isOpen} className={cx("grid transition-all duration-300", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
               <div className="overflow-hidden">
                 <p className="px-6 pb-6 text-[15.5px] leading-relaxed text-navy-900/70"><Rich text={f.a} /></p>
               </div>

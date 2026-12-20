@@ -172,7 +172,7 @@ export function SearchOverlay({
                         >
                           <span className="min-w-0">
                             <span className="block truncate text-[15px] font-semibold text-navy-900">{r.title}</span>
-                            <span className="block truncate text-[13px] text-navy-900/60">{r.excerpt}</span>
+                            <span className="block truncate text-[13px] text-navy-900/70">{r.excerpt}</span>
                           </span>
                           <Icon name="arrowUpRight" size={17} className="shrink-0 text-navy-700" />
                         </Link>

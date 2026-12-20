@@ -101,6 +101,19 @@ export const defaults = {
       resetSubject: "Reset your AngelCheck admin password",
       resetText: "We received a request to reset the password for your AngelCheck admin login. Use the button below within one hour. If you didn’t ask for this, you can ignore this email.",
       resetButton: "Choose a new password",
+      paidSubject: "Your AngelCheck payment is confirmed",
+      paidText: "Thank you. We’ve received your payment for **{plan}**. Our team will be in touch to confirm your first visit.",
+      billingButton: "Manage your billing",
+      billingNote: "You can update your card, see invoices or cancel at any time from your billing page.",
+      failedSubject: "Action needed: your AngelCheck payment didn’t go through",
+      failedText: "We couldn’t take your latest payment for **{plan}**. Please update your card using the button below so your visits can continue. If you need help, just reply to this email.",
+      linksSubject: "Your AngelCheck billing links",
+      linksText: "Here are the billing pages for your AngelCheck plans. Each link opens Stripe, our secure payment provider, where you can update your card, see invoices or cancel.",
+      teamPaymentSubject: "Payment update: {event} ({name})",
+      errorAlertsTo: "",
+    },
+    privacy: {
+      retentionMonths: 24,
     },
     cookies: {
       title: "Your cookie choices",
@@ -457,6 +470,15 @@ export const defaults = {
 
   checkout: {
     page: { tag: "Secure checkout", title: "Confirm your AngelCheck service.", paidTitle: "Payment complete.", button: "Continue to secure payment", cancelled: "Checkout was cancelled. You can try again whenever you’re ready." },
+    billing: {
+      tag: "Billing",
+      title: "Manage your AngelCheck billing.",
+      lead: "Update your card, see invoices or cancel a plan. Enter the email you paid with and we’ll send you a secure link.",
+      emailLabel: "Email you paid with",
+      button: "Send my billing link",
+      sent: "If we have a paid plan for that email, a billing link is on its way. Please check your inbox (and spam folder).",
+      noBilling: "This payment doesn’t have a billing page yet. If you’ve just paid, try again in a few minutes, or contact us.",
+    },
     success: { tag: "Thank you", title: "Welcome to AngelCheck.", pendingTitle: "We’re confirming your payment.", text: "Your payment was successful. Our team will be in touch to confirm your first visit.", closing: "Every visit has a purpose. Every connection has meaning. Every person matters.", button: cta("Back to Home", "/") },
   },
 

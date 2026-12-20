@@ -29,7 +29,7 @@ export default async function ContentHome({ searchParams }: PageProps<"/admin/co
         {param(sp.hidden) || hidden.length ? (
           <section className={`${card} mb-6`}>
             <h2 className="text-[17px] font-semibold text-navy-900">Hidden sections ({hidden.length})</h2>
-            {hidden.length === 0 ? <p className="mt-2 text-[14.5px] text-navy-900/60">Nothing is hidden. Use the switch next to any section to hide it from the website.</p> : null}
+            {hidden.length === 0 ? <p className="mt-2 text-[14.5px] text-navy-900/70">Nothing is hidden. Use the switch next to any section to hide it from the website.</p> : null}
             <div className="mt-3 flex flex-wrap gap-2">
               {hidden.map((r) => {
                 const [p, s] = r.key.split(".");
@@ -44,7 +44,7 @@ export default async function ContentHome({ searchParams }: PageProps<"/admin/co
         ) : null}
         {groups.map((g) => (
           <section key={g} className="mb-8">
-            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.14em] text-navy-900/50">{g}</h2>
+            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.14em] text-navy-900/65">{g}</h2>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {pages
                 .filter((p) => p.group === g)
@@ -56,7 +56,7 @@ export default async function ContentHome({ searchParams }: PageProps<"/admin/co
                         <h3 className="text-[18px] font-semibold text-navy-900">{p.label}</h3>
                         {edited.has(p.id) ? <span className="rounded-full bg-lime-300 px-2.5 py-0.5 text-[11.5px] font-semibold text-navy-900">Edited</span> : null}
                       </div>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-navy-900/60">{p.blurb}</p>
+                      <p className="mt-1.5 text-[14px] leading-relaxed text-navy-900/70">{p.blurb}</p>
                       <p className="mt-3 text-[13px] font-semibold text-navy-700">{count} sections →</p>
                     </Link>
                   );

@@ -31,6 +31,9 @@ import {
   listCmsRevisions,
   listCmsRows,
   listMedia,
+  erasePerson,
+  logActivity,
+  purgeOldEnquiries,
   liveWithoutDatabase,
   mediaUploadTicket,
   NO_DB_MESSAGE,
@@ -45,10 +48,12 @@ import {
   type MediaItem,
 } from "@/lib/db";
 import { defaults } from "@/lib/cms/defaults";
+import { getContent } from "@/lib/cms";
 import { mergeValue, templateOf } from "@/lib/cms/merge";
 import { fieldKind } from "@/lib/cms/schema";
 import { rateLimited } from "@/lib/spam";
 import { sendPasswordReset } from "@/lib/email";
+import { newTotpSecret, verifyTotp } from "@/lib/totp";
 
 // ---------- sign in ----------
 
@@ -57,14 +62,21 @@ export async function login(formData: FormData) {
   if (await rateLimited(ip, 10, 15 * 60 * 1000, "login")) redirect("/admin/login?error=wait");
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
+  const code = String(formData.get("code") || "");
   if (email === OWNER_LOGIN) {
     if (!masterPasswordMatches(password)) redirect("/admin/login?error=1");
+    // Once a named owner uses two-step login, the shared master password stops working
+    // (set ADMIN_ALLOW_MASTER=1 in the server settings to get back in if every owner loses their phone).
+    if (process.env.ADMIN_ALLOW_MASTER !== "1" && (await listAdminUsers()).some((u) => u.role === "owner" && u.active && u.totp_enabled))
+      redirect("/admin/login?error=master-off");
     await startSession(OWNER_LOGIN, "owner");
     redirect("/admin");
   }
   const user = email ? await getAdminUserByEmail(email) : null;
   if (!user || !user.active || !verifyPassword(password, user.password_hash)) redirect("/admin/login?error=1");
+  if (user.totp_enabled && user.totp_secret && !verifyTotp(user.totp_secret, code)) redirect(`/admin/login?error=${code ? "code" : "need-code"}`);
   await updateAdminUser(user.id, { last_login_at: new Date().toISOString() });
+  await logActivity(user.name || user.email, "Signed in");
   await startSession(user.id, user.role);
   redirect("/admin");
 }
@@ -267,18 +279,22 @@ export async function removeImage(name: string) {
 
 // ---------- requests & payments ----------
 
+const who = (me: { name: string; email: string }) => me.name || me.email;
+
 export async function setStatus(formData: FormData) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id"));
   const status = String(formData.get("status")) as EnquiryStatus;
   if (!["new", "screening", "accepted", "declined", "closed"].includes(status)) return;
   await updateEnquiryStatus(id, status);
+  await logActivity(who(me), `Status changed to ${status}`, id);
   revalidatePath("/admin/requests");
   revalidatePath("/admin");
 }
 
 export async function makePaymentLink(formData: FormData) {
-  await requireAdmin();
+  // Only owners can ask customers for money.
+  const me = await requireAdmin("owner");
   const id = String(formData.get("id"));
   const planId = String(formData.get("plan_id"));
   const founding = formData.get("founding") === "on";
@@ -294,13 +310,15 @@ export async function makePaymentLink(formData: FormData) {
     customer_name: enquiry.full_name,
     founding_offer: founding,
   });
+  await logActivity(who(me), `Payment link created for ${plan.name}${founding ? " (founding offer)" : ""}`, enquiry.id);
   redirect(`/admin/payments?created=${link.token}`);
 }
 
 // ---------- plans & prices ----------
 
 export async function updatePlan(formData: FormData) {
-  await requireAdmin();
+  // Prices are owner-only.
+  const me = await requireAdmin("owner");
   const id = String(formData.get("id"));
   const plan = await getPlan(id);
   if (!plan) return;
@@ -329,6 +347,8 @@ export async function updatePlan(formData: FormData) {
     highlight: formData.get("highlight") === "on",
     sort: Number.isFinite(sort) && formData.get("sort") !== "" ? sort : plan.sort,
   });
+  updateTag("plans");
+  await logActivity(who(me), `Plan updated: ${plan.name}`, `plan:${id}`, { standard: standard, intro: intro && intro < standard ? intro : null, was: { standard: plan.standardPence, intro: plan.introPence } });
   revalidatePath("/", "layout");
   redirect("/admin/plans?saved=" + encodeURIComponent(id));
 }
@@ -336,7 +356,7 @@ export async function updatePlan(formData: FormData) {
 // ---------- team logins ----------
 
 export async function createUser(formData: FormData) {
-  await requireAdmin("owner");
+  const me = await requireAdmin("owner");
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const name = String(formData.get("name") || "").trim().slice(0, 80);
   const role = (formData.get("role") === "owner" ? "owner" : "editor") as AdminRole;
@@ -346,6 +366,7 @@ export async function createUser(formData: FormData) {
   if (problem) redirect("/admin/users?error=" + encodeURIComponent(problem));
   if (await getAdminUserByEmail(email)) redirect("/admin/users?error=" + encodeURIComponent("That email already has a login."));
   await createAdminUser({ email, name, role, password_hash: hashPassword(password) });
+  await logActivity(who(me), `Login created (${role})`, email);
   revalidatePath("/admin/users");
   redirect("/admin/users?saved=" + encodeURIComponent(`Login created for ${name}.`));
 }
@@ -364,6 +385,7 @@ export async function updateUser(formData: FormData) {
   const name = String(formData.get("name") || user.name).trim().slice(0, 80);
   if (user.id === me.id && (!active || role !== "owner")) redirect("/admin/users?error=" + encodeURIComponent("You can’t remove your own owner access."));
   await updateAdminUser(id, { role, active, name });
+  await logActivity(who(me), `Login updated: ${role}${active ? "" : ", turned off"}`, user.email);
   revalidatePath("/admin/users");
   redirect("/admin/users?saved=" + encodeURIComponent(`Saved ${name}.`));
 }
@@ -386,6 +408,7 @@ export async function removeUser(formData: FormData) {
   if (user?.role === "owner" && (await ownersLeft(id)) === 0 && !me.master)
     redirect("/admin/users?error=" + encodeURIComponent("Keep at least one owner login."));
   await deleteAdminUser(id);
+  await logActivity(who(me), "Login deleted", user?.email ?? id);
   revalidatePath("/admin/users");
   redirect("/admin/users?saved=" + encodeURIComponent("Login deleted."));
 }
@@ -400,5 +423,67 @@ export async function changeMyPassword(formData: FormData) {
   const problem = passwordProblem(next);
   if (problem) redirect("/admin/account?error=" + encodeURIComponent(problem));
   await updateAdminUser(me.id, { password_hash: hashPassword(next) });
-  redirect("/admin/account?saved=1");
+  redirect("/admin/account?saved=" + encodeURIComponent("Password changed."));
+}
+
+// ---------- privacy (GDPR) ----------
+
+/** Erase everything about one person. Payments are kept for the accounts but their name and email are removed. */
+export async function erasePersonAction(formData: FormData) {
+  const me = await requireAdmin("owner");
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  if (!/@/.test(email)) redirect("/admin/privacy?error=" + encodeURIComponent("Enter the person’s email."));
+  if (formData.get("confirm") !== "on") redirect(`/admin/privacy?email=${encodeURIComponent(email)}&error=${encodeURIComponent("Tick the box to confirm the erasure.")}`);
+  const n = await erasePerson(email);
+  await logActivity(who(me), `Erased a person’s data (${n.enquiries} requests, ${n.payments} payments anonymised)`, "privacy");
+  revalidatePath("/admin", "layout");
+  redirect("/admin/privacy?saved=" + encodeURIComponent(`Erased: ${n.enquiries} requests deleted, ${n.payments} payment records anonymised.`));
+}
+
+export async function runCleanupNow() {
+  const me = await requireAdmin("owner");
+  const months = Number((await getContent()).settings.privacy.retentionMonths) || 0;
+  const n = await purgeOldEnquiries(months);
+  await logActivity(who(me), `Clean-up run: ${n} old requests deleted`, "privacy");
+  redirect("/admin/privacy?saved=" + encodeURIComponent(months ? `${n} closed or declined requests older than ${months} months deleted.` : "Automatic deletion is off (0 months)."));
+}
+
+// ---------- two-step login ----------
+
+export async function startTwoStep() {
+  const me = await requireAdmin();
+  if (me.master) redirect("/admin/account");
+  await updateAdminUser(me.id, { totp_secret: newTotpSecret(), totp_enabled: false });
+  redirect("/admin/account?setup=1");
+}
+
+export async function confirmTwoStep(formData: FormData) {
+  const me = await requireAdmin();
+  const user = me.master ? null : await getAdminUser(me.id);
+  if (!user?.totp_secret) redirect("/admin/account");
+  if (!verifyTotp(user.totp_secret, String(formData.get("code") || ""))) redirect("/admin/account?setup=1&error=" + encodeURIComponent("That code didn’t match. Check your phone’s time is set automatically and try the newest code."));
+  await updateAdminUser(user.id, { totp_enabled: true });
+  await logActivity(who(me), "Turned on two-step login");
+  redirect("/admin/account?saved=" + encodeURIComponent("Two-step login is on. You’ll need a code from your app each time you sign in."));
+}
+
+export async function turnOffTwoStep(formData: FormData) {
+  const me = await requireAdmin();
+  const user = me.master ? null : await getAdminUser(me.id);
+  if (!user?.totp_secret || !user.totp_enabled) redirect("/admin/account");
+  if (!verifyTotp(user.totp_secret, String(formData.get("code") || ""))) redirect("/admin/account?error=" + encodeURIComponent("That code didn’t match."));
+  await updateAdminUser(user.id, { totp_enabled: false, totp_secret: null });
+  await logActivity(who(me), "Turned off two-step login");
+  redirect("/admin/account?saved=" + encodeURIComponent("Two-step login is off."));
+}
+
+/** Owners can turn off another person’s two-step login if they lose their phone. */
+export async function resetUserTwoStep(formData: FormData) {
+  const me = await requireAdmin("owner");
+  const id = String(formData.get("id"));
+  const user = await getAdminUser(id);
+  if (!user) redirect("/admin/users");
+  await updateAdminUser(id, { totp_enabled: false, totp_secret: null });
+  await logActivity(who(me), "Turned off two-step login for a team member", user.email);
+  redirect("/admin/users?saved=" + encodeURIComponent(`Two-step login turned off for ${user.name}. Ask them to set it up again.`));
 }

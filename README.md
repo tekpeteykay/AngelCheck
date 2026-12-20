@@ -44,7 +44,7 @@ Optional: set `ADMIN_SESSION_SECRET` (any long random text) so sign-ins don't de
 ## Connect Supabase
 
 1. Create a project at supabase.com.
-2. Open the SQL editor and run `supabase/migrations/0001_init.sql`. It creates the tables and seeds all plans and prices. Then run `supabase/migrations/0002_bookings.sql` (online bookings) `supabase/migrations/0003_cms.sql` (website content, history, team logins and the image bucket) and `supabase/migrations/0004_rate_limits.sql` (spam and sign-in attempt limits). Run only the ones you haven't run yet.
+2. Open the SQL editor and run `supabase/migrations/0001_init.sql`. It creates the tables and seeds all plans and prices. Then run `supabase/migrations/0002_bookings.sql` (online bookings) `supabase/migrations/0003_cms.sql` (website content, history, team logins and the image bucket) `supabase/migrations/0004_rate_limits.sql` (spam and sign-in attempt limits), `0005_media_films.sql` (homepage film uploads) and `0006_launch_safety.sql` (payment problems, founding-place reservations, activity log, two-step login). Run only the ones you haven't run yet.
 3. In Project Settings → API, copy the Project URL and the `service_role` key into `.env.local` as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 4. Restart `npm run dev`. The admin sidebar will say "Saving to: Supabase".
 
@@ -78,7 +78,7 @@ How payments work:
 - The founding customer offer (first 50 customers) is applied as a Stripe coupon for the first 3 months, then the standard rate applies automatically.
 - One-off visits and welfare checks are single payments.
 - The success page confirms the payment. For production, also add a webhook:
-  `stripe listen --forward-to localhost:3000/api/stripe/webhook` locally, or in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `customer.subscription.deleted`, and set `STRIPE_WEBHOOK_SECRET`.
+  `stripe listen --forward-to localhost:3000/api/stripe/webhook` locally, or in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted` and `charge.refunded`, and set `STRIPE_WEBHOOK_SECRET`.
 
 ## Deploy to Vercel
 
@@ -95,9 +95,22 @@ The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs 
    - Later: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_GA_ID`
 3. Click **Deploy**. Every push to `main` redeploys automatically.
 4. Custom domain: Project → Settings → Domains → add the domain and follow the DNS steps.
-5. Stripe webhook (when you add keys): in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `customer.subscription.deleted`, then put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy.
+5. Stripe webhook (when you add keys): in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted` and `charge.refunded`, then put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy. Also turn on the **Customer portal** (Stripe → Settings → Billing → Customer portal): customers reach it from /billing to update their card, see invoices or cancel.
+6. `CRON_SECRET`: any long random text. Vercel then runs the nightly clean-up in `vercel.json` (deletes closed and declined requests after the months set in the CMS).
 
 On the live site the "Test payment" button never appears. Until a Stripe key is added, checkout says online payment isn't switched on yet.
+
+## Safety features
+
+- **Payments:** failed renewals, refunds, abandoned checkouts and cancellations update /admin → Payments and email the bookings team. Customers get a billing link (update card, invoices, cancel) by email and at **/billing**.
+- **Founding places** are claimed one at a time in the database and held for 35 minutes while the customer pays, so the last place can't be sold twice.
+- **Roles:** only owners can change prices, send payment links, manage logins and use Privacy & backups.
+- **Two-step login:** each person can turn it on under My account. Once a named owner uses it, the shared master password stops working (set `ADMIN_ALLOW_MASTER=1` to get back in if needed).
+- **Privacy & backups** (owners): find, download or erase a person's data; download a full backup; see the activity log.
+- **Weekly encrypted backup:** `.github/workflows/backup.yml`. Add the GitHub secrets `SUPABASE_DB_URL` (Supabase → Connect → Session pooler string) and `BACKUP_PASSPHRASE`.
+- **Error alerts:** server errors on the live site email the team (Settings → Emails → error alerts address; needs Resend).
+- **Uptime:** point a monitor such as UptimeRobot at `https://YOUR-DOMAIN/api/health`.
+- **Security headers** (CSP, HSTS, no framing) are set in `next.config.ts`. Add any new outside service there.
 
 ## Where to edit things
 

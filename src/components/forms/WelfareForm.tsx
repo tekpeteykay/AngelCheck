@@ -92,7 +92,7 @@ export function WelfareForm() {
                   <input type="radio" name="priority" value={o.v} defaultChecked={n === 0} className="peer sr-only" />
                   <span className="block rounded-2xl border-[1.5px] border-navy-800/15 bg-white p-4 transition peer-checked:border-navy-800 peer-checked:shadow-[0_0_0_4px_rgba(181,230,24,0.45)] peer-focus-visible:ring-4 peer-focus-visible:ring-lime-400/50">
                     <span className="block font-semibold text-navy-900">{o.t}</span>
-                    <span className="mt-1 block text-[13px] text-navy-900/60">{o.d}</span>
+                    <span className="mt-1 block text-[13px] text-navy-900/70">{o.d}</span>
                   </span>
                 </label>
               ))}

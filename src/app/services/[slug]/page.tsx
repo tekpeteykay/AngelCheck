@@ -156,7 +156,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
                 </Link>
               ))}
             </div>
-            {d.others.note ? <p className="mt-6 flex items-center gap-2 text-[14px] text-navy-900/60"><Icon name="halo" size={18} /> {d.others.note}</p> : null}
+            {d.others.note ? <p className="mt-6 flex items-center gap-2 text-[14px] text-navy-900/70"><Icon name="halo" size={18} /> {d.others.note}</p> : null}
           </Container>
         </section>
       ) : null}

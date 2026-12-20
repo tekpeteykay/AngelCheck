@@ -142,3 +142,112 @@ export async function sendPasswordReset(to: string, name: string, link: string) 
   );
   return send({ to: [to], subject: s.resetSubject, html, text: `${plain(s.resetText)}\n\n${link}` });
 }
+
+const button = (href: string, label: string) =>
+  `<p style="margin:20px 0 0"><a href="${esc(href)}" style="display:inline-block;background:#b5e618;color:#081540;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${esc(label)}</a></p>`;
+
+/** Team addresses for a form, falling back to the “All forms” address. */
+async function teamAddresses(form: string) {
+  const s = (await getContent()).settings.emails;
+  return [...new Set(s.alerts.filter((a) => a.to && (a.form === "All forms" || a.form === form)).map((a) => a.to.trim()))].filter((x) => /@/.test(x));
+}
+
+/** Customer email after a payment, with their billing page link. Never throws. */
+export async function sendPaymentConfirmation(to: string, name: string, plan: string, billingUrl: string | null) {
+  try {
+    const c = await getContent();
+    const s = c.settings.emails;
+    const base = siteBase();
+    const vars = { name: name || to, plan, form: "", ref: "" };
+    const body = [fill(s.greeting, vars), fill(s.paidText, vars), billingUrl ? s.billingNote : "", s.signoff].filter(Boolean);
+    await send({
+      to: [to],
+      subject: s.paidSubject,
+      html: layout(body.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + (billingUrl ? button(billingUrl, s.billingButton) : ""), rich(s.footerNote, base)),
+      text: [...body, billingUrl ?? "", s.footerNote].filter(Boolean).map(plain).join("\n\n"),
+      replyTo: c.settings.contact.emails[0]?.email,
+    });
+  } catch (e) {
+    console.error("[email] payment confirmation failed", e);
+  }
+}
+
+/** Customer email when a renewal payment fails, with the link to update their card. Never throws. */
+export async function sendPaymentFailed(to: string, name: string, plan: string, billingUrl: string | null) {
+  try {
+    const c = await getContent();
+    const s = c.settings.emails;
+    const base = siteBase();
+    const vars = { name: name || to, plan, form: "", ref: "" };
+    const body = [fill(s.greeting, vars), fill(s.failedText, vars), s.signoff];
+    await send({
+      to: [to],
+      subject: s.failedSubject,
+      html: layout(body.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + (billingUrl ? button(billingUrl, s.billingButton) : ""), rich(s.footerNote, base)),
+      text: [...body, billingUrl ?? ""].filter(Boolean).map(plain).join("\n\n"),
+      replyTo: c.settings.contact.emails[0]?.email,
+    });
+  } catch (e) {
+    console.error("[email] payment failed email failed", e);
+  }
+}
+
+/** Sends a customer the billing pages for their paid plans (from the /billing form). Never throws. */
+export async function sendBillingLinks(to: string, links: { plan: string; url: string }[]) {
+  try {
+    const c = await getContent();
+    const s = c.settings.emails;
+    const base = siteBase();
+    await send({
+      to: [to],
+      subject: s.linksSubject,
+      html: layout(
+        `<p style="margin:0 0 14px">${rich(s.linksText, base)}</p>` + links.map((l) => `<p style="margin:0 0 6px;font-weight:bold">${esc(l.plan)}</p>${button(l.url, s.billingButton)}`).join('<div style="height:14px"></div>'),
+        rich(s.footerNote, base),
+      ),
+      text: [plain(s.linksText), ...links.map((l) => `${l.plan}: ${l.url}`)].join("\n\n"),
+      replyTo: c.settings.contact.emails[0]?.email,
+    });
+  } catch (e) {
+    console.error("[email] billing links failed", e);
+  }
+}
+
+/** Alerts the bookings team about a payment event (paid, failed, refunded, cancelled…). Never throws. */
+export async function sendPaymentAlert(event: string, rows: [string, string | null | undefined][]) {
+  try {
+    const s = (await getContent()).settings.emails;
+    const to = await teamAddresses("Online booking");
+    if (!to.length) return;
+    const name = rows.find(([k]) => k === "Customer")?.[1] || "customer";
+    const subject = fill(s.teamPaymentSubject, { event, name, form: "", ref: "" });
+    const filled = rows.filter(([, v]) => v);
+    const html = layout(
+      `<p style="margin:0 0 16px;font-size:18px;font-weight:bold">${esc(subject)}</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px">${filled.map(([k, v]) => `<tr><td style="padding:6px 10px 6px 0;color:#5b6480;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0">${esc(String(v))}</td></tr>`).join("")}</table>
+<p style="margin:20px 0 0"><a href="${siteBase()}/admin/payments" style="display:inline-block;background:#0c1f5b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Open payments</a></p>`,
+      "Sent by the AngelCheck website.",
+    );
+    await send({ to, subject, html, text: filled.map(([k, v]) => `${k}: ${v}`).join("\n") });
+  } catch (e) {
+    console.error("[email] payment alert failed", e);
+  }
+}
+
+/** Tells the team the website hit an error. Never throws. */
+export async function sendErrorAlert(summary: string, rows: [string, string][]) {
+  try {
+    const s = (await getContent()).settings.emails;
+    const to = s.errorAlertsTo?.trim() && /@/.test(s.errorAlertsTo) ? [s.errorAlertsTo.trim()] : await teamAddresses("All forms");
+    if (!to.length) return;
+    const html = layout(
+      `<p style="margin:0 0 12px;font-size:18px;font-weight:bold">The website hit an error</p><p style="margin:0 0 16px">${esc(summary)}</p>
+<table style="width:100%;border-collapse:collapse;font-size:13px">${rows.map(([k, v]) => `<tr><td style="padding:5px 10px 5px 0;color:#5b6480;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:5px 0;word-break:break-all">${esc(v)}</td></tr>`).join("")}</table>
+<p style="margin:16px 0 0;font-size:13px;color:#5b6480">More detail is in the Vercel project’s logs. Further errors of the same kind are held back for 30 minutes.</p>`,
+      "Sent by the AngelCheck website.",
+    );
+    await send({ to, subject: `Website error: ${summary.slice(0, 80)}`, html, text: [summary, ...rows.map(([k, v]) => `${k}: ${v}`)].join("\n") });
+  } catch (e) {
+    console.error("[email] error alert failed", e);
+  }
+}

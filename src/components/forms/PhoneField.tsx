@@ -164,11 +164,11 @@ export function PhoneField({
                 >
                   <Flag code={c.code} className="h-[15px] w-[22px] shrink-0" />
                   <span className="flex-1 truncate">{c.name}</span>
-                  <span className="tabular-nums text-navy-900/55">{c.dial}</span>
+                  <span className="tabular-nums text-navy-900/65">{c.dial}</span>
                 </button>
               </li>
             ))}
-            {filtered.length === 0 ? <li className="px-4 py-3 text-[14px] text-navy-900/55">No match</li> : null}
+            {filtered.length === 0 ? <li className="px-4 py-3 text-[14px] text-navy-900/65">No match</li> : null}
           </ul>
         </div>
       ) : null}

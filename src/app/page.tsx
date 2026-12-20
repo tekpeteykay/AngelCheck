@@ -14,10 +14,11 @@ import { Rich } from "@/components/Rich";
 import { ArrowCircle, Container, Cta, IconBadge, SectionHeading, Tag } from "@/components/ui";
 import { getCms, pageMeta } from "@/lib/cms";
 import { fill } from "@/lib/cms/merge";
-import { countFoundingCustomers, getPlans } from "@/lib/db";
+import { publicPricing } from "@/lib/public-data";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 
-export const dynamic = "force-dynamic";
+// Rebuilt at most once a minute, or straight away when content, prices or founding places change.
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   const m = await pageMeta("home");
@@ -28,7 +29,7 @@ const heartMask =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 96C20 77 0 57 0 33 0 15 14 3 30 3c10 0 16 5 20 12 4-7 10-12 20-12 16 0 30 12 30 30 0 24-20 44-50 63Z'/%3E%3C/svg%3E\")";
 
 export default async function HomePage() {
-  const [cms, plans, founded] = await Promise.all([getCms(), getPlans(), countFoundingCustomers()]);
+  const [cms, { plans, founded }] = await Promise.all([getCms(), publicPricing()]);
   const { c } = cms;
   const h = c.home;
   const on = (s: string) => !cms.hidden[`home.${s}`];
@@ -142,7 +143,7 @@ export default async function HomePage() {
               />
             </Reveal>
             <Reveal delay={240} className="mt-6 flex flex-col items-center gap-5 text-center">
-              {h.film.notice ? <p className="text-[13px] text-navy-900/60">{h.film.notice}</p> : null}
+              {h.film.notice ? <p className="text-[13px] text-navy-900/70">{h.film.notice}</p> : null}
               <Cta c={h.film.button} />
             </Reveal>
           </Container>

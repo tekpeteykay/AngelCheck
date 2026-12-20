@@ -42,7 +42,7 @@ export type Enquiry = {
   created_at: string;
 };
 
-export type PaymentLinkStatus = "pending" | "paid" | "cancelled";
+export type PaymentLinkStatus = "pending" | "paid" | "past_due" | "refunded" | "cancelled";
 
 export type PaymentLink = {
   token: string;
@@ -57,6 +57,10 @@ export type PaymentLink = {
   stripe_subscription_id: string | null;
   created_at: string;
   paid_at: string | null;
+  founding_reserved_until?: string | null;
+  last_event?: string | null;
+  last_event_at?: string | null;
+  refunded_pence?: number;
 };
 
 export type CmsRow = { key: string; value: unknown; hidden: boolean; updated_by: string | null; updated_at: string };
@@ -71,7 +75,10 @@ export type AdminUser = {
   active: boolean;
   created_at: string;
   last_login_at: string | null;
+  totp_secret?: string | null;
+  totp_enabled?: boolean;
 };
+export type ActivityEntry = { id: number; at: string; actor: string; action: string; target: string | null; detail: Record<string, unknown> };
 export type MediaItem = { name: string; url: string; size: number; created_at: string };
 
 type Store = {
@@ -81,6 +88,8 @@ type Store = {
   cms: CmsRow[];
   cms_revisions: CmsRevision[];
   admin_users: AdminUser[];
+  activity_log: ActivityEntry[];
+  stripe_events: { id: string; type: string; received_at: string }[];
 };
 
 let supabase: SupabaseClient | null | undefined;
@@ -135,9 +144,11 @@ async function readStore(): Promise<Store> {
       cms: s.cms ?? [],
       cms_revisions: s.cms_revisions ?? [],
       admin_users: s.admin_users ?? [],
+      activity_log: s.activity_log ?? [],
+      stripe_events: s.stripe_events ?? [],
     };
   } catch {
-    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], admin_users: [] };
+    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], admin_users: [], activity_log: [], stripe_events: [] };
   }
 }
 let writeQueue: Promise<void> = Promise.resolve();
@@ -348,11 +359,219 @@ export async function countFoundingCustomers(): Promise<number> {
     const { count } = await client
       .from("payment_links")
       .select("token", { count: "exact", head: true })
-      .eq("status", "paid")
+      .in("status", ["paid", "past_due"])
       .eq("founding_offer", true);
     return count ?? 0;
   }
-  return (await readStore()).payment_links.filter((p) => p.status === "paid" && p.founding_offer).length;
+  return (await readStore()).payment_links.filter((p) => (p.status === "paid" || p.status === "past_due") && p.founding_offer).length;
+}
+
+/**
+ * Claims (or re-confirms) a founding place for this payment link, one customer at a time.
+ * Paid places and places held by someone on the payment page right now both count.
+ */
+export async function claimFoundingPlace(token: string, limit: number): Promise<boolean> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.rpc("claim_founding_place", { p_token: token, p_limit: limit });
+    if (error) throw new Error(error.message);
+    return data === true;
+  }
+  let ok = false;
+  await mutateStore((s) => {
+    const now = Date.now();
+    const taken = s.payment_links.filter(
+      (p) => p.founding_offer && p.token !== token && (p.status === "paid" || p.status === "past_due" || (p.status === "pending" && p.founding_reserved_until && Date.parse(p.founding_reserved_until) > now)),
+    ).length;
+    const link = s.payment_links.find((p) => p.token === token);
+    if (!link) return;
+    ok = taken < limit;
+    link.founding_offer = ok;
+    link.founding_reserved_until = ok ? new Date(now + 35 * 60_000).toISOString() : null;
+  });
+  return ok;
+}
+
+/** Finds the payment link behind a Stripe subscription or customer. */
+export async function findPaymentLink(by: { subscription?: string | null; customer?: string | null }): Promise<PaymentLink | null> {
+  const client = sb();
+  for (const [col, val] of [["stripe_subscription_id", by.subscription], ["stripe_customer_id", by.customer]] as const) {
+    if (!val) continue;
+    if (client) {
+      const { data } = await client.from("payment_links").select("*").eq(col, val).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (data) return data as PaymentLink;
+    } else {
+      const hit = (await readStore()).payment_links.find((p) => p[col] === val);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+/** Records a Stripe event id. Returns false if it was already handled (Stripe sometimes sends twice). */
+export async function firstTimeStripeEvent(id: string, type: string): Promise<boolean> {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("stripe_events").insert({ id, type });
+    if (error) {
+      if (error.code === "23505") return false;
+      throw new Error(error.message);
+    }
+    return true;
+  }
+  let fresh = false;
+  await mutateStore((s) => {
+    if (s.stripe_events.some((e) => e.id === id)) return;
+    fresh = true;
+    s.stripe_events.unshift({ id, type, received_at: new Date().toISOString() });
+    s.stripe_events.length = Math.min(s.stripe_events.length, 2000);
+  });
+  return fresh;
+}
+
+// ---------- activity log ----------
+export async function logActivity(actor: string, action: string, target: string | null = null, detail: Record<string, unknown> = {}) {
+  try {
+    const client = sb();
+    if (client) {
+      await client.from("activity_log").insert({ actor, action, target, detail });
+      return;
+    }
+    if (liveWithoutDatabase()) return;
+    await mutateStore((s) => {
+      s.activity_log.unshift({ id: (s.activity_log[0]?.id ?? 0) + 1, at: new Date().toISOString(), actor, action, target, detail });
+      s.activity_log.length = Math.min(s.activity_log.length, 5000);
+    });
+  } catch (e) {
+    console.error("[activity]", e);
+  }
+}
+
+export async function listActivity(opts: { target?: string; limit?: number } = {}): Promise<ActivityEntry[]> {
+  const limit = opts.limit ?? 50;
+  const client = sb();
+  if (client) {
+    let q = client.from("activity_log").select("*").order("at", { ascending: false }).limit(limit);
+    if (opts.target) q = q.eq("target", opts.target);
+    const { data } = await q;
+    return (data ?? []) as ActivityEntry[];
+  }
+  return (await readStore()).activity_log.filter((a) => !opts.target || a.target === opts.target).slice(0, limit);
+}
+
+// ---------- personal data (GDPR requests) ----------
+export async function findPersonData(email: string): Promise<{ enquiries: Enquiry[]; payments: PaymentLink[] }> {
+  const e = email.trim().toLowerCase();
+  const client = sb();
+  if (client) {
+    const pat = e.replace(/[\\%_]/g, (m) => `\\${m}`); // exact match, not a wildcard search
+    const [a, b] = await Promise.all([
+      client.from("enquiries").select("*").ilike("email", pat).order("created_at", { ascending: false }),
+      client.from("payment_links").select("*").ilike("customer_email", pat).order("created_at", { ascending: false }),
+    ]);
+    return { enquiries: (a.data ?? []) as Enquiry[], payments: (b.data ?? []) as PaymentLink[] };
+  }
+  const s = await readStore();
+  return {
+    enquiries: s.enquiries.filter((x) => x.email.toLowerCase() === e),
+    payments: s.payment_links.filter((x) => x.customer_email.toLowerCase() === e),
+  };
+}
+
+/**
+ * Erases a person: their requests are deleted. Payment records are kept for the accounts
+ * (tax law) but their name and email are removed.
+ */
+export async function erasePerson(email: string): Promise<{ enquiries: number; payments: number }> {
+  const { enquiries, payments } = await findPersonData(email);
+  const ids = enquiries.map((x) => x.id);
+  const tokens = payments.map((x) => x.token);
+  const client = sb();
+  if (client) {
+    if (tokens.length) {
+      const { error } = await client.from("payment_links").update({ customer_email: "erased", customer_name: null, enquiry_id: null }).in("token", tokens);
+      if (error) throw new Error(error.message);
+    }
+    if (ids.length) {
+      const { error } = await client.from("enquiries").delete().in("id", ids);
+      if (error) throw new Error(error.message);
+    }
+  } else {
+    await mutateStore((s) => {
+      s.enquiries = s.enquiries.filter((x) => !ids.includes(x.id));
+      for (const p of s.payment_links) if (tokens.includes(p.token)) Object.assign(p, { customer_email: "erased", customer_name: null, enquiry_id: null });
+    });
+  }
+  return { enquiries: ids.length, payments: tokens.length };
+}
+
+/** Deletes closed or declined requests older than the given number of months. Returns how many. */
+export async function purgeOldEnquiries(months: number): Promise<number> {
+  if (!(months > 0)) return 0;
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - months);
+  const iso = cutoff.toISOString();
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("enquiries").delete().in("status", ["closed", "declined"]).lt("created_at", iso).select("id");
+    if (error) throw new Error(error.message);
+    await client.from("rate_hits").delete().lt("hit_at", new Date(Date.now() - 2 * 86400_000).toISOString());
+    return data?.length ?? 0;
+  }
+  let n = 0;
+  await mutateStore((s) => {
+    const before = s.enquiries.length;
+    s.enquiries = s.enquiries.filter((x) => !((x.status === "closed" || x.status === "declined") && x.created_at < iso));
+    n = before - s.enquiries.length;
+  });
+  return n;
+}
+
+// ---------- backups & health ----------
+/** Everything the website stores, for the owner's backup download. Password hashes and 2-step secrets are left out. */
+export async function exportAll(): Promise<Record<string, unknown[]>> {
+  const client = sb();
+  const strip = (u: AdminUser) => ({ ...u, password_hash: undefined, totp_secret: undefined });
+  if (client) {
+    const all = async (table: string, order: string) => {
+      const rows: unknown[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await client.from(table).select("*").order(order).range(from, from + 999);
+        if (error) throw new Error(`${table}: ${error.message}`);
+        rows.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+      return rows;
+    };
+    const [enquiries, payment_links, plans, cms_content, cms_revisions, admin_users, activity_log] = await Promise.all([
+      all("enquiries", "created_at"),
+      all("payment_links", "created_at"),
+      all("plans", "id"),
+      all("cms_content", "key"),
+      all("cms_revisions", "id"),
+      all("admin_users", "created_at"),
+      all("activity_log", "id"),
+    ]);
+    return { enquiries, payment_links, plans, cms_content, cms_revisions, admin_users: (admin_users as AdminUser[]).map(strip), activity_log };
+  }
+  const s = await readStore();
+  return {
+    enquiries: s.enquiries,
+    payment_links: s.payment_links,
+    plans: s.plans,
+    cms_content: s.cms,
+    cms_revisions: s.cms_revisions,
+    admin_users: s.admin_users.map(strip),
+    activity_log: s.activity_log,
+  };
+}
+
+/** Quick database check for the health endpoint. */
+export async function databaseOk(): Promise<boolean> {
+  const client = sb();
+  if (!client) return !liveWithoutDatabase();
+  const { error } = await client.from("plans").select("id", { head: true, count: "exact" }).limit(1);
+  return !error;
 }
 
 // ---------- rate limits (shared across server instances) ----------

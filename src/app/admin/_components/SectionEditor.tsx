@@ -120,8 +120,8 @@ export function SectionEditor({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <h2 className="text-[22px] font-semibold text-navy-900">{title}</h2>
-              {help ? <p className="mt-1 max-w-2xl text-[14.5px] text-navy-900/60">{help}</p> : null}
-              <p className="mt-2 text-[12.5px] text-navy-900/50">
+              {help ? <p className="mt-1 max-w-2xl text-[14.5px] text-navy-900/70">{help}</p> : null}
+              <p className="mt-2 text-[12.5px] text-navy-900/65">
                 {saved.at ? `Last saved ${new Date(saved.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "Showing the original wording"}
               </p>
             </div>
@@ -192,23 +192,23 @@ export function SectionEditor({
                   <button type="button" onClick={() => setConfirmReset(false)} className="rounded-full px-3 py-1.5 font-semibold">Cancel</button>
                 </span>
               ) : (
-                <button type="button" onClick={() => setConfirmReset(true)} className="rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/60 hover:text-[#b42318]">
+                <button type="button" onClick={() => setConfirmReset(true)} className="rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/70 hover:text-[#b42318]">
                   Reset to original…
                 </button>
               )
             ) : null}
-            {msg ? <span className={`ml-auto text-[14px] font-semibold ${msg.tone === "ok" ? "text-navy-700" : "text-[#b42318]"}`} role="status">{msg.text}</span> : dirty ? <span className="ml-auto text-[13.5px] text-navy-900/55">Unsaved changes · Ctrl+S to save</span> : null}
+            {msg ? <span className={`ml-auto text-[14px] font-semibold ${msg.tone === "ok" ? "text-navy-700" : "text-[#b42318]"}`} role="status">{msg.text}</span> : dirty ? <span className="ml-auto text-[13.5px] text-navy-900/65">Unsaved changes · Ctrl+S to save</span> : null}
           </div>
           {showHistory ? (
             <div className="mt-3 max-h-64 overflow-y-auto rounded-2xl bg-white p-3">
-              {history === null ? <p className="p-2 text-[14px] text-navy-900/60">Loading…</p> : null}
-              {history?.length === 0 ? <p className="p-2 text-[14px] text-navy-900/60">No saved versions yet.</p> : null}
+              {history === null ? <p className="p-2 text-[14px] text-navy-900/70">Loading…</p> : null}
+              {history?.length === 0 ? <p className="p-2 text-[14px] text-navy-900/70">No saved versions yet.</p> : null}
               <ul className="divide-y divide-navy-900/8">
                 {history?.map((h, i) => (
                   <li key={h.id} className="flex items-center justify-between gap-3 px-2 py-2.5 text-[14px]">
                     <span>
                       <strong>{new Date(h.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</strong>
-                      <span className="text-navy-900/55"> · {h.saved_by || "Someone"}{h.value === null ? " · reset to original" : h.hidden ? " · hidden" : ""}{i === 0 ? " · current" : ""}</span>
+                      <span className="text-navy-900/65"> · {h.saved_by || "Someone"}{h.value === null ? " · reset to original" : h.hidden ? " · hidden" : ""}{i === 0 ? " · current" : ""}</span>
                     </span>
                     {i > 0 ? (
                       <button type="button" disabled={pending} onClick={() => start(async () => after(await restoreRevision(h.id), "Earlier version restored."))} className="rounded-full bg-mist px-3 py-1.5 text-[13px] font-semibold text-navy-900 hover:bg-lime-300">
@@ -225,7 +225,7 @@ export function SectionEditor({
 
       {preview ? (
         <div className="sticky top-6 hidden h-[calc(100svh-3rem)] overflow-hidden rounded-[1.25rem] bg-white 2xl:block">
-          <div className="flex items-center justify-between border-b border-navy-900/8 px-4 py-2 text-[12.5px] text-navy-900/60">
+          <div className="flex items-center justify-between border-b border-navy-900/8 px-4 py-2 text-[12.5px] text-navy-900/70">
             <span>Preview of {viewHref} (updates when you save)</span>
             <button type="button" onClick={() => setPreviewKey((k) => k + 1)} className="font-semibold text-navy-700 underline">Reload</button>
           </div>
@@ -364,7 +364,7 @@ function Repeater({ list, tpl, path, k, onChange, ctx }: { list: Json[]; tpl: Js
             <button type="button" onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))} className="flex min-w-0 flex-1 items-center gap-3 py-1 text-left" aria-expanded={!!open[i]}>
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy-900 text-[12px] font-bold text-lime-400">{i + 1}</span>
               <span className="truncate text-[15px] font-semibold text-navy-900">{itemTitle(item, i)}</span>
-              <span className="ml-auto shrink-0 text-[12.5px] text-navy-900/45">{open[i] ? "Close" : "Edit"}</span>
+              <span className="ml-auto shrink-0 text-[12.5px] text-navy-900/65">{open[i] ? "Close" : "Edit"}</span>
             </button>
             <ItemTools
               i={i}
@@ -446,7 +446,7 @@ function Leaf({ k, def, val, path, onChange, ctx }: { k: string; def: Json; val:
     return wrap(<input id={id} type="number" step="any" inputMode="decimal" value={typeof val === "number" ? val : ""} onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))} className="field !w-40 !py-2.5" />);
 
   if (kind === "readonly" && str)
-    return wrap(<input id={id} value={str} readOnly className="field !bg-mist !py-2.5 text-navy-900/60" />, <p className="mt-1 text-[12px] text-navy-900/50">Fixed so existing links keep working.</p>);
+    return wrap(<input id={id} value={str} readOnly className="field !bg-mist !py-2.5 text-navy-900/70" />, <p className="mt-1 text-[12px] text-navy-900/65">Fixed so existing links keep working.</p>);
 
   if (kind === "choice")
     return wrap(
@@ -478,14 +478,14 @@ function Leaf({ k, def, val, path, onChange, ctx }: { k: string; def: Json; val:
       <div className="flex flex-wrap items-start gap-3">
         <div className="h-24 w-36 shrink-0 overflow-hidden rounded-xl bg-mist">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {str ? <img src={str} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[12px] text-navy-900/45">No image</span>}
+          {str ? <img src={str} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[12px] text-navy-900/65">No image</span>}
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <button type="button" onClick={() => ctx.pickImage((url) => onChange(url))} className="rounded-full bg-navy-800 px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-navy-700">
             {str ? "Change image" : "Choose image"}
           </button>
           <input id={id} value={str} onChange={(e) => onChange(e.target.value)} className="field !py-2 !text-[14px] text-navy-900/70" aria-label="Image address" />
-          <p className="text-[12px] text-navy-900/50">Upload or pick with the button. Images from other websites can’t be used.</p>
+          <p className="text-[12px] text-navy-900/65">Upload or pick with the button. Images from other websites can’t be used.</p>
         </div>
       </div>,
     );
@@ -570,7 +570,7 @@ function FileField({ id, kind, value, onChange }: { id: string; kind: "video" | 
       </div>
       <input id={id} value={value} onChange={(e) => onChange(e.target.value)} className="field !py-2 !text-[14px] text-navy-900/70" aria-label={isVideo ? "Film address" : "Captions address"} />
       {error ? <p className="text-[13px] font-medium text-red-700">{error}</p> : null}
-      <p className="text-[12px] text-navy-900/50">
+      <p className="text-[12px] text-navy-900/65">
         {isVideo ? "MP4 or WebM, up to 50 MB. Compress a 60 second film to about 1080p first." : "A WebVTT (.vtt) file. Most video editors and captioning tools can export one."}
       </p>
     </div>

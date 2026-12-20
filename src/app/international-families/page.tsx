@@ -34,7 +34,7 @@ export default async function InternationalPage() {
             <div className="grid gap-12 lg:grid-cols-2">
               {on("help") ? (
                 <Reveal>
-                  <Tag>{i.help.tag}</Tag>
+                  <h2><Tag>{i.help.tag}</Tag></h2>
                   <p className="mt-6 text-[17px] leading-relaxed text-navy-900/75"><Rich text={i.help.text} /></p>
                   <div className="mt-8 overflow-hidden rounded-[1.5rem] bg-white">
                     {i.help.groups.map((g, n) => (
@@ -87,12 +87,12 @@ export default async function InternationalPage() {
                 {plans.map((p) => (
                   <div key={p.id} className="rounded-[1.5rem] bg-white p-7">
                     <h3 className="text-[24px] font-medium text-navy-900">{p.name}</h3>
-                    <p className="mt-1 text-[14px] text-navy-900/60">{p.allowance}</p>
+                    <p className="mt-1 text-[14px] text-navy-900/70">{p.allowance}</p>
                     <p className="mt-5 font-display text-[40px] font-semibold text-navy-900">
                       {gbp(p.introPence ?? p.standardPence)}
-                      <span className="ml-2 text-[14px] font-normal text-navy-900/55">{cms.c.plans.cards.period}</span>
+                      <span className="ml-2 text-[14px] font-normal text-navy-900/65">{cms.c.plans.cards.period}</span>
                     </p>
-                    <p className="text-[13px] text-navy-900/55">
+                    <p className="text-[13px] text-navy-900/65">
                       {p.introPence ? `Introductory. Standard ${gbp(p.standardPence)} / 4 weeks. ` : ""}
                       {gbp((p.introPence ?? p.standardPence) * BILLING_PERIODS_PER_YEAR)} a year ({BILLING_PERIODS_PER_YEAR} periods)
                     </p>

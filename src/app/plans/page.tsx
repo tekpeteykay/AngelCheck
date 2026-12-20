@@ -8,17 +8,18 @@ import { Container, Cta, SectionHeading, Tag } from "@/components/ui";
 import { Rich } from "@/components/Rich";
 import { getCms, pageMeta } from "@/lib/cms";
 import { fill } from "@/lib/cms/merge";
-import { countFoundingCustomers, getPlans } from "@/lib/db";
+import { publicPricing } from "@/lib/public-data";
 import { FOUNDING_CUSTOMER_LIMIT, gbp } from "@/lib/pricing";
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageMeta("plans");
 }
 
-export const dynamic = "force-dynamic";
+// Rebuilt at most once a minute, or straight away when content, prices or founding places change.
+export const revalidate = 60;
 
 export default async function PlansPage() {
-  const [cms, plans, founded] = await Promise.all([getCms(), getPlans(), countFoundingCustomers()]);
+  const [cms, { plans, founded }] = await Promise.all([getCms(), publicPricing()]);
   const P = cms.c.plans;
   const on = (s: string) => !cms.hidden[`plans.${s}`];
   const remaining = Math.max(0, FOUNDING_CUSTOMER_LIMIT - founded);

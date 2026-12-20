@@ -122,7 +122,7 @@ export function BookingFlow({
   const label = (t: string, req = true) => (
     <span className="mb-2 block text-[13.5px] font-semibold text-navy-900">
       {t}
-      {req ? <span className="text-lime-600"> *</span> : <span className="font-normal text-navy-900/45"> (optional)</span>}
+      {req ? <span className="text-lime-600"> *</span> : <span className="font-normal text-navy-900/65"> (optional)</span>}
     </span>
   );
 
@@ -159,7 +159,7 @@ export function BookingFlow({
                   aria-current={step === i ? "step" : undefined}
                   className={cx(
                     "flex w-full items-center gap-2 rounded-full p-1.5 pr-3 text-left text-[13px] font-semibold transition sm:text-[14px]",
-                    step === i ? "bg-navy-800 text-white" : done ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/50",
+                    step === i ? "bg-navy-800 text-white" : done ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/65",
                   )}
                 >
                   <span className={cx("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full", step === i ? "bg-lime-500 text-navy-900" : done ? "bg-navy-900 text-lime-400" : "bg-white")}>
@@ -213,16 +213,16 @@ export function BookingFlow({
                       <span className="mt-1 text-[13.5px] text-navy-900/65">{p.allowance}</span>
                       <span className="mt-4 font-display text-[28px] font-semibold text-navy-900">
                         {gbp(price)}
-                        <span className="ml-1 text-[13px] font-normal text-navy-900/55">{p.kind === "one-off" ? "one-off" : "/ 4 weeks"}</span>
+                        <span className="ml-1 text-[13px] font-normal text-navy-900/65">{p.kind === "one-off" ? "one-off" : "/ 4 weeks"}</span>
                       </span>
-                      {foundingRemaining > 0 && p.introPence ? <span className="text-[12.5px] text-navy-900/55">Standard {gbp(p.standardPence)}</span> : null}
+                      {foundingRemaining > 0 && p.introPence ? <span className="text-[12.5px] text-navy-900/65">Standard {gbp(p.standardPence)}</span> : null}
                     </span>
                   </label>
                 );
               })}
           </div>
           {err("plan_id")}
-          <p className="mt-5 text-[13.5px] text-navy-900/60">
+          <p className="mt-5 text-[13.5px] text-navy-900/70">
             Need a welfare check? Those are screened first, so please{" "}
             <Link href="/welfare-checks#request" className="font-semibold text-navy-800 underline">request one here</Link>.
           </p>
@@ -232,7 +232,7 @@ export function BookingFlow({
         <section hidden={step !== 2} aria-label="Your details" className="space-y-6">
           <div>
             <h2 className="text-[26px] font-medium text-navy-900">{text.detailsTitle}</h2>
-            <p className="mt-1 text-[14.5px] text-navy-900/60">{text.detailsText}</p>
+            <p className="mt-1 text-[14.5px] text-navy-900/70">{text.detailsText}</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">{label("Full name")}<input name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />{err("full_name")}</label>
@@ -312,7 +312,7 @@ export function BookingFlow({
             <CheckBox name="marketing">Send me occasional AngelCheck news (optional).</CheckBox>
           </div>
           {status === "error" ? <p role="alert" className="rounded-2xl bg-[#d2373c]/10 px-4 py-3 text-[14px] font-medium text-[#a3242a]">{message}</p> : null}
-          <p className="flex items-center gap-2 text-[13px] text-navy-900/60"><Icon name="lockHeart" size={16} /> You’ll pay on Stripe’s secure checkout. AngelCheck never sees your card details.</p>
+          <p className="flex items-center gap-2 text-[13px] text-navy-900/70"><Icon name="lockHeart" size={16} /> You’ll pay on Stripe’s secure checkout. AngelCheck never sees your card details.</p>
         </section>
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-navy-900/8 pt-6">
@@ -355,7 +355,7 @@ export function BookingFlow({
           <p className="font-semibold">{text.afterTitle}</p>
           <p className="mt-1 text-navy-900/80"><Rich text={text.afterText} /></p>
         </div>
-        <p className="px-2 text-[12.5px] text-navy-900/55"><Rich text={text.emergencyNote} linkClassName="font-semibold" /></p>
+        <p className="px-2 text-[12.5px] text-navy-900/65"><Rich text={text.emergencyNote} linkClassName="font-semibold" /></p>
       </aside>
     </div>
   );

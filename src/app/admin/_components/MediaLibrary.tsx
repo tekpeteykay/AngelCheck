@@ -65,12 +65,12 @@ export function MediaLibrary({ initial, onPick }: { initial?: MediaItem[]; onPic
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px] text-navy-900/60">Large photos are resized automatically. Landscape photos around 2000px wide work best.</p>
+        <p className="text-[14px] text-navy-900/70">Large photos are resized automatically. Landscape photos around 2000px wide work best.</p>
         <UploadButton onUploaded={(item) => setItems((list) => [item, ...(list ?? [])])} />
       </div>
-      <h3 className="mt-6 text-[13px] font-semibold uppercase tracking-[0.12em] text-navy-900/50">Your uploads</h3>
-      {items === null ? <p className="mt-3 text-[14px] text-navy-900/60">Loading…</p> : null}
-      {items?.length === 0 ? <p className="mt-3 text-[14px] text-navy-900/60">No uploads yet.</p> : null}
+      <h3 className="mt-6 text-[13px] font-semibold uppercase tracking-[0.12em] text-navy-900/65">Your uploads</h3>
+      {items === null ? <p className="mt-3 text-[14px] text-navy-900/70">Loading…</p> : null}
+      {items?.length === 0 ? <p className="mt-3 text-[14px] text-navy-900/70">No uploads yet.</p> : null}
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {items?.map((m) => (
           <figure key={m.name} className="overflow-hidden rounded-2xl bg-mist">
@@ -112,14 +112,14 @@ export function MediaLibrary({ initial, onPick }: { initial?: MediaItem[]; onPic
                     <button type="button" onClick={() => setConfirm(null)} className="rounded-full bg-white px-3 py-1.5 text-[12.5px]">Keep</button>
                   </>
                 ) : (
-                  <button type="button" onClick={() => setConfirm(m.name)} className="rounded-full px-3 py-1.5 text-[12.5px] text-navy-900/60 hover:text-[#b42318]">Delete…</button>
+                  <button type="button" onClick={() => setConfirm(m.name)} className="rounded-full px-3 py-1.5 text-[12.5px] text-navy-900/70 hover:text-[#b42318]">Delete…</button>
                 )}
               </div>
             </figcaption>
           </figure>
         ))}
       </div>
-      <h3 className="mt-8 text-[13px] font-semibold uppercase tracking-[0.12em] text-navy-900/50">Photos already on the website</h3>
+      <h3 className="mt-8 text-[13px] font-semibold uppercase tracking-[0.12em] text-navy-900/65">Photos already on the website</h3>
       <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
         {siteImages.map((src) => (
           <figure key={src} className="overflow-hidden rounded-2xl bg-mist">
@@ -128,7 +128,7 @@ export function MediaLibrary({ initial, onPick }: { initial?: MediaItem[]; onPic
             {onPick ? (
               <button type="button" onClick={() => onPick(src)} className="w-full py-2 text-[12.5px] font-semibold text-navy-900 hover:bg-lime-300">Use this</button>
             ) : (
-              <p className="truncate p-2 text-[11.5px] text-navy-900/60">{src}</p>
+              <p className="truncate p-2 text-[11.5px] text-navy-900/70">{src}</p>
             )}
           </figure>
         ))}

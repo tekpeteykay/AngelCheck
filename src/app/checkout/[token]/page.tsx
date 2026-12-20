@@ -29,6 +29,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const plan = await getPlan(link.plan_id);
   if (!plan) notFound();
 
+  // Shown as a preview; the place itself is claimed when the customer continues to Stripe.
   const founding = link.founding_offer && !!plan.introPence && (await countFoundingCustomers()) < FOUNDING_CUSTOMER_LIMIT;
   const first = founding ? plan.introPence! : plan.standardPence;
   const recurring = plan.kind !== "one-off";
@@ -38,13 +39,18 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const t = (await getContent()).checkout.page;
   return (
     <>
-      <PageHero tag={t.tag} title={link.status === "paid" ? t.paidTitle : t.title} lead={`Prepared for ${link.customer_name || link.customer_email} after confirming suitability and availability.`} />
+      <PageHero tag={t.tag} title={link.status !== "pending" ? t.paidTitle : t.title} lead={`Prepared for ${link.customer_name || link.customer_email} after confirming suitability and availability.`} />
       <section className="py-16">
         <Container className="max-w-3xl">
-          {link.status === "paid" ? (
+          {link.status !== "pending" ? (
             <div className="rounded-[1.75rem] bg-white p-8 text-center">
               <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-lime-500 text-navy-900"><Icon name="heartCheck" size={26} /></span>
               <p className="mt-5 text-navy-900/75">This payment has already been received. Thank you.</p>
+              {link.stripe_customer_id ? (
+                <a href={`/billing/${link.token}`} className="mt-6 inline-block rounded-full bg-navy-800 px-6 py-3 font-semibold text-white hover:bg-navy-700">
+                  Manage billing
+                </a>
+              ) : null}
               <Link href="/" className="mt-6 inline-block font-semibold text-navy-800 underline">Back to home</Link>
             </div>
           ) : (

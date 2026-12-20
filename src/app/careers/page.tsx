@@ -82,7 +82,7 @@ export default async function CareersPage() {
                   <Tag>{k.apply.tag}</Tag>
                   <h2 className="mt-6 text-[32px] font-medium leading-[1.1] text-navy-900 sm:text-[42px]">{k.apply.title}</h2>
                   <p className="mt-5 text-navy-900/70"><Rich text={k.apply.text} /></p>
-                  {email ? <p className="mt-6 text-[14.5px] text-navy-900/60">{k.apply.emailPrompt} <a className="font-semibold text-navy-800 underline" href={`mailto:${email}`}>{email}</a></p> : null}
+                  {email ? <p className="mt-6 text-[14.5px] text-navy-900/70">{k.apply.emailPrompt} <a className="font-semibold text-navy-800 underline" href={`mailto:${email}`}>{email}</a></p> : null}
                 </div>
                 <div className="rounded-[1.75rem] bg-white p-6 sm:p-10">
                   <CareersForm />

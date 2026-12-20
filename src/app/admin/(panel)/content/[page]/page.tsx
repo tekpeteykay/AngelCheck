@@ -35,7 +35,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/adm
     <div className="mx-auto max-w-[1600px]">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[13px] font-semibold text-navy-900/55">
+          <p className="text-[13px] font-semibold text-navy-900/65">
             <Link href="/admin/content" className="underline">Website content</Link> › {info.label}
           </p>
           <h1 className="text-[28px] font-semibold tracking-tight text-navy-900">{info.label}</h1>

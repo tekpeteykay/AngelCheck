@@ -30,6 +30,7 @@ export default async function FaqPage() {
       ) : <div className="h-28" />}
       <section className="py-16 sm:py-24">
         <Container className="max-w-4xl">
+          <h2 className="sr-only">Questions and answers</h2>
           <Faq items={items} />
           {on("emergency") ? (
             <div className="mt-12">

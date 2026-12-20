@@ -1,11 +1,16 @@
 import "server-only";
 import type Stripe from "stripe";
-import { countFoundingCustomers, updatePaymentLink, type PaymentLink } from "./db";
+import { claimFoundingPlace, updatePaymentLink, type PaymentLink } from "./db";
 import { FOUNDING_CUSTOMER_LIMIT, FOUNDING_OFFER_MONTHS, type Plan } from "./pricing";
 import { siteUrl, stripe } from "./stripe";
 
+/**
+ * Holds a founding place for this customer while they pay. Places are claimed one at a time in the
+ * database, so the last place can't be sold twice. Unpaid holds lapse when the Stripe page expires.
+ */
 export async function foundingApplies(link: PaymentLink, plan: Plan) {
-  return link.founding_offer && !!plan.introPence && (await countFoundingCustomers()) < FOUNDING_CUSTOMER_LIMIT;
+  if (!link.founding_offer || !plan.introPence) return false;
+  return claimFoundingPlace(link.token, FOUNDING_CUSTOMER_LIMIT);
 }
 
 /** Creates a hosted Stripe Checkout session for a payment link. Returns the Stripe URL. */
@@ -22,6 +27,8 @@ export async function createCheckoutSession(link: PaymentLink, plan: Plan): Prom
     cancel_url: `${siteUrl()}/checkout/${encodeURIComponent(link.token)}?cancelled=1`,
     locale: "en-GB",
     billing_address_collection: "required",
+    // Short expiry so an unpaid founding place is released quickly (30 minutes is Stripe's minimum).
+    expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30,
   };
 
   let session: Stripe.Checkout.Session;
@@ -29,6 +36,7 @@ export async function createCheckoutSession(link: PaymentLink, plan: Plan): Prom
     session = await s.checkout.sessions.create({
       ...base,
       mode: "payment",
+      customer_creation: "always",
       line_items: [
         {
           quantity: 1,

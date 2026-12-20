@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
 import { BookingFlow } from "@/components/BookingFlow";
 import { Container } from "@/components/ui";
-import { countFoundingCustomers, getPlans } from "@/lib/db";
+import { publicPricing } from "@/lib/public-data";
 import { isBookable } from "@/lib/checkout";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { getCms, pageMeta } from "@/lib/cms";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export default async function BookPage({ searchParams }: PageProps<"/book">) {
   const sp = await searchParams;
-  const [cms, plans, founded] = await Promise.all([getCms(), getPlans(), countFoundingCustomers()]);
+  const [cms, { plans, founded }] = await Promise.all([getCms(), publicPricing()]);
   const b = cms.c.book;
   const bookable = plans.filter(isBookable);
   return (

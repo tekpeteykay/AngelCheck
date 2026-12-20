@@ -93,7 +93,7 @@ export function SectionList({
                 </span>
                 {s.hidden ? (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${s.id === current ? "bg-white/15" : "bg-mist text-navy-900/60"}`}
+                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${s.id === current ? "bg-white/15" : "bg-mist text-navy-900/70"}`}
                   >
                     Hidden
                   </span>
@@ -108,7 +108,7 @@ export function SectionList({
             </li>
           ))}
         </ul>
-        <p className="mt-3 flex items-center gap-2 px-3 text-[12px] text-navy-900/45">
+        <p className="mt-3 flex items-center gap-2 px-3 text-[12px] text-navy-900/65">
           <span className="h-2 w-2 rounded-full bg-lime-500" /> edited
         </p>
       </nav>
