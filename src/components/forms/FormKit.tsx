@@ -1,0 +1,219 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "../Icon";
+import { cx } from "../ui";
+import { countries } from "@/lib/countries";
+import { PhoneField } from "./PhoneField";
+
+export type SubmitState =
+  | { status: "idle" }
+  | { status: "sending" }
+  | { status: "done"; ref: string; message: string }
+  | { status: "error"; message: string };
+
+export function useFormSubmit(endpoint: string) {
+  const [state, setState] = useState<SubmitState>({ status: "idle" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const started = useRef(0);
+  useEffect(() => {
+    started.current = Date.now();
+  }, []);
+
+  async function submit(form: HTMLFormElement, extra: Record<string, unknown> = {}) {
+    const fd = new FormData(form);
+    const data: Record<string, unknown> = { _started: started.current, ...extra };
+    for (const [k, v] of fd.entries()) data[k] = typeof v === "string" ? v : "";
+    // checkboxes → booleans
+    form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((c) => {
+      data[c.name] = c.checked;
+    });
+    setErrors({});
+    setState({ status: "sending" });
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setErrors(json.errors || {});
+        setState({ status: "error", message: json.error || "Something went wrong. Please try again." });
+        const first = json.errors ? Object.keys(json.errors)[0] : null;
+        if (first) form.querySelector<HTMLElement>(`#${first}, [name="${first}"]:not([type="hidden"])`)?.focus();
+        return;
+      }
+      setState({ status: "done", ref: json.ref, message: json.message });
+    } catch {
+      setState({ status: "error", message: "We couldn’t reach the server. Please check your connection and try again." });
+    }
+  }
+
+  return { state, errors, submit, reset: () => setState({ status: "idle" }) };
+}
+
+export function Field({
+  label,
+  name,
+  error,
+  hint,
+  required,
+  children,
+  className,
+  dark,
+}: {
+  label: string;
+  name: string;
+  error?: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactNode;
+  className?: string;
+  dark?: boolean;
+}) {
+  return (
+    <div className={className}>
+      <label htmlFor={name} className={cx("mb-2 block text-[13.5px] font-semibold", dark ? "text-white" : "text-navy-900")}>
+        {label}
+        {required ? <span className="text-lime-600"> *</span> : <span className={cx("font-normal", dark ? "text-white/50" : "text-navy-900/45")}> (optional)</span>}
+      </label>
+      {children}
+      {hint && !error ? <p className={cx("mt-1.5 text-[12.5px]", dark ? "text-white/55" : "text-navy-900/55")}>{hint}</p> : null}
+      {error ? (
+        <p id={`${name}-error`} className="mt-1.5 text-[13px] font-medium text-[#d2373c]">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Honeypot() {
+  return (
+    <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+      <label>
+        Website
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+      </label>
+    </div>
+  );
+}
+
+export function PhoneInput({ error, dark, required }: { error?: string; dark?: boolean; required?: boolean }) {
+  return <PhoneField error={error} dark={dark} required={required} />;
+}
+
+export function CountrySelect({ dark, defaultValue = "United Kingdom" }: { dark?: boolean; defaultValue?: string }) {
+  return (
+    <select id="country" name="country" defaultValue={defaultValue} className={cx("field", dark && "field-dark")}>
+      {countries.map((c) => (
+        <option key={c.code} value={c.name}>
+          {c.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Check({
+  name,
+  children,
+  error,
+  dark,
+  required,
+}: {
+  name: string;
+  children: ReactNode;
+  error?: string;
+  dark?: boolean;
+  required?: boolean;
+}) {
+  return (
+    <div>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          name={name}
+          id={name}
+          aria-invalid={!!error}
+          required={required}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden
+          className={cx(
+            "mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] text-transparent transition peer-checked:border-lime-500 peer-checked:bg-lime-500 peer-checked:text-navy-900 peer-focus-visible:ring-4 peer-focus-visible:ring-lime-400/50",
+            dark ? "border-white/40" : "border-navy-800/30 bg-white",
+            error && "border-[#d2373c]",
+          )}
+        >
+          <Icon name="tick" size={15} strokeWidth={2.4} />
+        </span>
+        <span className={cx("text-[14px] leading-relaxed", dark ? "text-white/80" : "text-navy-900/75")}>{children}</span>
+      </label>
+      {error ? <p className="mt-1.5 pl-9 text-[13px] font-medium text-[#d2373c]">{error}</p> : null}
+    </div>
+  );
+}
+
+export function PrivacyCheck({ error, dark }: { error?: string; dark?: boolean }) {
+  return (
+    <Check name="privacy" error={error} dark={dark}>
+      I have read the{" "}
+      <Link href="/legal/privacy-policy" target="_blank" className={cx("font-semibold underline underline-offset-2", dark ? "text-lime-400" : "text-navy-800")}>
+        privacy notice
+      </Link>{" "}
+      and understand how my information will be used. <span className="text-lime-600">*</span>
+    </Check>
+  );
+}
+
+export function SubmitButton({ state, children, tone = "navy" }: { state: SubmitState; children: ReactNode; tone?: "navy" | "lime" }) {
+  const sending = state.status === "sending";
+  return (
+    <button
+      type="submit"
+      disabled={sending}
+      className={cx(
+        "group inline-flex items-center gap-1 disabled:opacity-70",
+      )}
+    >
+      <span className={cx("inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold transition", tone === "navy" ? "bg-navy-800 text-white group-hover:bg-navy-700" : "bg-lime-500 text-navy-900 group-hover:bg-lime-400")}>
+        {sending ? "Sending…" : children}
+      </span>
+      <span className={cx("inline-flex h-12 w-12 items-center justify-center rounded-full transition group-hover:rotate-45", tone === "navy" ? "bg-navy-800 text-lime-400" : "bg-lime-500 text-navy-900")}>
+        {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name="arrowUpRight" size={20} />}
+      </span>
+    </button>
+  );
+}
+
+export function FormStatus({ state, dark }: { state: SubmitState; dark?: boolean }) {
+  if (state.status !== "error") return null;
+  return (
+    <p role="alert" className={cx("rounded-2xl px-4 py-3 text-[14px] font-medium", dark ? "bg-[#d2373c]/20 text-white" : "bg-[#d2373c]/10 text-[#a3242a]")}>
+      {state.message}
+    </p>
+  );
+}
+
+export function Success({ state, onReset, dark, children }: { state: Extract<SubmitState, { status: "done" }>; onReset: () => void; dark?: boolean; children?: ReactNode }) {
+  return (
+    <div role="status" className={cx("rounded-[1.5rem] p-7 sm:p-9", dark ? "bg-white/8 text-white" : "bg-white text-navy-900")}>
+      <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-lime-500 text-navy-900">
+        <Icon name="heartCheck" size={26} />
+      </span>
+      <h3 className="mt-5 text-[26px] font-medium">Received with thanks.</h3>
+      <p className={cx("mt-3 max-w-xl leading-relaxed", dark ? "text-white/75" : "text-navy-900/70")}>{state.message}</p>
+      <p className={cx("mt-4 text-[14px]", dark ? "text-white/60" : "text-navy-900/55")}>
+        Your reference: <strong className={dark ? "text-lime-400" : "text-navy-800"}>{state.ref}</strong>
+      </p>
+      {children}
+      <button type="button" onClick={onReset} className={cx("mt-6 text-[14px] font-semibold underline underline-offset-4", dark ? "text-lime-400" : "text-navy-800")}>
+        Send another
+      </button>
+    </div>
+  );
+}

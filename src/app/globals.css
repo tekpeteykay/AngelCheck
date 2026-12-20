@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #050d2b;
+  --color-navy-900: #081540;
+  --color-navy-800: #0c1f5b;
+  --color-navy-700: #132c7a;
+  --color-navy-600: #1d3c9c;
+  --color-royal: #2347c4;
+  --color-indigo-brand: #262262;
+  --color-lime-300: #dff58a;
+  --color-lime-400: #c9ef3f;
+  --color-lime-500: #b5e618;
+  --color-lime-600: #96c40c;
+  --color-leaf: #b3d334;
+  --color-mist: #eef1f8;
+  --color-mist-200: #e1e6f2;
+  --color-ivory: #f4f6ec;
+  --color-ink: #0a1638;
+
+  --font-display: var(--font-display-src), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-text-src), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1.75rem;
+  --radius-shell: 2rem;
+
+  --animate-fade-up: fade-up 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-kenburns: kenburns 9s ease-out both;
+  --animate-progress: progress 6.5s linear both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(32px);
+      filter: blur(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: blur(0);
+    }
+  }
+  @keyframes kenburns {
+    from {
+      transform: scale(1.08);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+  @keyframes progress {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --header-h: 5.5rem;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Inputs never trigger iOS focus-zoom: always at least 16px */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+  touch-action: manipulation;
+}
+a,
+button,
+label,
+summary {
+  touch-action: manipulation;
+}
+
+/* Hand cursor on everything clickable (Tailwind 4 resets buttons to the arrow) */
+a[href],
+button:not(:disabled),
+[role="button"],
+[role="tab"],
+[role="radio"],
+summary,
+label:has(input:not(:disabled)),
+select:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="submit"],
+input[type="button"] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-lime-500);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+::selection {
+  background: var(--color-lime-400);
+  color: var(--color-navy-900);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  background: var(--color-lime-500);
+  color: var(--color-navy-900);
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  font-weight: 600;
+  transition: top 0.2s;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Reveal on scroll */
+/* OVIAH Soft Reveal: rise 32px, blur 8px to 0, fade in, 1.6s, ease [0.22, 1, 0.36, 1] */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  filter: blur(8px);
+  transition:
+    opacity 1.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.6s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform, filter;
+}
+.js .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Form fields */
+.field {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1.5px solid var(--color-mist-200);
+  background: #fff;
+  padding: 0.9rem 1.1rem;
+  color: var(--color-ink);
+  line-height: 1.4;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.field::placeholder {
+  color: #8790ab;
+}
+.field:hover {
+  border-color: #c6cee3;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--color-navy-700);
+  box-shadow: 0 0 0 4px rgba(181, 230, 24, 0.45);
+}
+.field[aria-invalid="true"] {
+  border-color: #d2373c;
+}
+select.field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 5.2c1.6 1.9 3 3.1 4.5 3.1s2.9-1.2 4.5-3.1' fill='none' stroke='%230c1f5b' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1.1rem center;
+  padding-right: 2.75rem;
+}
+.field-dark {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.field-dark::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+.field-dark:focus {
+  border-color: var(--color-lime-500);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Subtle grain/arc decoration used on navy sections */
+.arc-deco {
+  background-image:
+    radial-gradient(
+      120% 80% at 110% -10%,
+      rgba(181, 230, 24, 0.14),
+      transparent 55%
+    ),
+    radial-gradient(90% 70% at -10% 110%, rgba(35, 71, 196, 0.45), transparent 60%);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
