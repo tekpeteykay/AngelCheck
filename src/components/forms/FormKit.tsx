@@ -10,6 +10,8 @@ import { Rich } from "../Rich";
 import { useFormText } from "./FormText";
 import { HumanCheck, resetHumanChecks } from "./HumanCheck";
 
+const PAGE_LOADED = typeof window === "undefined" ? 0 : Date.now();
+
 export type SubmitState =
   | { status: "idle" }
   | { status: "sending" }
@@ -22,7 +24,9 @@ export function useFormSubmit(endpoint: string) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const started = useRef(0);
   useEffect(() => {
-    started.current = Date.now();
+    // Time from when the page loaded, not when this form appeared: the coverage
+    // interest form only shows after a postcode check, so people can send it within seconds.
+    started.current = PAGE_LOADED;
   }, []);
 
   async function submit(form: HTMLFormElement, extra: Record<string, unknown> = {}) {
@@ -101,7 +105,8 @@ export function Honeypot({ dark }: { dark?: boolean } = {}) {
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>
           Website
-          <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+          {/* Named so browsers are unlikely to autofill it; an autofilled trap would drop real messages. */}
+          <input type="text" name="ac_hp" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" />
         </label>
       </div>
       <HumanCheck dark={dark} />

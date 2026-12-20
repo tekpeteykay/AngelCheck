@@ -30,9 +30,16 @@ function memoryLimited(ip: string, limit: number, windowMs: number) {
 }
 
 export function looksLikeBot(body: Record<string, unknown>) {
-  if (typeof body.website === "string" && body.website.trim() !== "") return true; // honeypot
+  const hp = [body.ac_hp, body.website].find((v) => typeof v === "string" && v.trim() !== "");
+  if (hp) {
+    console.warn("[spam] honeypot filled; submission dropped");
+    return true;
+  }
   const started = Number(body._started);
-  if (Number.isFinite(started) && started > 0 && Date.now() - started < 2500) return true;
+  if (Number.isFinite(started) && started > 0 && Date.now() - started < 2500) {
+    console.warn("[spam] sent too fast after page load; submission dropped");
+    return true;
+  }
   return false;
 }
 
