@@ -64,9 +64,21 @@ How payments work:
 - The success page confirms the payment. For production, also add a webhook:
   `stripe listen --forward-to localhost:3000/api/stripe/webhook` locally, or in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `customer.subscription.deleted`, and set `STRIPE_WEBHOOK_SECRET`.
 
-## Deploy to Vercel later
+## Deploy to Vercel
 
-Push to GitHub, import the repo in Vercel, and add the same environment variables (set `NEXT_PUBLIC_SITE_URL` to the live domain). Supabase is required in production because Vercel's file system is read-only.
+The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs no extra config files.
+
+1. In Vercel: **Add New → Project → Import** `tekpeteykay/AngelCheck`. Framework preset: Next.js (auto). Leave build settings as they are.
+2. Under **Environment Variables**, add:
+   - `ADMIN_PASSWORD` (8+ characters, required to use /admin)
+   - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (required in production: Vercel cannot keep files, so without Supabase submissions are lost)
+   - `NEXT_PUBLIC_SITE_URL` = your live address, e.g. `https://angelcheck.co.uk` (if left out, the Vercel address is used)
+   - Later: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_SOCIAL_*`
+3. Click **Deploy**. Every push to `main` redeploys automatically.
+4. Custom domain: Project → Settings → Domains → add the domain and follow the DNS steps.
+5. Stripe webhook (when you add keys): in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `customer.subscription.deleted`, then put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy.
+
+On the live site the "Test payment" button never appears. Until a Stripe key is added, checkout says online payment isn't switched on yet.
 
 ## Where to edit things
 
