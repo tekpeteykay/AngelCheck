@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
@@ -34,7 +34,7 @@ export default async function ServicesPage() {
               <Reveal key={s.slug + n}>
                 <article className={`grid overflow-hidden rounded-[1.75rem] lg:grid-cols-2 ${n % 3 === 1 ? "bg-lime-500" : n % 3 === 2 ? "bg-navy-800 text-white" : "bg-white"}`}>
                   <div className={`relative min-h-[280px] bg-navy-800 ${n % 2 === 1 ? "lg:order-2" : ""}`}>
-                    {s.image ? <Image src={s.image} alt={s.imageAlt} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" /> : null}
+                    {s.image ? <Media src={s.image} alt={s.imageAlt} sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" /> : null}
                     <span className="absolute left-5 top-5"><IconBadge name={s.icon as IconName} tone={n % 3 === 1 ? "navy" : "lime"} /></span>
                   </div>
                   <div className="flex flex-col p-8 sm:p-12">

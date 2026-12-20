@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { getPlans, listActivity, listEnquiries } from "@/lib/db";
 import { gbp } from "@/lib/pricing";
 import { makePaymentLink, setStatus } from "../../actions";
+import { AdminList } from "../../_components/AdminList";
 import { Notice, PageTitle, param } from "../../_components/bits";
 
 export const dynamic = "force-dynamic";
@@ -62,10 +63,27 @@ export default async function Requests({ searchParams }: PageProps<"/admin/reque
           </Link>
         ))}
       </div>
-      {shown.length === 0 ? <p className="mt-8 text-navy-900/70">Nothing here yet.</p> : null}
-      <ul className="mt-6 space-y-3">
-        {shown.map((e) => (
-          <li key={e.id} className="rounded-[1.3rem] bg-white p-5 text-navy-900">
+      <div className="mt-6">
+      <AdminList
+        empty="Nothing here yet."
+        searchPlaceholder="Filter this list…"
+        initialOpen={param(sp.open) ?? null}
+        sorts={[
+          { key: "newest", label: "Newest first" },
+          { key: "oldest", label: "Oldest first" },
+          { key: "name", label: "Name A–Z" },
+          { key: "status", label: "Status" },
+        ]}
+        rows={shown.map((e) => ({
+          id: e.id,
+          title: e.full_name || e.email,
+          subtitle: `${typeLabels[e.type] ?? e.type} · ${e.ref}${e.service ? ` · ${e.service}` : ""}${e.service_area ? ` · ${e.service_area}` : ""}`,
+          meta: new Date(e.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+          badges: [{ text: e.status, tone: e.status === "new" ? ("lime" as const) : e.status === "declined" ? ("red" as const) : ("grey" as const) }],
+          search: [e.email, e.phone, e.message].filter(Boolean).join(" "),
+          sort: { newest: -Date.parse(e.created_at), oldest: Date.parse(e.created_at), name: (e.full_name || e.email).toLowerCase(), status: statuses.indexOf(e.status) },
+          body: (
+          <div className="text-navy-900">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-navy-700/70">
@@ -119,9 +137,11 @@ export default async function Requests({ searchParams }: PageProps<"/admin/reque
                 <button className="rounded-full bg-lime-500 px-4 py-2.5 text-[13px] font-semibold text-navy-900">Create Stripe payment link</button>
               </form>
             ) : null}
-          </li>
-        ))}
-      </ul>
+          </div>
+          ),
+        }))}
+      />
+      </div>
     </div>
   );
 }

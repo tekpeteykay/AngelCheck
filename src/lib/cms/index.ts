@@ -1,14 +1,24 @@
 import "server-only";
 import crypto from "crypto";
 import { unstable_cache } from "next/cache";
-import { listCmsRows } from "../db";
+import { draftMode } from "next/headers";
+import { listCmsDrafts, listCmsRows } from "../db";
 import { defaults, type Content } from "./defaults";
 import { mergeValue } from "./merge";
 
 export type Cms = { c: Content; hidden: Record<string, boolean>; edited: Record<string, string> };
 
-async function load(): Promise<Cms> {
+async function load(withDrafts = false): Promise<Cms> {
   const rows = await listCmsRows();
+  if (withDrafts) {
+    // Preview: unpublished drafts sit on top of what is live.
+    for (const d of await listCmsDrafts()) {
+      const i = rows.findIndex((r) => r.key === d.key);
+      const row = { key: d.key, value: d.value, hidden: d.hidden, updated_by: d.saved_by, updated_at: d.saved_at };
+      if (i >= 0) rows[i] = row;
+      else rows.push(row);
+    }
+  }
   const c = structuredClone(defaults) as Content;
   const hidden: Record<string, boolean> = {};
   const edited: Record<string, string> = {};
@@ -25,10 +35,29 @@ async function load(): Promise<Cms> {
 
 // The key changes whenever the default content changes, so a new release never serves old cached content.
 const version = crypto.createHash("sha1").update(JSON.stringify(defaults)).digest("hex").slice(0, 12);
-const cached = unstable_cache(load, ["angelcheck-cms", version], { tags: ["cms"] });
+const cached = unstable_cache(() => load(false), ["angelcheck-cms", version], { tags: ["cms"] });
 
-/** All website content (defaults + saved edits). Cached until the CMS saves. */
+/** Only what is published, even while previewing drafts (the editor compares against this). */
+export async function getLiveCms(): Promise<Cms> {
+  try {
+    return await cached();
+  } catch {
+    return load(false);
+  }
+}
+
+/** True while an admin is previewing unpublished drafts. */
+export async function previewingDrafts() {
+  try {
+    return (await draftMode()).isEnabled;
+  } catch {
+    return false; // outside a request (build time)
+  }
+}
+
+/** All website content (defaults + published edits, plus drafts while previewing). Cached until the CMS publishes. */
 export async function getCms(): Promise<Cms> {
+  if (await previewingDrafts()) return load(true);
   try {
     return await cached();
   } catch {

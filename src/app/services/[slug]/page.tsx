@@ -1,6 +1,7 @@
+import { Media } from "@/components/Media";
+import { mediaKind } from "@/lib/media-kind";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/services/[slug]">
   const s = (await getContent()).shared.services.find((x) => slugOf(x.href) === slug);
   if (!s) return {};
   const description = plain(`${s.headline} ${s.copy}`);
-  return { title: s.title, description, openGraph: { type: "website", title: s.title, description, images: s.image ? [{ url: s.image, alt: s.imageAlt || s.title }] : undefined } };
+  return { title: s.title, description, openGraph: { type: "website", title: s.title, description, images: s.image && mediaKind(s.image) === "image" ? [{ url: s.image, alt: s.imageAlt || s.title }] : undefined } };
 }
 
 export default async function ServicePage({ params }: PageProps<"/services/[slug]">) {
@@ -147,7 +148,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               {others.map((o, n) => (
                 <Link key={n} href={o.href || "/services"} className="group relative block aspect-[16/11] overflow-hidden rounded-[1.5rem] bg-navy-800">
-                  {o.image ? <Image src={o.image} alt={o.imageAlt} fill sizes="33vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
+                  {o.image ? <Media src={o.image} alt={o.imageAlt} sizes="33vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
                   <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 to-transparent" />
                   <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 text-white">
                     <span className="text-[18px] font-medium">{o.title}</span>

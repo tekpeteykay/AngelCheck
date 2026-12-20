@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { WelfareForm } from "@/components/forms/WelfareForm";
@@ -96,7 +96,7 @@ export default async function WelfarePage() {
                   <p className="mt-5 text-[16px] leading-relaxed text-navy-900/70"><Rich text={w.request.text} /></p>
                   {w.request.image ? (
                     <div className="relative mt-8 hidden aspect-[4/5] overflow-hidden rounded-[1.5rem] lg:block">
-                      <Image src={w.request.image} alt={w.request.imageAlt} fill sizes="30vw" className="object-cover" />
+                      <Media src={w.request.image} alt={w.request.imageAlt} sizes="30vw" className="object-cover" />
                     </div>
                   ) : null}
                 </div>

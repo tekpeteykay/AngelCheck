@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { Rich } from "@/components/Rich";
@@ -78,7 +78,7 @@ export default async function TrustPage() {
             <div className="grid items-center gap-12 lg:grid-cols-2">
               {t.verified.image ? (
                 <Reveal className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem]">
-                  <Image src={t.verified.image} alt={t.verified.imageAlt} fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
+                  <Media src={t.verified.image} alt={t.verified.imageAlt} sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
                 </Reveal>
               ) : <div />}
               <Reveal delay={120}>

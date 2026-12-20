@@ -10,7 +10,7 @@ export default async function Media() {
   const items = await listMedia();
   return (
     <div className="mx-auto max-w-6xl">
-      <PageTitle title="Images" lead="Upload photos here, or straight from any image field while editing. Use “Choose image” in the editor to put one on the website." />
+      <PageTitle title="Photos, GIFs &amp; videos" lead="Upload here, or straight from any picture spot while editing. Every picture on the website can be a photo, an animated GIF or a short looping video." />
       <div className={card}>
         <MediaLibrary initial={items} />
       </div>

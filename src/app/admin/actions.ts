@@ -21,6 +21,10 @@ import {
   createPaymentLink,
   deleteAdminUser,
   deleteCmsRow,
+  deleteCmsDraft,
+  getPlans,
+  listCmsDrafts,
+  saveCmsDraft,
   deleteMedia,
   getAdminUser,
   getAdminUserByEmail,
@@ -50,7 +54,8 @@ import {
 import { defaults } from "@/lib/cms/defaults";
 import { getContent } from "@/lib/cms";
 import { mergeValue, templateOf } from "@/lib/cms/merge";
-import { fieldKind } from "@/lib/cms/schema";
+import { fieldKind, imageOnly } from "@/lib/cms/schema";
+import { mediaKind } from "@/lib/media-kind";
 import { rateLimited } from "@/lib/spam";
 import { sendPasswordReset } from "@/lib/email";
 import { newTotpSecret, verifyTotp } from "@/lib/totp";
@@ -144,6 +149,7 @@ function tidy(def: unknown, val: unknown, key = ""): unknown {
     const v = val.trim();
     const kind = fieldKind(key, def);
     if ((kind === "image" || kind === "video" || kind === "captions") && v && !MEDIA_OK.test(v)) return def;
+    if (kind === "image" && v && imageOnly(key) && mediaKind(v) === "video") return def;
     if (kind === "link" && v && !LINK_OK.test(v)) return def;
     return val;
   }
@@ -161,6 +167,7 @@ export async function saveSection(key: string, value: unknown, hidden: boolean):
   if (JSON.stringify(clean).length > 400_000) return { ok: false, error: "This section is too large to save." };
   try {
     await saveCmsRow(key, clean, !!hidden, me.name || me.email);
+    await deleteCmsDraft(key).catch(() => undefined);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not save." };
   }
@@ -183,8 +190,54 @@ export async function resetSection(key: string): Promise<SaveResult> {
   const def = sectionDefault(key);
   if (def === undefined) return { ok: false, error: "Unknown section." };
   await deleteCmsRow(key, me.name || me.email);
+  await deleteCmsDraft(key).catch(() => undefined);
   refreshSite();
   return { ok: true, savedAt: new Date().toISOString(), value: def, hidden: false };
+}
+
+export type DraftResult = { ok: true; savedAt: string; value: unknown; hidden: boolean } | { ok: false; error: string };
+
+/** Save work in progress without changing the website. Publish puts it live. */
+export async function saveDraft(key: string, value: unknown, hidden: boolean): Promise<DraftResult> {
+  const me = await requireAdmin();
+  const def = sectionDefault(key);
+  if (def === undefined) return { ok: false, error: "Unknown section." };
+  const clean = tidy(def, mergeValue(def, value));
+  if (JSON.stringify(clean).length > 400_000) return { ok: false, error: "This section is too large to save." };
+  try {
+    const row = await saveCmsDraft(key, clean, !!hidden, me.name || me.email);
+    return { ok: true, savedAt: row.saved_at, value: clean, hidden: !!hidden };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    return { ok: false, error: /cms_drafts/.test(m) ? "Drafts need the latest database update (migration 0008)." : m || "Could not save the draft." };
+  }
+}
+
+/** Throw away the draft; the website keeps what is published. */
+export async function discardDraft(key: string): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  if (sectionDefault(key) === undefined) return { ok: false };
+  await deleteCmsDraft(key);
+  return { ok: true };
+}
+
+/** Put every saved draft live at once. */
+export async function publishAllDrafts() {
+  const me = await requireAdmin();
+  const drafts = await listCmsDrafts();
+  let n = 0;
+  for (const d of drafts) {
+    const def = sectionDefault(d.key);
+    if (def === undefined) {
+      await deleteCmsDraft(d.key);
+      continue;
+    }
+    await saveCmsRow(d.key, tidy(def, mergeValue(def, d.value)), !!d.hidden, me.name || me.email);
+    await deleteCmsDraft(d.key);
+    n++;
+  }
+  refreshSite();
+  redirect(`/admin/content?published=${n}`);
 }
 
 export async function sectionHistory(key: string): Promise<CmsRevision[]> {
@@ -231,6 +284,7 @@ export async function uploadImage(formData: FormData): Promise<{ ok: true; item:
 const FILE_TYPES = {
   video: { exts: ["mp4", "webm"], max: 50 * 1024 * 1024, error: "Please upload an MP4 or WebM film of 50 MB or less." },
   captions: { exts: ["vtt"], max: 1024 * 1024, error: "Please upload a WebVTT captions file (.vtt) of 1 MB or less." },
+  gif: { exts: ["gif"], max: 20 * 1024 * 1024, error: "Please upload a GIF of 20 MB or less. For anything longer, a short MP4 video looks better and loads faster." },
 };
 
 /**
@@ -238,7 +292,7 @@ const FILE_TYPES = {
  * (films are too big to pass through the site); without it the file goes to the local admin upload route.
  */
 export async function startFileUpload(
-  kind: "video" | "captions",
+  kind: "video" | "captions" | "gif",
   fileName: string,
   size: number,
 ): Promise<{ ok: true; mode: "direct"; uploadUrl: string; url: string } | { ok: true; mode: "local"; name: string } | { ok: false; error: string }> {
@@ -316,17 +370,34 @@ export async function makePaymentLink(formData: FormData) {
 
 // ---------- plans & prices ----------
 
+const PLAN_KINDS = ["subscription", "international", "one-off"] as const;
+
+/** Save a plan, or create one when the id is "new". */
 export async function updatePlan(formData: FormData) {
   // Prices are owner-only.
   const me = await requireAdmin("owner");
   const id = String(formData.get("id"));
-  const plan = await getPlan(id);
-  if (!plan) return;
+  const isNew = id === "new";
+  const name = String(formData.get("name") || "").trim().slice(0, 80);
+  const kindIn = String(formData.get("kind") || "");
+  const kind = (PLAN_KINDS as readonly string[]).includes(kindIn) ? (kindIn as (typeof PLAN_KINDS)[number]) : null;
+  let plan = isNew ? null : await getPlan(id);
+  if (!isNew && !plan) return;
+  if (isNew) {
+    if (!name || !kind) redirect("/admin/plans?error=" + encodeURIComponent("Give the new plan a name and a type."));
+    const all = await getPlans({ includeDeleted: true });
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "plan";
+    let newId = base;
+    for (let n = 2; all.some((p) => p.id === newId); n++) newId = `${base}-${n}`;
+    plan = { id: newId, kind: kind!, name, summary: "", allowance: "", features: [], standardPence: 0, introPence: null, active: false, sort: Math.max(0, ...all.map((p) => p.sort)) + 1 };
+  }
+  const p = plan!;
   const pounds = (v: FormDataEntryValue | null) => {
     const n = Math.round(parseFloat(String(v ?? "").replace(/[£,\s]/g, "")) * 100);
     return Number.isFinite(n) && n > 0 ? n : null;
   };
-  const standard = pounds(formData.get("standard")) ?? plan.standardPence;
+  const standard = pounds(formData.get("standard")) ?? p.standardPence;
+  if (!standard) redirect("/admin/plans?error=" + encodeURIComponent("Please enter a standard price above £0.") + (isNew ? "" : `&open=${encodeURIComponent(id)}`));
   const intro = pounds(formData.get("intro"));
   const features = String(formData.get("features") ?? "")
     .split("\n")
@@ -335,22 +406,51 @@ export async function updatePlan(formData: FormData) {
     .slice(0, 20)
     .map((f) => f.slice(0, 200));
   const sort = Number(formData.get("sort"));
-  await savePlan({
-    ...plan,
-    name: String(formData.get("name") || plan.name).slice(0, 80),
-    allowance: String(formData.get("allowance") ?? plan.allowance).slice(0, 120),
-    summary: String(formData.get("summary") ?? plan.summary).slice(0, 300),
-    features: formData.has("features") ? features : plan.features,
+  const next = {
+    ...p,
+    kind: kind ?? p.kind,
+    name: name || p.name,
+    allowance: String(formData.get("allowance") ?? p.allowance).slice(0, 120),
+    summary: String(formData.get("summary") ?? p.summary).slice(0, 300),
+    features: formData.has("features") ? features : p.features,
     standardPence: standard,
     introPence: intro && intro < standard ? intro : null,
     active: formData.get("active") === "on",
     highlight: formData.get("highlight") === "on",
-    sort: Number.isFinite(sort) && formData.get("sort") !== "" ? sort : plan.sort,
-  });
+    sort: Number.isFinite(sort) && formData.get("sort") !== "" && formData.get("sort") !== null ? sort : p.sort,
+    deletedAt: null,
+  };
+  await savePlan(next);
   updateTag("plans");
-  await logActivity(who(me), `Plan updated: ${plan.name}`, `plan:${id}`, { standard: standard, intro: intro && intro < standard ? intro : null, was: { standard: plan.standardPence, intro: plan.introPence } });
+  await logActivity(who(me), `${isNew ? "Plan created" : "Plan updated"}: ${next.name}`, `plan:${next.id}`, { standard, intro: next.introPence, was: isNew ? null : { standard: p.standardPence, intro: p.introPence } });
   revalidatePath("/", "layout");
-  redirect("/admin/plans?saved=" + encodeURIComponent(id));
+  redirect("/admin/plans?saved=" + encodeURIComponent(next.name));
+}
+
+/** Delete a plan. It disappears from the admin and the website; old payments keep working. It can be restored. */
+export async function deletePlan(formData: FormData) {
+  const me = await requireAdmin("owner");
+  const id = String(formData.get("id"));
+  const plan = await getPlan(id);
+  if (!plan) return;
+  await savePlan({ ...plan, active: false, highlight: false, deletedAt: new Date().toISOString() });
+  updateTag("plans");
+  await logActivity(who(me), `Plan deleted: ${plan.name}`, `plan:${id}`);
+  revalidatePath("/", "layout");
+  redirect("/admin/plans?deleted=" + encodeURIComponent(id) + (plan.active ? "&was=on" : ""));
+}
+
+/** Undo a delete. The plan comes back switched off, so you can check it before showing it again. */
+export async function restorePlan(formData: FormData) {
+  const me = await requireAdmin("owner");
+  const id = String(formData.get("id"));
+  const plan = await getPlan(id);
+  if (!plan) return;
+  await savePlan({ ...plan, deletedAt: null, active: formData.get("show") === "on" ? true : plan.active });
+  updateTag("plans");
+  await logActivity(who(me), `Plan restored: ${plan.name}`, `plan:${id}`);
+  revalidatePath("/", "layout");
+  redirect("/admin/plans?saved=" + encodeURIComponent(plan.name) + "&open=" + encodeURIComponent(id));
 }
 
 // ---------- team logins ----------

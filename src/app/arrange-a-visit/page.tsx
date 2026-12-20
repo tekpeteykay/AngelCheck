@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { EnquiryForm } from "@/components/forms/EnquiryForm";
 import { EmergencyBanner } from "@/components/Notices";
@@ -45,7 +45,7 @@ export default async function ArrangePage({ searchParams }: PageProps<"/arrange-
               <aside className="space-y-4">
                 {a.aside.image ? (
                   <div className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
-                    <Image src={a.aside.image} alt={a.aside.imageAlt} fill sizes="30vw" className="object-cover" />
+                    <Media src={a.aside.image} alt={a.aside.imageAlt} sizes="30vw" className="object-cover" />
                   </div>
                 ) : null}
                 <div className="rounded-[1.5rem] bg-lime-500 p-6">

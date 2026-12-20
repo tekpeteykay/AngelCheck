@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { EmergencyBanner, ScopeNote } from "@/components/Notices";
@@ -60,7 +60,7 @@ export default async function HowItWorksPage() {
                 </Reveal>
                 {h.beforeVisit.image ? (
                   <Reveal delay={120} className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem]">
-                    <Image src={h.beforeVisit.image} alt={h.beforeVisit.imageAlt} fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
+                    <Media src={h.beforeVisit.image} alt={h.beforeVisit.imageAlt} sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
                   </Reveal>
                 ) : null}
               </div>
