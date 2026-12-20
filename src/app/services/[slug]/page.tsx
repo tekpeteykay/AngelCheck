@@ -35,7 +35,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
   const on = (k: string) => !cms.hidden[`serviceDetail.${k}`];
   const plans = await getPlans();
   const oneOff = plans.filter((p) => p.kind === "one-off" && !p.id.startsWith("welfare") && p.active);
-  const others = c.shared.services.filter((x) => x !== s).slice(0, 3);
+  const others = c.shared.services.filter((x) => x !== s).slice(0, Math.max(0, c.serviceDetail.others.count ?? 3));
 
   return (
     <>

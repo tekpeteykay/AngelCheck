@@ -242,23 +242,23 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
                 </li>
               ),
             )}
-            {header.mobileContact.text ? (
-              <li>
-                <Link href={header.mobileContact.href || "/contact"} className="block rounded-2xl px-4 py-3.5 font-display text-[19px]">
-                  {header.mobileContact.text}
+            {header.mobileLinks.filter((l) => l.text).map((l, n) => (
+              <li key={`extra-${n}`}>
+                <Link href={l.href || "/"} className="block rounded-2xl px-4 py-3.5 font-display text-[19px]">
+                  {l.text}
                 </Link>
               </li>
-            ) : null}
+            ))}
           </ul>
           <div className="mt-auto space-y-3 pt-8">
-            {[header.button, header.mobileSecondButton, header.mobileThirdButton].map((b, n) =>
+            {[header.button, ...header.mobileButtons].map((b, n) =>
               b.text ? (
                 <Link
                   key={n}
                   href={b.href || "/"}
                   className={cx(
                     "flex items-center justify-center rounded-full py-3.5 font-semibold",
-                    n === 0 ? "bg-lime-500 text-navy-900" : n === 1 ? "bg-white text-navy-900" : "border border-white/20",
+                    n === 0 ? "bg-lime-500 text-navy-900" : n % 2 === 1 ? "bg-white text-navy-900" : "border border-white/20",
                   )}
                 >
                   {b.text}

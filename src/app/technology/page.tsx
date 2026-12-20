@@ -37,7 +37,7 @@ export default async function TechnologyPage() {
               ) : <div />}
               {on("phones") ? (
                 <Reveal delay={120} className="pb-6">
-                  <PhoneMockups t={t.phones} />
+                  <PhoneMockups t={t.phones} logo={cms.c.settings.brand.logo} />
                 </Reveal>
               ) : null}
             </div>

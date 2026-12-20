@@ -153,6 +153,16 @@ const fieldNames: Record<string, string> = {
   tel: "Phone",
   districts: "Postcode districts and towns (comma separated)",
   highlight: "Highlight this menu item",
+  network: "Network",
+  url: "Address (https://…, mailto: or tel:)",
+  style: "Card style",
+  showFoundingPlaces: "Show founding places left",
+  columns: "Columns",
+  links: "Links",
+  contactLines: "Extra contact lines",
+  mobileLinks: "Extra links in the phone menu",
+  mobileButtons: "Extra buttons in the phone menu",
+  familyCards: "Family app cards",
   siteTitle: "Home page browser title",
   titleSuffix: "Added after every page title",
   description: "Description",
@@ -177,7 +187,13 @@ export function humanize(key: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export type FieldKind = "text" | "textarea" | "image" | "link" | "icon" | "number" | "boolean" | "readonly";
+export type FieldKind = "text" | "textarea" | "image" | "link" | "icon" | "number" | "boolean" | "readonly" | "choice";
+
+/** Fields picked from a fixed set of choices. */
+export const choices: Record<string, string[]> = {
+  network: ["Facebook", "Instagram", "LinkedIn", "YouTube", "TikTok", "X", "WhatsApp", "Threads", "Pinterest", "Email", "Phone", "Website"],
+  style: ["White", "Lime (heart photo)"],
+};
 
 const LONG_KEYS = /^(text|copy|lead|paragraphs|desc|description|intro|answer|a|close|full|short|note|body|summary|message|mobileNote|emergency|companyDetails|keywords|caption|smallPrint|belief)$/i;
 
@@ -187,9 +203,10 @@ export function fieldKind(key: string, def: unknown): FieldKind {
   if (typeof def === "number") return "number";
   if (key === "slug") return "readonly";
   if (key === "icon") return "icon";
+  if (choices[key]) return "choice";
   const v = typeof def === "string" ? def : "";
   if (/^(image|photo|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
-  if (/^(href|link|url|facebook|instagram|linkedin|youtube)$/i.test(key)) return "link";
+  if (/^(href|link|url)$/i.test(key)) return "link";
   if (v.length > 70 || v.includes("\n") || (LONG_KEYS.test(key) && (v.length > 40 || v === ""))) return "textarea";
   return "text";
 }
@@ -199,7 +216,7 @@ export function itemTitle(item: unknown, index: number) {
   if (typeof item === "string") return item || `Item ${index + 1}`;
   if (item && typeof item === "object") {
     const o = item as Record<string, unknown>;
-    for (const k of ["title", "label", "name", "q", "question", "heading", "text", "value", "caption", "email"]) {
+    for (const k of ["title", "label", "name", "network", "q", "question", "heading", "text", "value", "caption", "email", "url"]) {
       if (typeof o[k] === "string" && o[k]) return String(o[k]).replace(/\*\*|\[|\]\([^)]*\)/g, "").slice(0, 80);
     }
   }

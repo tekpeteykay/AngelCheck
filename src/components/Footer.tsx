@@ -9,12 +9,7 @@ import { SocialIcon } from "./SocialIcons";
 export function Footer({ settings }: { settings: Content["settings"] }) {
   const { brand, footer } = settings;
   const contacts = settings.contact.emails.filter((c) => c.email);
-  const socials = [
-    { label: "Facebook", href: settings.social.facebook },
-    { label: "Instagram", href: settings.social.instagram },
-    { label: "LinkedIn", href: settings.social.linkedin },
-    { label: "YouTube", href: settings.social.youtube },
-  ].filter((s) => s.href);
+  const socials = settings.social.links.filter((s) => s.url).map((s) => ({ label: s.network || "Website", href: s.url }));
   return (
     <footer className="p-2 pt-0 sm:p-3 sm:pt-0">
       <div className="arc-deco overflow-hidden rounded-[1.6rem] bg-navy-950 text-white sm:rounded-[2rem]">
@@ -26,12 +21,12 @@ export function Footer({ settings }: { settings: Content["settings"] }) {
               <p className="mt-3 max-w-sm text-[14.5px] text-white/60">{brand.closing}</p>
               <div className="mt-6">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lime-400">{footer.socialTitle}</p>
-                <ul className="mt-3 flex gap-2">
-                  {socials.map((s) => (
-                    <li key={s.label}>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {socials.map((s, n) => (
+                    <li key={n}>
                       <a
                         href={s.href}
-                        target="_blank"
+                        target={s.href.startsWith("mailto:") || s.href.startsWith("tel:") ? undefined : "_blank"}
                         rel="noopener noreferrer"
                         aria-label={`${brand.name} on ${s.label}`}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-lime-500 hover:text-navy-900"
@@ -50,16 +45,18 @@ export function Footer({ settings }: { settings: Content["settings"] }) {
                     <a href={`mailto:${c.email}`} className="hover:text-lime-400">{c.email}</a>
                   </li>
                 ))}
-                <li className="flex items-center gap-3 text-white/75">
-                  <Icon name="pin" size={18} className="text-lime-400" />
-                  {brand.region}
-                </li>
+                {footer.contactLines.filter(Boolean).map((line, n) => (
+                  <li key={n} className="flex items-center gap-3 text-white/75">
+                    <Icon name="pin" size={18} className="text-lime-400" />
+                    <span><Rich text={line} linkClassName="hover:text-lime-400" /></span>
+                  </li>
+                ))}
               </ul>
             </div>
-            <div className="grid gap-10 sm:grid-cols-3">
-              <FooterCol title={footer.servicesTitle} links={footer.services} />
-              <FooterCol title={footer.companyTitle} links={footer.company} />
-              <FooterCol title={footer.legalTitle} links={footer.legal} />
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-10">
+              {footer.columns.map((col, n) => (
+                <FooterCol key={n} title={col.title} links={col.links} />
+              ))}
             </div>
           </div>
 

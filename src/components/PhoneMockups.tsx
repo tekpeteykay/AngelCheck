@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Icon } from "./Icon";
+import { Icon, iconNames, type IconName } from "./Icon";
 import type { Content } from "@/lib/cms/defaults";
 
 function Phone({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -13,34 +13,24 @@ function Phone({ children, className = "" }: { children: React.ReactNode; classN
   );
 }
 
-export function PhoneMockups({ t }: { t: Content["technology"]["phones"] }) {
+export function PhoneMockups({ t, logo }: { t: Content["technology"]["phones"]; logo?: string }) {
   return (
     <div className="relative flex justify-center gap-5" aria-label="Illustrative app screens. Fictional sample only." role="img">
       <Phone className="z-10 rotate-[-4deg]">
         <div className="bg-navy-800 px-5 pb-6 pt-10 text-white">
-          <Image src="/brand/ac-logo-v2-dark.png" alt="" width={1531} height={546} className="h-6 w-auto" />
+          <Image src={logo || "/brand/ac-logo-v2-dark.png"} alt="" width={1531} height={546} className="h-6 w-auto" />
           <p className="mt-1 text-[10px] uppercase tracking-[0.15em] text-white/60">{t.familyApp}</p>
           <p className="mt-4 font-display text-[19px]">{t.familyTitle}</p>
         </div>
         <div className="space-y-3 p-4">
-          <div className="rounded-2xl bg-lime-500 p-4 text-navy-900">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
-              <Icon name="heartCheck" size={15} /> {t.familyCard1Label}
+          {t.familyCards.map((card, n) => (
+            <div key={n} className={n === 0 ? "rounded-2xl bg-lime-500 p-4 text-navy-900" : "rounded-2xl bg-white p-4"}>
+              <div className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider ${n === 0 ? "" : "text-navy-700"}`}>
+                {iconNames.includes(card.icon as IconName) ? <Icon name={card.icon as IconName} size={15} /> : null} {card.label}
+              </div>
+              <p className={`mt-1.5 text-[13px] ${n === 0 ? "" : "text-navy-900/70"}`}>{card.text}</p>
             </div>
-            <p className="mt-1.5 text-[13px]">{t.familyCard1}</p>
-          </div>
-          <div className="rounded-2xl bg-white p-4">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-navy-700">
-              <Icon name="calendarHeart" size={15} /> {t.familyCard2Label}
-            </div>
-            <p className="mt-1.5 text-[14px] font-semibold text-navy-900">{t.familyCard2}</p>
-          </div>
-          <div className="rounded-2xl bg-white p-4">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-navy-700">
-              <Icon name="lockHeart" size={15} /> {t.familyCard3Label}
-            </div>
-            <p className="mt-1.5 text-[13px] text-navy-900/70">{t.familyCard3}</p>
-          </div>
+          ))}
           <div className="rounded-full bg-navy-800 py-3 text-center text-[13px] font-semibold text-white">{t.familyButton}</div>
         </div>
       </Phone>

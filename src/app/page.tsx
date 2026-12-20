@@ -41,56 +41,46 @@ export default async function HomePage() {
       {on("cards") ? (
         <section className="py-16 sm:py-24">
           <Container>
-            <div className="grid gap-4 md:grid-cols-3">
-              <Reveal>
-                <Link href={h.cards.about.href || "/about"} className="group flex h-full flex-col rounded-[1.75rem] bg-white p-6 transition hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgba(8,21,64,0.35)]">
-                  <div className="flex items-start justify-between gap-4">
-                    <Tag>{h.cards.about.tag}</Tag>
-                    <ArrowCircle tone="navy" />
-                  </div>
-                  <h2 className="mt-5 text-[22px] font-medium leading-snug text-navy-900">{h.cards.about.title}</h2>
-                  {h.cards.about.image ? (
-                    <div className="relative mt-6 aspect-[4/3] flex-1 overflow-hidden rounded-[1.25rem]">
-                      <Image src={h.cards.about.image} alt={h.cards.about.imageAlt} fill sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
-                    </div>
-                  ) : null}
-                </Link>
-              </Reveal>
-
-              <Reveal delay={120}>
-                <Link href={h.cards.offer.href || "/plans"} className="group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-lime-500 p-6 transition hover:-translate-y-1">
-                  {h.cards.offer.image ? (
-                    <div className="relative mx-auto aspect-square w-[88%]" style={{ maskImage: heartMask, WebkitMaskImage: heartMask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }}>
-                      <Image src={h.cards.offer.image} alt={h.cards.offer.imageAlt} fill sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
-                    </div>
-                  ) : null}
-                  <div className="mt-auto pt-6">
-                    <Tag tone="lime">{h.cards.offer.tag}</Tag>
-                    <div className="mt-4 flex items-end justify-between gap-4">
-                      <h2 className="text-[22px] font-medium leading-snug text-navy-900">{h.cards.offer.title}</h2>
-                      <ArrowCircle tone="white" />
-                    </div>
-                    <p className="mt-2 text-[13.5px] text-navy-900/75">
-                      {remaining > 0 ? fill(h.cards.offer.placesText, { remaining, limit: FOUNDING_CUSTOMER_LIMIT }) : h.cards.offer.fullText}
-                    </p>
-                  </div>
-                </Link>
-              </Reveal>
-
-              <Reveal delay={240}>
-                <Link href={h.cards.welfare.href || "/welfare-checks"} className="group flex h-full flex-col rounded-[1.75rem] bg-white p-6 transition hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgba(8,21,64,0.35)]">
-                  <div className="flex items-start justify-between gap-4">
-                    <Tag>{h.cards.welfare.tag}</Tag>
-                    <ArrowCircle tone="navy" />
-                  </div>
-                  <h2 className="mt-5 text-[22px] font-medium leading-snug text-navy-900">{h.cards.welfare.title}</h2>
-                  {h.cards.welfare.image ? (
-                    <div className="relative mt-6 aspect-[4/3] flex-1 overflow-hidden rounded-[1.25rem]">
-                      <Image src={h.cards.welfare.image} alt={h.cards.welfare.imageAlt} fill sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
-                    </div>
-                  ) : null}
-                </Link>
-              </Reveal>
+            <div className={`grid gap-4 ${h.cards.items.length === 1 ? "" : h.cards.items.length === 2 || h.cards.items.length === 4 ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
+              {h.cards.items.map((card, n) => {
+                const places = card.showFoundingPlaces ? (remaining > 0 ? fill(card.placesText, { remaining, limit: FOUNDING_CUSTOMER_LIMIT }) : card.fullText) : "";
+                const lime = card.style.toLowerCase().startsWith("lime");
+                return (
+                  <Reveal key={n} delay={(n % 3) * 120}>
+                    {lime ? (
+                      <Link href={card.href || "/"} className="group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-lime-500 p-6 transition hover:-translate-y-1">
+                        {card.image ? (
+                          <div className="relative mx-auto aspect-square w-[88%]" style={{ maskImage: heartMask, WebkitMaskImage: heartMask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }}>
+                            <Image src={card.image} alt={card.imageAlt} fill sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
+                          </div>
+                        ) : null}
+                        <div className="mt-auto pt-6">
+                          {card.tag ? <Tag tone="lime">{card.tag}</Tag> : null}
+                          <div className="mt-4 flex items-end justify-between gap-4">
+                            <h2 className="text-[22px] font-medium leading-snug text-navy-900">{card.title}</h2>
+                            <ArrowCircle tone="white" />
+                          </div>
+                          {places ? <p className="mt-2 text-[13.5px] text-navy-900/75">{places}</p> : null}
+                        </div>
+                      </Link>
+                    ) : (
+                      <Link href={card.href || "/"} className="group flex h-full flex-col rounded-[1.75rem] bg-white p-6 transition hover:-translate-y-1 hover:shadow-[0_24px_60px_-30px_rgba(8,21,64,0.35)]">
+                        <div className="flex items-start justify-between gap-4">
+                          {card.tag ? <Tag>{card.tag}</Tag> : <span />}
+                          <ArrowCircle tone="navy" />
+                        </div>
+                        <h2 className="mt-5 text-[22px] font-medium leading-snug text-navy-900">{card.title}</h2>
+                        {places ? <p className="mt-2 text-[13.5px] text-navy-900/65">{places}</p> : null}
+                        {card.image ? (
+                          <div className="relative mt-6 aspect-[4/3] flex-1 overflow-hidden rounded-[1.25rem]">
+                            <Image src={card.image} alt={card.imageAlt} fill sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
+                          </div>
+                        ) : null}
+                      </Link>
+                    )}
+                  </Reveal>
+                );
+              })}
             </div>
           </Container>
         </section>
@@ -338,7 +328,7 @@ export default async function HomePage() {
           <Container>
             <div className="grid items-center gap-16 lg:grid-cols-2">
               <Reveal className="order-2 lg:order-1">
-                <PhoneMockups t={c.technology.phones} />
+                <PhoneMockups t={c.technology.phones} logo={c.settings.brand.logo} />
               </Reveal>
               <Reveal delay={120} className="order-1 lg:order-2">
                 <Tag>{h.technology.tag}</Tag>

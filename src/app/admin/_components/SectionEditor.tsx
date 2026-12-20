@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Icon, iconNames, type IconName } from "@/components/Icon";
 import { blankOf, templateOf } from "@/lib/cms/merge";
-import { fieldKind, fieldLabel, itemTitle, sitePaths } from "@/lib/cms/schema";
+import { choices, fieldKind, fieldLabel, itemTitle, sitePaths } from "@/lib/cms/schema";
 import type { CmsRevision } from "@/lib/db";
 import { resetSection, restoreRevision, saveSection, sectionHistory, type SaveResult } from "../actions";
 import { MediaLibrary } from "./MediaLibrary";
@@ -447,6 +447,16 @@ function Leaf({ k, def, val, path, onChange, ctx }: { k: string; def: Json; val:
 
   if (kind === "readonly" && str)
     return wrap(<input id={id} value={str} readOnly className="field !bg-mist !py-2.5 text-navy-900/60" />, <p className="mt-1 text-[12px] text-navy-900/50">Fixed so existing links keep working.</p>);
+
+  if (kind === "choice")
+    return wrap(
+      <select id={id} value={str} onChange={(e) => onChange(e.target.value)} className="field !w-72 !max-w-full !py-2.5">
+        {!choices[k].includes(str) ? <option value={str}>{str || "Choose…"}</option> : null}
+        {choices[k].map((c) => (
+          <option key={c} value={c}>{c}</option>
+        ))}
+      </select>,
+    );
 
   if (kind === "icon")
     return wrap(
