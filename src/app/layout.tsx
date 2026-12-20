@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CookieBanner } from "@/components/CookieBanner";
 import { SiteChrome } from "@/components/SiteChrome";
+import { FeedbackLayer } from "@/components/FeedbackLayer";
 import { ErrorTextProvider, FormTextProvider } from "@/components/forms/FormText";
 import { getContent } from "@/lib/cms";
 import { buildSearchIndex } from "@/lib/search-index";
@@ -92,6 +93,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <SiteChrome>
           <Footer settings={s} />
           <CookieBanner text={s.cookies} />
+          <FeedbackLayer />
         </SiteChrome>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       </body>
