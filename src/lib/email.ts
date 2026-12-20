@@ -49,10 +49,11 @@ async function send(mail: Mail) {
   }
   const replyTo = mail.replyTo && isEmail(mail.replyTo.trim()) ? mail.replyTo.trim() : undefined;
   // Brand header: the logo as a full https address so email apps can load it.
-  const logoPath = settings.emails.logoForEmails || settings.brand.logo;
+  // Default: the logo already printed on navy, so it shows even if an email app drops the header colour.
+  const logoPath = settings.emails.logoForEmails || "/brand/ac-email-logo-navy.png";
   const logoUrl = logoPath ? (/^https?:\/\//.test(logoPath) ? logoPath : siteBase() + (logoPath.startsWith("/") ? "" : "/") + logoPath) : "";
   const header = logoUrl
-    ? `<img src="${esc(logoUrl)}" alt="${esc(settings.brand.name)}" width="150" style="display:block;width:150px;max-width:150px;height:auto;border:0">`
+    ? `<img src="${esc(logoUrl)}" alt="${esc(settings.brand.name)}" width="172" style="display:block;width:172px;max-width:172px;height:auto;border:0;background-color:#081540">`
     : `Angel<span style="color:#b5e618">Check</span>`;
   mail = { ...mail, to, replyTo, html: mail.html.replace("%%BRAND_HEADER%%", header) };
   try {
@@ -86,7 +87,7 @@ const plain = (text: string) => text.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\
 function layout(bodyHtml: string, footer: string) {
   return `<!doctype html><html><body style="margin:0;background:#eef1f8;font-family:Arial,Helvetica,sans-serif;color:#0a1638">
 <div style="max-width:560px;margin:0 auto;padding:24px">
-<div style="background:#081540;border-radius:18px 18px 0 0;padding:18px 28px;color:#fff;font-size:20px;font-weight:bold">%%BRAND_HEADER%%</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#081540" style="background-color:#081540;border-radius:18px 18px 0 0;border-collapse:separate"><tr><td bgcolor="#081540" style="background-color:#081540;border-radius:18px 18px 0 0;padding:16px 22px;color:#ffffff;font-size:20px;font-weight:bold">%%BRAND_HEADER%%</td></tr></table>
 <div style="background:#fff;border-radius:0 0 18px 18px;padding:28px;font-size:15px;line-height:1.6">${bodyHtml}</div>
 <p style="font-size:12px;color:#5b6480;padding:12px 8px;line-height:1.5">${footer}</p>
 </div></body></html>`;
