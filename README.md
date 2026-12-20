@@ -90,7 +90,7 @@ The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs 
    - `ADMIN_SESSION_SECRET` (optional, any long random text)
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (required in production: Vercel cannot keep files, so without Supabase submissions are lost)
    - `NEXT_PUBLIC_SITE_URL` = your live address, e.g. `https://angelcheck.co.uk` (if left out, the Vercel address is used)
-   - `RESEND_API_KEY` and `EMAIL_FROM`: emails to the team when a form arrives, confirmations to customers, and admin password resets. Create a free account at resend.com, verify the angelcheck.co.uk domain, then use an address on it (e.g. `hello@angelcheck.co.uk`). Who receives alerts, and the email wording, are in /admin → Site settings → Emails.
+   - `RESEND_API_KEY` and `EMAIL_FROM`: emails to the team when a form arrives, confirmations to customers, and admin password resets. Create a free account at resend.com, verify your domain (angelcheck.org), then set `EMAIL_FROM` to just an address on it, e.g. `hello@angelcheck.org`. The sender name ("AngelCheck") is added from the CMS; a full `AngelCheck <hello@angelcheck.org>` value is accepted too. Who receives alerts, and the email wording, are in /admin → Site settings → Emails.
    - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile spam check on every form (Cloudflare dashboard → Turnstile → Add site, add your domain). Without them forms still use the hidden honeypot and attempt limits.
    - Later: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_GA_ID`
 3. Click **Deploy**. Every push to `main` redeploys automatically.
