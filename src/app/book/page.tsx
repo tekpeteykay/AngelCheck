@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
 import { BookingFlow } from "@/components/BookingFlow";
+import { addressSearchEnabled } from "@/lib/address-lookup";
 import { Container } from "@/components/ui";
 import { publicPricing } from "@/lib/public-data";
 import { isBookable } from "@/lib/checkout";
@@ -23,7 +24,7 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
       {!cms.hidden["book.hero"] ? <PageHero tag={b.hero.tag} title={b.hero.title} lead={<Rich text={b.hero.lead} />} /> : <div className="h-28" />}
       <section className="py-12 sm:py-16">
         <Container>
-          <BookingFlow plans={bookable} foundingRemaining={Math.max(0, FOUNDING_CUSTOMER_LIMIT - founded)} initialPlan={typeof sp.plan === "string" ? sp.plan : undefined} text={b.flow} areas={cms.c.settings.coverage.areas} />
+          <BookingFlow plans={bookable} foundingRemaining={Math.max(0, FOUNDING_CUSTOMER_LIMIT - founded)} initialPlan={typeof sp.plan === "string" ? sp.plan : undefined} text={b.flow} areas={cms.c.settings.coverage.areas} addressSearch={addressSearchEnabled()} />
         </Container>
       </section>
     </>

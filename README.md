@@ -109,6 +109,7 @@ On the live site the "Test payment" button never appears. Until a Stripe key is 
 - **Privacy & backups** (owners): find, download or erase a person's data; download a full backup; see the activity log.
 - **Weekly encrypted backup:** `.github/workflows/backup.yml`. Add the GitHub secrets `SUPABASE_DB_URL` (Supabase → Connect → Session pooler string) and `BACKUP_PASSPHRASE`.
 - **Error alerts:** server errors on the live site email the team (Settings → Emails → error alerts address; needs Resend).
+- **UK address search** on the booking form: set `IDEAL_POSTCODES_API_KEY` (from ideal-postcodes.co.uk; each lookup uses credits). Without it the form shows plain address boxes.
 - **Uptime:** point a monitor such as UptimeRobot at `https://YOUR-DOMAIN/api/health`.
 - **Security headers** (CSP, HSTS, no framing) are set in `next.config.ts`. Add any new outside service there.
 

@@ -2,6 +2,7 @@
 
 import { isValidPhoneNumber } from "libphonenumber-js";
 import { PhoneField } from "./forms/PhoneField";
+import { AddressFinder } from "./forms/AddressFinder";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,12 +28,15 @@ export function BookingFlow({
   initialPlan,
   text,
   areas,
+  addressSearch = false,
 }: {
   plans: Plan[];
   foundingRemaining: number;
   initialPlan?: string;
   text: Content["book"]["flow"];
   areas: CoverageArea[];
+  /** True when UK address search is switched on (IDEAL_POSTCODES_API_KEY). */
+  addressSearch?: boolean;
 }) {
   const relationships = useFormText().options.relationships;
   const tabs: { key: Tab; label: string }[] = [
@@ -49,6 +53,10 @@ export function BookingFlow({
   const [message, setMessage] = useState("");
   const [relationship, setRelationship] = useState("parent-relative");
   const [postcode, setPostcode] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [town, setTown] = useState("");
+  // With address search on, people search first and only see the boxes once they pick or choose to type it.
+  const [addressMode, setAddressMode] = useState<"search" | "fields">(addressSearch ? "search" : "fields");
   const started = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -261,8 +269,36 @@ export function BookingFlow({
             {relationship !== "myself" ? (
               <label className="block sm:col-span-2">{label("Their full name")}<input name="person_name" aria-invalid={!!errors.person_name} className="field" />{err("person_name")}</label>
             ) : null}
-            <label className="block sm:col-span-2">{label("Visit address")}<input name="address_line" autoComplete="address-line1" placeholder="House number and street" aria-invalid={!!errors.address_line} className="field" />{err("address_line")}</label>
-            <label className="block">{label("Town")}<input name="town" autoComplete="address-level2" aria-invalid={!!errors.town} className="field" />{err("town")}</label>
+            {addressMode === "search" ? (
+              <div className="sm:col-span-2">
+                <AddressFinder
+                  text={text}
+                  invalid={!!(errors.address_line || errors.town || errors.postcode)}
+                  onPick={(a) => {
+                    setAddressLine(a.line1);
+                    setTown(a.town);
+                    setPostcode(a.postcode);
+                    setAddressMode("fields");
+                  }}
+                  onManual={() => setAddressMode("fields")}
+                />
+                {errors.address_line || errors.town || errors.postcode ? <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">{text.addressRequired}</p> : null}
+              </div>
+            ) : null}
+            <div className={addressMode === "search" ? "hidden" : "contents"}>
+            <label className="block sm:col-span-2">
+              <span className="flex items-baseline justify-between gap-3">
+                {label("Visit address")}
+                {addressSearch ? (
+                  <button type="button" onClick={() => setAddressMode("search")} className="cursor-pointer text-[13px] font-semibold text-navy-800 underline">
+                    {text.addressSearchAgain}
+                  </button>
+                ) : null}
+              </span>
+              <input name="address_line" autoComplete="address-line1" placeholder="House number and street" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={!!errors.address_line} className="field" />
+              {err("address_line")}
+            </label>
+            <label className="block">{label("Town")}<input name="town" autoComplete="address-level2" value={town} onChange={(e) => setTown(e.target.value)} aria-invalid={!!errors.town} className="field" />{err("town")}</label>
             <label className="block">
               {label("Postcode")}
               <input name="postcode" autoComplete="postal-code" value={postcode} onChange={(e) => setPostcode(e.target.value)} aria-invalid={!!errors.postcode} className="field uppercase" />
@@ -277,6 +313,7 @@ export function BookingFlow({
                 <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> In our {coverage.area} coverage area</p>
               ) : null}
             </label>
+            </div>
             <label className="block">{label("Preferred start date", false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!errors.start_date} className="field" />{err("start_date")}</label>
             <label className="block sm:col-span-2">
               {label("Anything we should know?", false)}
