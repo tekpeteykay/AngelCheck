@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PasswordInput } from "@/components/PasswordInput";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adminConfigured, getAdminSession } from "@/lib/admin-auth";
@@ -29,7 +30,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
             </div>
             <div>
               <label htmlFor="password" className="block text-[13.5px] font-semibold text-navy-900">Password</label>
-              <input id="password" name="password" type="password" autoComplete="current-password" required className="field mt-2" />
+              <PasswordInput id="password" name="password" autoComplete="current-password" required className="field" wrapClassName="mt-2" />
             </div>
             <div>
               <label htmlFor="code" className="block text-[13.5px] font-semibold text-navy-900">

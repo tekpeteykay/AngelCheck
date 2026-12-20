@@ -10,6 +10,7 @@ type S = {
   edited: boolean;
   hidden: boolean;
   canHide: boolean;
+  draft?: boolean;
 };
 
 export function SectionList({
@@ -60,7 +61,7 @@ export function SectionList({
           {sections.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
-              {s.hidden ? " (hidden)" : s.edited ? " • edited" : ""}
+              {s.draft ? " (draft)" : ""}{s.hidden ? " (hidden)" : s.edited ? " • edited" : ""}
             </option>
           ))}
         </select>
@@ -96,6 +97,13 @@ export function SectionList({
                     className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${s.id === current ? "bg-white/15" : "bg-mist text-navy-900/70"}`}
                   >
                     Hidden
+                  </span>
+                ) : null}
+                {s.draft ? (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${s.id === current ? "bg-lime-400 text-navy-900" : "bg-navy-900 text-white"}`}
+                  >
+                    Draft
                   </span>
                 ) : null}
                 {s.edited && !s.hidden ? (

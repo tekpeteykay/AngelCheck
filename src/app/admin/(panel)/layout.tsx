@@ -15,7 +15,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin/feedback", label: "Client feedback", icon: "pin", badge: feedback },
     { href: "/admin/payments", label: "Payments", icon: "card" },
     ...(me.role === "owner" ? [{ href: "/admin/plans", label: "Plans & prices", icon: "tag" }] : []),
-    { href: "/admin/media", label: "Images", icon: "image" },
+    { href: "/admin/media", label: "Photos & videos", icon: "image" },
     ...(me.role === "owner"
       ? [
           { href: "/admin/users", label: "Team logins", icon: "people" },

@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { PartnershipForm } from "@/components/forms/PartnershipForm";
@@ -65,7 +65,7 @@ export default async function OrganisationsPage() {
                   ) : null}
                   {o.partner.image ? (
                     <div className="relative mt-8 hidden aspect-[4/3] overflow-hidden rounded-[1.5rem] lg:block">
-                      <Image src={o.partner.image} alt={o.partner.imageAlt} fill sizes="35vw" className="object-cover" />
+                      <Media src={o.partner.image} alt={o.partner.imageAlt} sizes="35vw" className="object-cover" />
                     </div>
                   ) : null}
                 </div>

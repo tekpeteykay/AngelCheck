@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
-import { listCmsRows } from "@/lib/db";
-import { getCms } from "@/lib/cms";
+import { listCmsDrafts, listCmsRows } from "@/lib/db";
+import { getLiveCms } from "@/lib/cms";
+import { mergeValue } from "@/lib/cms/merge";
 import { defaults } from "@/lib/cms/defaults";
 import { canHide, helpFor, pageById, sectionLabel } from "@/lib/cms/schema";
 import { SectionEditor } from "../../../_components/SectionEditor";
@@ -22,13 +23,14 @@ export default async function EditPage({ params, searchParams }: PageProps<"/adm
   if (!info || !defs) notFound();
   const ids = Object.keys(defs);
   const section = param(sp.section) && ids.includes(param(sp.section)!) ? param(sp.section)! : ids[0];
-  const [cms, rows] = await Promise.all([getCms(), listCmsRows()]);
+  const [cms, rows, drafts] = await Promise.all([getLiveCms(), listCmsRows(), listCmsDrafts()]);
+  const draft = drafts.find((d) => d.key === `${page}.${section}`) ?? null;
   const row = rows.find((r) => r.key === `${page}.${section}`);
   const current = (cms.c as unknown as D)[page][section];
 
   const sections = ids.map((id) => {
     const r = rows.find((x) => x.key === `${page}.${id}`);
-    return { id, label: sectionLabel(page, id), edited: !!r, hidden: !!r?.hidden, canHide: canHide(page, id) };
+    return { id, label: sectionLabel(page, id), edited: !!r, hidden: !!r?.hidden, canHide: canHide(page, id), draft: drafts.some((d) => d.key === `${page}.${id}`) };
   });
 
   return (
@@ -55,6 +57,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/adm
           hidden={!!row?.hidden}
           canHide={canHide(page, section)}
           edited={row?.updated_at ?? null}
+          draft={draft ? { value: mergeValue(defs[section], draft.value), hidden: draft.hidden, at: draft.saved_at, by: draft.saved_by } : null}
           viewHref={info.path}
           focus={param(sp.field) ?? null}
         />

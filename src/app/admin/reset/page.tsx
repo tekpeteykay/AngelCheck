@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PasswordInput } from "@/components/PasswordInput";
 import Link from "next/link";
 import { readResetToken, resetTokenMatches } from "@/lib/admin-auth";
 import { getAdminUser } from "@/lib/db";
@@ -23,7 +24,7 @@ export default async function Reset({ searchParams }: PageProps<"/admin/reset">)
           <input type="hidden" name="token" value={token} />
           <div>
             <label htmlFor="password" className="block text-[13.5px] font-semibold text-navy-900">New password</label>
-            <input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} className="field mt-2" />
+            <PasswordInput id="password" name="password" autoComplete="new-password" required minLength={10} className="field" wrapClassName="mt-2" />
             <p className="mt-1.5 text-[12.5px] text-navy-900/65">At least 10 characters, with letters and a number.</p>
           </div>
           {param(sp.error) ? <p className="rounded-xl bg-[#fde3e3] px-3 py-2 text-[14px] font-medium text-[#9b1c1f]">{param(sp.error)}</p> : null}

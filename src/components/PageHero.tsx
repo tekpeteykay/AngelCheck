@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Media } from "@/components/Media";
 import type { ReactNode } from "react";
 import { LiquidBackdrop } from "./LiquidBackdrop";
 import { Tag, cx } from "./ui";
@@ -38,7 +38,7 @@ export function PageHero({
           </div>
           {image ? (
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.5rem] lg:aspect-[5/4]">
-              <Image src={image} alt={imageAlt} fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
+              <Media src={image} alt={imageAlt} priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
               <span className="absolute left-4 top-4 h-14 w-14 rounded-full bg-lime-500/90 [mask:radial-gradient(circle_at_center,transparent_38%,#000_40%)]" aria-hidden />
             </div>
           ) : null}

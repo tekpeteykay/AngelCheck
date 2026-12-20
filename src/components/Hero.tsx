@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Media } from "@/components/Media";
 import { useCallback, useEffect, useRef, useState, type TouchEvent as RTouchEvent } from "react";
 import type { Content } from "@/lib/cms/defaults";
 import { Icon, type IconName } from "./Icon";
@@ -92,10 +92,9 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
             className={cx("absolute inset-0 -z-10 transition-opacity duration-[1400ms]", n === i ? "opacity-100" : "opacity-0")}
             aria-hidden={n !== i}
           >
-            <Image
+            <Media
               src={s.image}
               alt={s.imageAlt}
-              fill
               priority={n === 0}
               sizes="100vw"
               className={cx("object-cover", n === i && "animate-kenburns")}

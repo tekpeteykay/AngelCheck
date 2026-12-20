@@ -1,12 +1,13 @@
 import { getAdminSession } from "@/lib/admin-auth";
 import { liveWithoutDatabase, uploadMedia } from "@/lib/db";
 
-// Local-only upload for films and captions when Supabase Storage isn't set up.
+// Local-only upload for films, GIFs and captions when Supabase Storage isn't set up.
 // On the live site files go straight to Supabase Storage instead (see startFileUpload).
 const TYPES: Record<string, { type: string; max: number }> = {
   mp4: { type: "video/mp4", max: 50 * 1024 * 1024 },
   webm: { type: "video/webm", max: 50 * 1024 * 1024 },
   vtt: { type: "text/vtt", max: 1024 * 1024 },
+  gif: { type: "image/gif", max: 20 * 1024 * 1024 },
 };
 
 export async function POST(req: Request) {

@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Icon, iconNames, type IconName } from "@/components/Icon";
-import { blankOf, templateOf } from "@/lib/cms/merge";
-import { choices, fieldKind, fieldLabel, itemTitle, sitePaths } from "@/lib/cms/schema";
+import { blankOf, mergeValue, templateOf } from "@/lib/cms/merge";
+import { mediaKind, type MediaKind } from "@/lib/media-kind";
+import { choices, fieldKind, fieldLabel, imageOnly, itemTitle, sitePaths } from "@/lib/cms/schema";
 import type { CmsRevision } from "@/lib/db";
-import { resetSection, restoreRevision, saveSection, sectionHistory, startFileUpload, type SaveResult } from "../actions";
-import { MediaLibrary } from "./MediaLibrary";
+import { discardDraft, resetSection, restoreRevision, saveDraft, saveSection, sectionHistory, startFileUpload, type SaveResult } from "../actions";
+import { MediaLibrary, MediaThumb } from "./MediaLibrary";
+import { uploadLargeFile } from "./upload";
 
 type Json = unknown;
 type Obj = Record<string, Json>;
@@ -19,7 +21,12 @@ declare global {
   }
 }
 
-type Ctx = { focus: string | null; pickImage: (onPick: (url: string) => void) => void };
+type Ctx = { focus: string | null; pickImage: (onPick: (url: string) => void, only?: MediaKind[]) => void };
+type Snap = { v: Json; h: boolean };
+type Stored = { value: Json; hidden: boolean; at: string | null };
+
+const when = (at: string) => new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const typing = (el: Element | null) => !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el as HTMLElement).isContentEditable);
 
 export function SectionEditor({
   sectionKey,
@@ -30,6 +37,7 @@ export function SectionEditor({
   hidden: hiddenInit,
   canHide,
   edited,
+  draft: draftInit,
   viewHref,
   focus,
 }: {
@@ -41,12 +49,20 @@ export function SectionEditor({
   hidden: boolean;
   canHide: boolean;
   edited: string | null;
+  draft: { value: Json; hidden: boolean; at: string; by: string | null } | null;
   viewHref: string;
   focus: string | null;
 }) {
-  const [saved, setSaved] = useState({ value, hidden: hiddenInit, at: edited });
-  const [draft, setDraft] = useState<Json>(() => structuredClone(value));
-  const [hidden, setHidden] = useState(hiddenInit);
+  // What the website shows now, and the saved draft (if any) waiting to be published.
+  const [live, setLive] = useState<Stored>({ value, hidden: hiddenInit, at: edited });
+  const [savedDraft, setSavedDraft] = useState<Stored | null>(draftInit ? { value: draftInit.value, hidden: draftInit.hidden, at: draftInit.at } : null);
+  const start0 = draftInit ?? { value, hidden: hiddenInit };
+  const [work, setWork] = useState<Json>(() => structuredClone(start0.value));
+  const [hidden, setHiddenState] = useState(start0.hidden);
+  const [past, setPast] = useState<Snap[]>([]);
+  const [future, setFuture] = useState<Snap[]>([]);
+  const lastPush = useRef(0);
+  const [lastPublish, setLastPublish] = useState<Stored | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -54,11 +70,53 @@ export function SectionEditor({
   const [showHistory, setShowHistory] = useState(false);
   const [preview, setPreview] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
-  const [picker, setPicker] = useState<((url: string) => void) | null>(null);
+  const [picker, setPicker] = useState<{ fn: (url: string) => void; only?: MediaKind[] } | null>(null);
   const [showGuide, setShowGuide] = useState(false);
 
-  const dirty = !same(draft, saved.value) || hidden !== saved.hidden;
-  const changedFromDefault = !same(saved.value, def) || saved.hidden;
+  const base = savedDraft ?? live;
+  const dirty = !same(work, base.value) || hidden !== base.hidden;
+  const differsFromLive = !same(work, live.value) || hidden !== live.hidden;
+  const changedFromDefault = !same(live.value, def) || live.hidden;
+
+  /** Every change goes through here so it can be undone. Quick typing counts as one step. */
+  const record = (next: Snap) => {
+    const now = Date.now();
+    if (now - lastPush.current > 800) {
+      setPast((p) => [...p.slice(-99), { v: work, h: hidden }]);
+      lastPush.current = now;
+    }
+    setFuture([]);
+    setWork(next.v);
+    setHiddenState(next.h);
+    setMsg(null);
+  };
+  const change = (v: Json) => record({ v, h: hidden });
+  const setHidden = (h: boolean) => {
+    lastPush.current = 0;
+    record({ v: work, h });
+  };
+  const jumpTo = (snap: Snap) => {
+    lastPush.current = 0;
+    record({ v: structuredClone(snap.v), h: snap.h });
+  };
+  const undo = () => {
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    setPast(past.slice(0, -1));
+    setFuture((f) => [{ v: work, h: hidden }, ...f]);
+    setWork(prev.v);
+    setHiddenState(prev.h);
+    lastPush.current = 0;
+  };
+  const redo = () => {
+    const next = future[0];
+    if (!next) return;
+    setFuture(future.slice(1));
+    setPast((p) => [...p, { v: work, h: hidden }]);
+    setWork(next.v);
+    setHiddenState(next.h);
+    lastPush.current = 0;
+  };
 
   useEffect(() => {
     window.__acDirty = dirty;
@@ -83,35 +141,84 @@ export function SectionEditor({
     return () => clearTimeout(t);
   }, [focus]);
 
-  const after = (res: SaveResult, okText: string) => {
-    if (!res.ok) return setMsg({ tone: "error", text: res.error });
-    setSaved({ value: res.value, hidden: res.hidden, at: res.savedAt });
-    setDraft(structuredClone(res.value));
-    setHidden(res.hidden);
-    setMsg({ tone: "ok", text: okText });
-    setPreviewKey((k) => k + 1);
+  const refreshHistory = () => {
     if (showHistory) sectionHistory(sectionKey).then(setHistory);
   };
 
-  const save = () => start(async () => after(await saveSection(sectionKey, draft, hidden), hidden ? "Saved. This section is hidden on the website." : "Saved. The website is updated."));
+  const saveAsDraft = () =>
+    start(async () => {
+      const res = await saveDraft(sectionKey, work, hidden);
+      if (!res.ok) return setMsg({ tone: "error", text: res.error });
+      setSavedDraft({ value: res.value, hidden: res.hidden, at: res.savedAt });
+      setWork(structuredClone(res.value));
+      setMsg({ tone: "ok", text: "Draft saved. It isn’t on the website until you publish." });
+      setPreviewKey((k) => k + 1);
+    });
 
-  // Ctrl/Cmd + S saves.
-  const saveRef = useRef(save);
+  const afterPublish = (res: SaveResult, okText: string, keepUndo = true) => {
+    if (!res.ok) return setMsg({ tone: "error", text: res.error });
+    if (keepUndo) setLastPublish(live);
+    setLive({ value: res.value, hidden: res.hidden, at: res.savedAt });
+    setSavedDraft(null);
+    setWork(structuredClone(res.value));
+    setHiddenState(res.hidden);
+    setMsg({ tone: "ok", text: okText });
+    setPreviewKey((k) => k + 1);
+    refreshHistory();
+  };
+
+  const publish = () => start(async () => afterPublish(await saveSection(sectionKey, work, hidden), hidden ? "Published. This section is hidden on the website." : "Published. The website is updated."));
+
+  const undoPublish = () => {
+    const prev = lastPublish;
+    if (!prev) return;
+    start(async () => {
+      afterPublish(await saveSection(sectionKey, prev.value, prev.hidden), "Publish undone. The website shows the earlier version again.", false);
+      setLastPublish(null);
+    });
+  };
+
+  const discard = () =>
+    start(async () => {
+      await discardDraft(sectionKey);
+      setSavedDraft(null);
+      jumpTo({ v: live.value, h: live.hidden });
+      setMsg({ tone: "ok", text: "Draft thrown away. Showing what’s on the website." });
+      setPreviewKey((k) => k + 1);
+    });
+
+  // Ctrl/Cmd + S saves a draft. Ctrl+Z / Ctrl+Shift+Z undo and redo (outside text boxes, which have their own).
+  const keys = useRef({ saveAsDraft, undo, redo, dirty });
   useEffect(() => {
-    saveRef.current = save;
+    keys.current = { saveAsDraft, undo, redo, dirty };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "s") {
         e.preventDefault();
-        saveRef.current();
+        if (keys.current.dirty) keys.current.saveAsDraft();
+      } else if ((k === "z" || k === "y") && !typing(document.activeElement)) {
+        e.preventDefault();
+        if (k === "y" || e.shiftKey) keys.current.redo();
+        else keys.current.undo();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const ctx: Ctx = useMemo(() => ({ focus, pickImage: (fn) => setPicker(() => fn) }), [focus]);
+  const ctx: Ctx = useMemo(() => ({ focus, pickImage: (fn, only) => setPicker({ fn, only }) }), [focus]);
+  const previewHref = `/api/admin/preview?path=${encodeURIComponent(viewHref)}`;
+  const status = dirty
+    ? "Unsaved changes · Ctrl+S saves a draft"
+    : savedDraft
+      ? `Draft saved ${when(savedDraft.at!)} · not published yet`
+      : live.at
+        ? `Published ${when(live.at)}`
+        : "Showing the original wording";
+  const tool = "cursor-pointer rounded-full bg-white px-4 py-3 text-[14px] font-semibold text-navy-900 hover:bg-lime-300 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-white";
 
   return (
     <div className={preview ? "grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : ""}>
@@ -119,11 +226,12 @@ export function SectionEditor({
         <div className="rounded-[1.25rem] bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="text-[22px] font-semibold text-navy-900">{title}</h2>
+              <h2 className="flex flex-wrap items-center gap-2 text-[22px] font-semibold text-navy-900">
+                {title}
+                {savedDraft || differsFromLive ? <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wide text-lime-400">Draft</span> : null}
+              </h2>
               {help ? <p className="mt-1 max-w-2xl text-[14.5px] text-navy-900/70">{help}</p> : null}
-              <p className="mt-2 text-[12.5px] text-navy-900/65">
-                {saved.at ? `Last saved ${new Date(saved.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "Showing the original wording"}
-              </p>
+              <p className="mt-2 text-[12.5px] text-navy-900/65">{status}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canHide ? (
@@ -133,43 +241,61 @@ export function SectionEditor({
                   {hidden ? "Hidden on website" : "Shown on website"}
                 </label>
               ) : null}
-              <a href={viewHref} target="_blank" rel="noreferrer" className="rounded-full border border-navy-900/15 px-4 py-2 text-[13.5px] font-semibold text-navy-900 hover:border-navy-900/40">
-                View on site ↗
+              <a href={savedDraft ? previewHref : viewHref} target="_blank" rel="noreferrer" className="rounded-full border border-navy-900/15 px-4 py-2 text-[13.5px] font-semibold text-navy-900 hover:border-navy-900/40">
+                {savedDraft ? "Preview draft ↗" : "View on site ↗"}
               </a>
-              <button type="button" onClick={() => setPreview(!preview)} className="hidden rounded-full border border-navy-900/15 px-4 py-2 text-[13.5px] font-semibold text-navy-900 hover:border-navy-900/40 xl:inline-flex">
-                {preview ? "Hide preview" : "Live preview"}
+              <button type="button" onClick={() => setPreview(!preview)} className="hidden cursor-pointer rounded-full border border-navy-900/15 px-4 py-2 text-[13.5px] font-semibold text-navy-900 hover:border-navy-900/40 xl:inline-flex">
+                {preview ? "Hide preview" : "Side preview"}
               </button>
             </div>
           </div>
           {hidden ? (
             <p className="mt-4 rounded-xl bg-navy-900 px-4 py-2.5 text-[13.5px] text-white">
-              This section is switched off{dirty ? " (after you save)" : ""}. Visitors won’t see it. Your text is kept, so you can switch it back on at any time.
+              This section is switched off{!same(hidden, live.hidden) ? " (after you publish)" : ""}. Visitors won’t see it. Your text is kept, so you can switch it back on at any time.
             </p>
           ) : null}
-          <button type="button" onClick={() => setShowGuide(!showGuide)} className="mt-4 text-[13px] font-semibold text-navy-700 underline">
-            {showGuide ? "Hide writing tips" : "Writing tips: bold text, links and new lines"}
+          <button type="button" onClick={() => setShowGuide(!showGuide)} className="mt-4 cursor-pointer text-[13px] font-semibold text-navy-700 underline">
+            {showGuide ? "Hide tips" : "Tips: drafts, undo, bold text, links and new lines"}
           </button>
           {showGuide ? (
-            <div className="mt-2 grid gap-2 rounded-2xl bg-mist p-4 text-[13.5px] text-navy-900/80 sm:grid-cols-3">
-              <p><code className="rounded bg-white px-1">**important**</code> makes text <strong>bold</strong>.</p>
-              <p><code className="rounded bg-white px-1">[Contact us](/contact)</code> makes a link. Phone: <code className="rounded bg-white px-1">[999](tel:999)</code></p>
+            <div className="mt-2 grid gap-2 rounded-2xl bg-mist p-4 text-[13.5px] text-navy-900/80 sm:grid-cols-2 xl:grid-cols-4">
+              <p><strong>Save draft</strong> keeps your work without changing the website. <strong>Publish</strong> puts it live. Preview shows drafts only to you.</p>
+              <p><strong>Undo / Redo</strong> step back through your changes, including deleted items. After publishing, <strong>Undo publish</strong> puts the old version back.</p>
+              <p><code className="rounded bg-white px-1">**important**</code> makes text <strong>bold</strong>. <code className="rounded bg-white px-1">[Contact us](/contact)</code> makes a link.</p>
               <p>Press Enter in a box for a new line. Words in <code className="rounded bg-white px-1">{"{curly}"}</code> brackets are filled in automatically; keep them.</p>
             </div>
           ) : null}
         </div>
 
         <div className="mt-4 space-y-4 pb-28">
-          <Node k="" def={def} val={draft} path="" onChange={setDraft} ctx={ctx} top />
+          <Node k="" def={def} val={work} path="" onChange={change} ctx={ctx} top />
         </div>
 
         <div className="sticky bottom-0 z-30 -mx-4 border-t border-navy-900/10 bg-mist/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={!dirty || pending} onClick={save} className="rounded-full bg-navy-800 px-6 py-3 text-[14.5px] font-semibold text-white hover:bg-navy-700 disabled:opacity-40">
-              {pending ? "Saving…" : dirty ? "Save changes" : "Saved"}
+            <button type="button" disabled={!past.length || pending} onClick={undo} className={`${tool} !px-3.5`} title="Undo (Ctrl+Z)" aria-label="Undo">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d="M8 5 4 9l4 4M4.5 9H12a4 4 0 0 1 0 8h-2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
+            <button type="button" disabled={!future.length || pending} onClick={redo} className={`${tool} !px-3.5`} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d="m12 5 4 4-4 4M15.5 9H8a4 4 0 0 0 0 8h2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <button type="button" disabled={!dirty || pending} onClick={saveAsDraft} className={tool}>
+              {pending ? "Saving…" : dirty ? "Save draft" : savedDraft ? "Draft saved" : "Save draft"}
+            </button>
+            <button type="button" disabled={(!differsFromLive && !savedDraft) || pending} onClick={publish} className="cursor-pointer rounded-full bg-navy-800 px-6 py-3 text-[14.5px] font-semibold text-white hover:bg-navy-700 disabled:cursor-default disabled:opacity-40">
+              {differsFromLive || savedDraft ? "Publish" : "Published"}
+            </button>
+            {lastPublish && !dirty && !savedDraft ? (
+              <button type="button" disabled={pending} onClick={undoPublish} className={tool}>Undo publish</button>
+            ) : null}
             {dirty ? (
-              <button type="button" onClick={() => { setDraft(structuredClone(saved.value)); setHidden(saved.hidden); setMsg(null); }} className="rounded-full bg-white px-5 py-3 text-[14px] font-semibold text-navy-900">
-                Undo my changes
+              <button type="button" onClick={() => jumpTo({ v: base.value, h: base.hidden })} className="cursor-pointer rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/75 hover:text-navy-900">
+                {savedDraft ? "Back to saved draft" : "Cancel changes"}
+              </button>
+            ) : null}
+            {savedDraft ? (
+              <button type="button" disabled={pending} onClick={discard} className="cursor-pointer rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/75 hover:text-[#b42318]">
+                Discard draft
               </button>
             ) : null}
             <button
@@ -178,7 +304,7 @@ export function SectionEditor({
                 setShowHistory(!showHistory);
                 if (!showHistory) sectionHistory(sectionKey).then(setHistory);
               }}
-              className="rounded-full bg-white px-5 py-3 text-[14px] font-semibold text-navy-900"
+              className="cursor-pointer rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/75 hover:text-navy-900"
             >
               History
             </button>
@@ -186,34 +312,40 @@ export function SectionEditor({
               confirmReset ? (
                 <span className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-4 pr-1.5 text-[13.5px]">
                   Back to the original wording?
-                  <button type="button" onClick={() => { setConfirmReset(false); start(async () => after(await resetSection(sectionKey), "Back to the original wording.")); }} className="rounded-full bg-[#b42318] px-3 py-1.5 font-semibold text-white">
+                  <button type="button" onClick={() => { setConfirmReset(false); start(async () => afterPublish(await resetSection(sectionKey), "Back to the original wording.")); }} className="cursor-pointer rounded-full bg-[#b42318] px-3 py-1.5 font-semibold text-white">
                     Yes, reset
                   </button>
-                  <button type="button" onClick={() => setConfirmReset(false)} className="rounded-full px-3 py-1.5 font-semibold">Cancel</button>
+                  <button type="button" onClick={() => setConfirmReset(false)} className="cursor-pointer rounded-full px-3 py-1.5 font-semibold">Cancel</button>
                 </span>
               ) : (
-                <button type="button" onClick={() => setConfirmReset(true)} className="rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/70 hover:text-[#b42318]">
+                <button type="button" onClick={() => setConfirmReset(true)} className="cursor-pointer rounded-full px-4 py-3 text-[14px] font-medium text-navy-900/70 hover:text-[#b42318]">
                   Reset to original…
                 </button>
               )
             ) : null}
-            {msg ? <span className={`ml-auto text-[14px] font-semibold ${msg.tone === "ok" ? "text-navy-700" : "text-[#b42318]"}`} role="status">{msg.text}</span> : dirty ? <span className="ml-auto text-[13.5px] text-navy-900/65">Unsaved changes · Ctrl+S to save</span> : null}
+            {msg ? <span className={`ml-auto text-[14px] font-semibold ${msg.tone === "ok" ? "text-navy-700" : "text-[#b42318]"}`} role="status">{msg.text}</span> : null}
           </div>
           {showHistory ? (
             <div className="mt-3 max-h-64 overflow-y-auto rounded-2xl bg-white p-3">
+              <p className="px-2 pb-2 text-[12.5px] text-navy-900/65">Published versions. “Load into editor” brings one back as a draft so you can check it before publishing.</p>
               {history === null ? <p className="p-2 text-[14px] text-navy-900/70">Loading…</p> : null}
-              {history?.length === 0 ? <p className="p-2 text-[14px] text-navy-900/70">No saved versions yet.</p> : null}
+              {history?.length === 0 ? <p className="p-2 text-[14px] text-navy-900/70">No published versions yet.</p> : null}
               <ul className="divide-y divide-navy-900/8">
                 {history?.map((h, i) => (
-                  <li key={h.id} className="flex items-center justify-between gap-3 px-2 py-2.5 text-[14px]">
+                  <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 px-2 py-2.5 text-[14px]">
                     <span>
-                      <strong>{new Date(h.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</strong>
-                      <span className="text-navy-900/65"> · {h.saved_by || "Someone"}{h.value === null ? " · reset to original" : h.hidden ? " · hidden" : ""}{i === 0 ? " · current" : ""}</span>
+                      <strong>{when(h.saved_at)}</strong>
+                      <span className="text-navy-900/65"> · {h.saved_by || "Someone"}{h.value === null ? " · reset to original" : h.hidden ? " · hidden" : ""}{i === 0 ? " · on the website now" : ""}</span>
                     </span>
                     {i > 0 ? (
-                      <button type="button" disabled={pending} onClick={() => start(async () => after(await restoreRevision(h.id), "Earlier version restored."))} className="rounded-full bg-mist px-3 py-1.5 text-[13px] font-semibold text-navy-900 hover:bg-lime-300">
-                        Restore this version
-                      </button>
+                      <span className="flex gap-1.5">
+                        <button type="button" disabled={pending} onClick={() => { jumpTo({ v: h.value === null ? def : mergeValue(def, h.value), h: h.value === null ? false : h.hidden }); setMsg({ tone: "ok", text: "Earlier version loaded. Save draft or Publish to keep it." }); }} className="cursor-pointer rounded-full bg-mist px-3 py-1.5 text-[13px] font-semibold text-navy-900 hover:bg-lime-300">
+                          Load into editor
+                        </button>
+                        <button type="button" disabled={pending} onClick={() => start(async () => afterPublish(await restoreRevision(h.id), "Earlier version published."))} className="cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-semibold text-navy-900/75 hover:text-navy-900">
+                          Publish it now
+                        </button>
+                      </span>
                     ) : null}
                   </li>
                 ))}
@@ -226,23 +358,24 @@ export function SectionEditor({
       {preview ? (
         <div className="sticky top-6 hidden h-[calc(100svh-3rem)] overflow-hidden rounded-[1.25rem] bg-white 2xl:block">
           <div className="flex items-center justify-between border-b border-navy-900/8 px-4 py-2 text-[12.5px] text-navy-900/70">
-            <span>Preview of {viewHref} (updates when you save)</span>
-            <button type="button" onClick={() => setPreviewKey((k) => k + 1)} className="font-semibold text-navy-700 underline">Reload</button>
+            <span>Preview of {viewHref} with your drafts (updates when you save a draft or publish)</span>
+            <button type="button" onClick={() => setPreviewKey((k) => k + 1)} className="cursor-pointer font-semibold text-navy-700 underline">Reload</button>
           </div>
-          <iframe key={previewKey} src={viewHref} title="Website preview" className="h-full w-full" />
+          <iframe key={previewKey} src={previewHref} title="Website preview" className="h-full w-full" />
         </div>
       ) : null}
 
       {picker ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/60 p-3 sm:items-center" role="dialog" aria-modal aria-label="Choose an image" onClick={() => setPicker(null)}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/60 p-3 sm:items-center" role="dialog" aria-modal aria-label="Choose a picture or video" onClick={() => setPicker(null)}>
           <div className="max-h-[88svh] w-full max-w-4xl overflow-y-auto rounded-[1.5rem] bg-white p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-[20px] font-semibold text-navy-900">Choose an image</h3>
-              <button type="button" onClick={() => setPicker(null)} className="rounded-full bg-mist px-4 py-2 text-[14px] font-semibold">Close</button>
+              <h3 className="text-[20px] font-semibold text-navy-900">{picker.only && !picker.only.includes("video") ? "Choose an image" : "Choose a photo, GIF or video"}</h3>
+              <button type="button" onClick={() => setPicker(null)} className="cursor-pointer rounded-full bg-mist px-4 py-2 text-[14px] font-semibold">Close</button>
             </div>
             <MediaLibrary
+              only={picker.only}
               onPick={(url) => {
-                picker(url);
+                picker.fn(url);
                 setPicker(null);
               }}
             />
@@ -306,14 +439,18 @@ function move<T>(list: T[], from: number, to: number) {
   return next;
 }
 
-function ItemTools({ i, n, onMove, onCopy, onRemove }: { i: number; n: number; onMove: (to: number) => void; onCopy?: () => void; onRemove: () => void }) {
-  const b = "grid h-8 min-w-8 place-items-center rounded-full bg-mist px-2 text-[13px] font-semibold text-navy-900 hover:bg-lime-300 disabled:opacity-30";
+function ItemTools({ i, n, onMove, onCopy, onRemove, canMove = true }: { i: number; n: number; onMove: (to: number) => void; onCopy?: () => void; onRemove: () => void; canMove?: boolean }) {
+  const b = "grid h-8 min-w-8 cursor-pointer place-items-center rounded-full bg-mist px-2 text-[13px] font-semibold text-navy-900 hover:bg-lime-300 disabled:opacity-30";
   return (
     <span className="flex shrink-0 items-center gap-1">
-      <button type="button" className={b} disabled={i === 0} onClick={() => onMove(i - 1)} aria-label="Move up" title="Move up">↑</button>
-      <button type="button" className={b} disabled={i === n - 1} onClick={() => onMove(i + 1)} aria-label="Move down" title="Move down">↓</button>
+      {canMove ? (
+        <>
+          <button type="button" className={b} disabled={i === 0} onClick={() => onMove(i - 1)} aria-label="Move up" title="Move up">↑</button>
+          <button type="button" className={b} disabled={i === n - 1} onClick={() => onMove(i + 1)} aria-label="Move down" title="Move down">↓</button>
+        </>
+      ) : null}
       {onCopy ? <button type="button" className={b} onClick={onCopy} title="Duplicate">Copy</button> : null}
-      <button type="button" className={`${b} hover:!bg-[#fde3e3] hover:text-[#b42318]`} onClick={onRemove} aria-label="Remove" title="Remove">✕</button>
+      <button type="button" className={`${b} hover:!bg-[#fde3e3] hover:text-[#b42318]`} onClick={onRemove} aria-label="Delete" title="Delete (Undo brings it back)">✕</button>
     </span>
   );
 }
@@ -347,13 +484,19 @@ function Repeater({ list, tpl, path, k, onChange, ctx }: { list: Json[]; tpl: Js
   const initiallyOpen = (i: number) => !!ctx.focus && (ctx.focus === join(i) || ctx.focus.startsWith(`${join(i)}.`));
   const [open, setOpen] = useState<Record<number, boolean>>(() => Object.fromEntries(list.map((_, i) => [i, initiallyOpen(i) || list.length === 1])));
   const [q, setQ] = useState("");
-  const shown = list.map((item, i) => ({ item, i })).filter(({ item }) => !q || JSON.stringify(item).toLowerCase().includes(q.toLowerCase()));
+  const [az, setAz] = useState(false);
+  const filtered = list.map((item, i) => ({ item, i })).filter(({ item }) => !q || JSON.stringify(item).toLowerCase().includes(q.toLowerCase()));
+  const shown = az ? [...filtered].sort((a, b) => itemTitle(a.item, a.i).localeCompare(itemTitle(b.item, b.i), "en-GB", { numeric: true })) : filtered;
 
   return (
     <div className="space-y-2.5">
-      {list.length > 6 ? (
+      {list.length > 4 ? (
         <div className="flex flex-wrap items-center gap-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${fieldLabel(k).toLowerCase() || "items"}…`} className="field !w-72 !max-w-full !py-2" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${fieldLabel(k).toLowerCase() || "items"}…`} className="field !w-72 !max-w-full !py-2" />
+          <select value={az ? "az" : "site"} onChange={(e) => setAz(e.target.value === "az")} className="field !w-auto !py-2" aria-label="Sort the list">
+            <option value="site">Order on website</option>
+            <option value="az">A–Z (view only)</option>
+          </select>
           <button type="button" onClick={() => setOpen(Object.fromEntries(list.map((_, i) => [i, true])))} className="text-[13px] font-semibold text-navy-700 underline">Open all</button>
           <button type="button" onClick={() => setOpen({})} className="text-[13px] font-semibold text-navy-700 underline">Close all</button>
         </div>
@@ -369,6 +512,7 @@ function Repeater({ list, tpl, path, k, onChange, ctx }: { list: Json[]; tpl: Js
             <ItemTools
               i={i}
               n={list.length}
+              canMove={!az && !q}
               onMove={(to) => {
                 onChange(move(list, i, to));
                 setOpen((o) => ({ ...o, [i]: !!o[to], [to]: !!o[i] }));
@@ -473,22 +617,27 @@ function Leaf({ k, def, val, path, onChange, ctx }: { k: string; def: Json; val:
       </div>,
     );
 
-  if (kind === "image")
+  if (kind === "image") {
+    const stillOnly = imageOnly(k);
+    const isVid = mediaKind(str) === "video";
     return wrap(
       <div className="flex flex-wrap items-start gap-3">
-        <div className="h-24 w-36 shrink-0 overflow-hidden rounded-xl bg-mist">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {str ? <img src={str} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[12px] text-navy-900/65">No image</span>}
+        <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-xl bg-mist">
+          {str ? <MediaThumb src={str} className="h-full w-full" /> : <span className="grid h-full place-items-center text-[12px] text-navy-900/65">Nothing chosen</span>}
+          {str && mediaKind(str) !== "image" ? <span className="absolute left-1.5 top-1.5 rounded-full bg-navy-900/85 px-2 py-0.5 text-[10.5px] font-semibold text-white">{isVid ? "Video" : "GIF"}</span> : null}
         </div>
         <div className="min-w-0 flex-1 space-y-2">
-          <button type="button" onClick={() => ctx.pickImage((url) => onChange(url))} className="rounded-full bg-navy-800 px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-navy-700">
-            {str ? "Change image" : "Choose image"}
+          <button type="button" onClick={() => ctx.pickImage((url) => onChange(url), stillOnly ? ["image"] : undefined)} className="cursor-pointer rounded-full bg-navy-800 px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-navy-700">
+            {str ? "Change" : "Choose"} {stillOnly ? "image" : "photo, GIF or video"}
           </button>
-          <input id={id} value={str} onChange={(e) => onChange(e.target.value)} className="field !py-2 !text-[14px] text-navy-900/70" aria-label="Image address" />
-          <p className="text-[12px] text-navy-900/65">Upload or pick with the button. Images from other websites can’t be used.</p>
+          <input id={id} value={str} onChange={(e) => onChange(e.target.value)} className="field !py-2 !text-[14px] text-navy-900/70" aria-label="File address" />
+          <p className="text-[12px] text-navy-900/65">
+            {stillOnly ? "Upload or pick with the button. This spot needs a still image." : "Upload or pick with the button. Videos play silently on a loop, like a moving photo. Files from other websites can’t be used."}
+          </p>
         </div>
       </div>,
     );
+  }
 
   if (kind === "video" || kind === "captions") return wrap(<FileField id={id} kind={kind} value={str} onChange={onChange} />);
 
@@ -517,24 +666,9 @@ function FileField({ id, kind, value, onChange }: { id: string; kind: "video" | 
 
   async function upload(file: File) {
     setError(null);
-    setBusy("Starting upload…");
+    setBusy(isVideo ? "Uploading film… this can take a minute" : "Uploading…");
     try {
-      const t = await startFileUpload(kind, file.name, file.size);
-      if (!t.ok) throw new Error(t.error);
-      setBusy(isVideo ? "Uploading film… this can take a minute" : "Uploading…");
-      if (t.mode === "direct") {
-        const body = new FormData();
-        body.append("cacheControl", "31536000");
-        body.append("", file);
-        const r = await fetch(t.uploadUrl, { method: "PUT", body, headers: { "x-upsert": "false" } });
-        if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "Upload failed. Please try again.");
-        onChange(t.url);
-      } else {
-        const r = await fetch(`/api/admin/upload?name=${encodeURIComponent(t.name)}`, { method: "POST", body: file });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || "Upload failed.");
-        onChange(j.url);
-      }
+      onChange((await uploadLargeFile(kind, file, startFileUpload)).url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {

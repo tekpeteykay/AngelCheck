@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { InterestForm } from "@/components/forms/InterestForm";
@@ -64,7 +64,7 @@ export default async function InternationalPage() {
                   </div>
                   {i.includes.image ? (
                     <div className="relative mt-4 aspect-[16/10] overflow-hidden rounded-[1.75rem]">
-                      <Image src={i.includes.image} alt={i.includes.imageAlt} fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
+                      <Media src={i.includes.image} alt={i.includes.imageAlt} sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
                     </div>
                   ) : null}
                 </Reveal>

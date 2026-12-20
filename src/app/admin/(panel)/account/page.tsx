@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { PasswordInput } from "@/components/PasswordInput";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getAdminUser } from "@/lib/db";
 import { totpUri } from "@/lib/totp";
@@ -76,8 +77,8 @@ export default async function Account({ searchParams }: PageProps<"/admin/accoun
           </section>
           <form action={changeMyPassword} className={`${card} space-y-4`}>
             <h2 className="text-[19px] font-semibold text-navy-900">Change password</h2>
-            <label className="block text-[13px] font-semibold text-navy-900">Current password<input name="current" type="password" autoComplete="current-password" required className="field mt-1.5" /></label>
-            <label className="block text-[13px] font-semibold text-navy-900">New password<input name="password" type="password" autoComplete="new-password" required minLength={10} className="field mt-1.5" /></label>
+            <label className="block text-[13px] font-semibold text-navy-900">Current password<PasswordInput name="current" autoComplete="current-password" required className="field" wrapClassName="mt-1.5" /></label>
+            <label className="block text-[13px] font-semibold text-navy-900">New password<PasswordInput name="password" autoComplete="new-password" required minLength={10} className="field" wrapClassName="mt-1.5" /></label>
             <p className="text-[12.5px] text-navy-900/65">At least 10 characters, with letters and a number.</p>
             <button className="rounded-full bg-navy-800 px-6 py-3 text-[14px] font-semibold text-white">Change password</button>
           </form>

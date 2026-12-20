@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if (!link) return NextResponse.redirect(`${siteUrl()}/`, 303);
   if (link.status !== "pending") return back("error=used");
   const plan = await getPlan(link.plan_id);
-  if (!plan || !plan.active) return back("error=plan");
+  if (!plan || !plan.active || plan.deletedAt) return back("error=plan");
   if (!stripe()) return back("error=stripe");
 
   try {

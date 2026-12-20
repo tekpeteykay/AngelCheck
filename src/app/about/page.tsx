@@ -1,5 +1,5 @@
+import { Media } from "@/components/Media";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { Icon } from "@/components/Icon";
@@ -89,7 +89,7 @@ export default async function AboutPage() {
               {a.values.image ? (
                 <Reveal delay={360}>
                   <div className="relative h-full min-h-[200px] overflow-hidden rounded-[1.5rem]">
-                    <Image src={a.values.image} alt={a.values.imageAlt} fill sizes="25vw" className="object-cover" />
+                    <Media src={a.values.image} alt={a.values.imageAlt} sizes="25vw" className="object-cover" />
                   </div>
                 </Reveal>
               ) : null}

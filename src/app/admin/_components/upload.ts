@@ -17,3 +17,28 @@ export async function prepareImage(file: File): Promise<File> {
   if (!blob || blob.size >= file.size) return file;
   return new File([blob], file.name.replace(/\.\w+$/, type === "image/png" ? ".png" : ".jpg"), { type });
 }
+
+/**
+ * Upload a film or captions file. With Supabase the browser sends it straight to storage
+ * (too big to pass through the site); otherwise it goes through the local admin upload route.
+ */
+export async function uploadLargeFile(
+  kind: "video" | "captions" | "gif",
+  file: File,
+  start: (kind: "video" | "captions" | "gif", name: string, size: number) => Promise<{ ok: true; mode: "direct"; uploadUrl: string; url: string } | { ok: true; mode: "local"; name: string } | { ok: false; error: string }>,
+): Promise<{ url: string; name: string }> {
+  const t = await start(kind, file.name, file.size);
+  if (!t.ok) throw new Error(t.error);
+  if (t.mode === "direct") {
+    const body = new FormData();
+    body.append("cacheControl", "31536000");
+    body.append("", file);
+    const r = await fetch(t.uploadUrl, { method: "PUT", body, headers: { "x-upsert": "false" } });
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "Upload failed. Please try again.");
+    return { url: t.url, name: t.url.split("/").pop() || file.name };
+  }
+  const r = await fetch(`/api/admin/upload?name=${encodeURIComponent(t.name)}`, { method: "POST", body: file });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Upload failed.");
+  return { url: j.url, name: t.name };
+}

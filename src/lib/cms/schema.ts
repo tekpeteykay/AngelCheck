@@ -135,8 +135,8 @@ const fieldNames: Record<string, string> = {
   title: "Title",
   lead: "Intro text",
   paragraphs: "Paragraphs",
-  imageAlt: "Image description (for screen readers)",
-  image: "Image",
+  imageAlt: "Description of the picture or video (for screen readers)",
+  image: "Picture or video",
   slideSeconds: "Seconds per slide",
   slides: "Slides",
   caption: "Caption",
@@ -253,6 +253,11 @@ export function fieldKind(key: string, def: unknown): FieldKind {
   if (/^(href|link|url)$/i.test(key)) return "link";
   if (v.length > 70 || v.includes("\n") || (LONG_KEYS.test(key) && (v.length > 40 || v === ""))) return "textarea";
   return "text";
+}
+
+/** Picture fields that must stay a still image (logos, share pictures, film covers). Every other picture spot also takes a GIF or video. */
+export function imageOnly(key: string) {
+  return /^(shareImage|poster|logo\w*|favicon|icon\w*)$/i.test(key);
 }
 
 /** Short label for a list item card, taken from its first text-like field. */

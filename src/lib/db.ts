@@ -64,6 +64,7 @@ export type PaymentLink = {
 };
 
 export type CmsRow = { key: string; value: unknown; hidden: boolean; updated_by: string | null; updated_at: string };
+export type CmsDraft = { key: string; value: unknown; hidden: boolean; saved_by: string | null; saved_at: string };
 export type CmsRevision = { id: number; key: string; value: unknown; hidden: boolean; saved_by: string | null; saved_at: string };
 export type AdminRole = "owner" | "editor";
 export type AdminUser = {
@@ -111,6 +112,7 @@ type Store = {
   plans: Plan[];
   cms: CmsRow[];
   cms_revisions: CmsRevision[];
+  cms_drafts: CmsDraft[];
   admin_users: AdminUser[];
   activity_log: ActivityEntry[];
   stripe_events: { id: string; type: string; received_at: string }[];
@@ -169,6 +171,7 @@ async function readStore(): Promise<Store> {
       plans: s.plans ?? [],
       cms: s.cms ?? [],
       cms_revisions: s.cms_revisions ?? [],
+      cms_drafts: s.cms_drafts ?? [],
       admin_users: s.admin_users ?? [],
       activity_log: s.activity_log ?? [],
       stripe_events: s.stripe_events ?? [],
@@ -176,7 +179,7 @@ async function readStore(): Promise<Store> {
       feedback_notes: s.feedback_notes ?? [],
     };
   } catch {
-    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], admin_users: [], activity_log: [], stripe_events: [], feedback_links: [], feedback_notes: [] };
+    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], cms_drafts: [], admin_users: [], activity_log: [], stripe_events: [], feedback_links: [], feedback_notes: [] };
   }
 }
 let writeQueue: Promise<void> = Promise.resolve();
@@ -263,7 +266,8 @@ export async function updateEnquiryStatus(id: string, status: EnquiryStatus) {
 }
 
 // ---------- plans (editable pricing) ----------
-export async function getPlans(): Promise<Plan[]> {
+/** All plans. Deleted plans are left out unless asked for (old payments still need their names). */
+export async function getPlans(opts: { includeDeleted?: boolean } = {}): Promise<Plan[]> {
   let overrides: Plan[] = [];
   const client = sb();
   if (client) {
@@ -281,6 +285,7 @@ export async function getPlans(): Promise<Plan[]> {
         highlight: r.highlight,
         active: r.active,
         sort: r.sort,
+        deletedAt: r.deleted_at ?? null,
       }));
     }
   } else {
@@ -288,11 +293,11 @@ export async function getPlans(): Promise<Plan[]> {
   }
   const map = new Map(defaultPlans.map((p) => [p.id, p]));
   for (const o of overrides) map.set(o.id, { ...map.get(o.id), ...o });
-  return [...map.values()].sort((a, b) => a.sort - b.sort);
+  return [...map.values()].filter((p) => opts.includeDeleted || !p.deletedAt).sort((a, b) => a.sort - b.sort);
 }
 
 export async function getPlan(id: string): Promise<Plan | null> {
-  return (await getPlans()).find((p) => p.id === id) ?? null;
+  return (await getPlans({ includeDeleted: true })).find((p) => p.id === id) ?? null;
 }
 
 export async function savePlan(p: Plan) {
@@ -310,6 +315,7 @@ export async function savePlan(p: Plan) {
       highlight: !!p.highlight,
       active: p.active,
       sort: p.sort,
+      deleted_at: p.deletedAt ?? null,
       updated_at: new Date().toISOString(),
     });
     if (error) throw new Error(error.message);
@@ -665,6 +671,46 @@ export async function deleteCmsRow(key: string, by: string) {
     s.cms = s.cms.filter((r) => r.key !== key);
     const id = (s.cms_revisions[0]?.id ?? 0) + 1;
     s.cms_revisions.unshift({ id, key, value: null, hidden: false, saved_by: `${by} (reset)`, saved_at: new Date().toISOString() });
+  });
+}
+
+// ---------- CMS drafts (saved, not yet on the website) ----------
+export async function listCmsDrafts(): Promise<CmsDraft[]> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("cms_drafts").select("*");
+    if (error) {
+      console.error("[cms] could not read cms_drafts:", error.message);
+      return [];
+    }
+    return (data ?? []) as CmsDraft[];
+  }
+  return (await readStore()).cms_drafts;
+}
+
+export async function saveCmsDraft(key: string, value: unknown, hidden: boolean, by: string) {
+  const row: CmsDraft = { key, value, hidden, saved_by: by, saved_at: new Date().toISOString() };
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("cms_drafts").upsert(row);
+    if (error) throw new Error(error.message);
+    return row;
+  }
+  await mutateStore((s) => {
+    s.cms_drafts = [...s.cms_drafts.filter((d) => d.key !== key), row];
+  });
+  return row;
+}
+
+export async function deleteCmsDraft(key: string) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("cms_drafts").delete().eq("key", key);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await mutateStore((s) => {
+    s.cms_drafts = s.cms_drafts.filter((d) => d.key !== key);
   });
 }
 

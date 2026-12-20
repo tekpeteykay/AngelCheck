@@ -16,6 +16,7 @@ export type Plan = {
   highlight?: boolean;
   active: boolean;
   sort: number;
+  deletedAt?: string | null; // set when deleted in the admin (row kept for old payments)
 };
 
 export const BILLING_PERIODS_PER_YEAR = 13;

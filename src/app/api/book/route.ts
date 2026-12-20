@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   }
 
   const plan = await getPlan(clean(body.plan_id, 60));
-  if (!plan || !isBookable(plan)) {
+  if (!plan || plan.deletedAt || !isBookable(plan)) {
     return NextResponse.json({ ok: false, error: "Please choose a service to book.", errors: { plan_id: "Choose a service." } }, { status: 422 });
   }
 
