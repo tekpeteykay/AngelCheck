@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
-import { relationships } from "@/lib/content";
+import { coverageAreas, relationships } from "@/lib/content";
 import { checkCoverage } from "@/lib/coverage";
 import { countries } from "@/lib/countries";
 import { Icon } from "./Icon";
@@ -246,12 +246,15 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
             <label className="block">
               {label("Postcode")}
               <input name="postcode" autoComplete="postal-code" value={postcode} onChange={(e) => setPostcode(e.target.value)} aria-invalid={!!errors.postcode} className="field uppercase" />
-              {errors.postcode ? (
+              {coverage?.status === "not-covered" ? (
+                <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
+                  {coverage.district} is outside our launch areas: {coverageAreas.join(", ")}.{" "}
+                  <Link href={`/contact?area=${coverage.district}#coverage`} className="underline">Register interest</Link> and we’ll tell you when we reach you.
+                </p>
+              ) : errors.postcode ? (
                 err("postcode")
               ) : coverage?.status === "covered" ? (
                 <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> In our {coverage.area} coverage area</p>
-              ) : coverage?.status === "not-covered" ? (
-                <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">Outside our launch areas. <Link href={`/contact?area=${coverage.district}#coverage`} className="underline">Register interest</Link></p>
               ) : null}
             </label>
             <label className="block">{label("Preferred start date", false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!errors.start_date} className="field" />{err("start_date")}</label>
