@@ -61,6 +61,7 @@ export const nav: NavGroup[] = [
     ],
   },
   { label: "FAQs", href: "/faqs" },
+  { label: "Contact", href: "/contact" },
 ];
 
 export const audiences = [

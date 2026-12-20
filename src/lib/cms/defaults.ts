@@ -46,7 +46,7 @@ export const defaults = {
     header: {
       nav: k.nav.map((g) => ({ label: g.label, href: g.href ?? "", highlight: g.label === "Plans & Pricing", items: (g.items ?? []).map((i) => ({ ...i, desc: i.desc ?? "" })) })),
       button: cta("Arrange a Visit", "/arrange-a-visit"),
-      mobileLinks: [cta("Contact Us", "/contact")],
+      mobileLinks: [] as { text: string; href: string }[],
       mobileButtons: [cta("Book & Pay Online", "/book"), cta("Request a Welfare Check", "/welfare-checks#request")],
       mobileNote: "Not an emergency service. In an emergency, call [999](tel:999).",
       searchPlaceholder: "Search services, questions or a postcode…",

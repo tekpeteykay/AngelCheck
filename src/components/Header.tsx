@@ -75,13 +75,13 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
       <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
         <div
           className={cx(
-            "pointer-events-auto mx-auto flex h-[62px] max-w-[1320px] lg:h-[78px] items-center justify-between gap-4 rounded-full pl-5 pr-2 transition-all duration-500 sm:pl-7 lg:pl-8 lg:pr-3",
+            "pointer-events-auto mx-auto flex h-[62px] max-w-[1320px] lg:h-[78px] items-center justify-between gap-4 rounded-full pl-5 pr-2 transition-all duration-500 sm:pl-7 lg:pl-5 xl:pl-8 lg:pr-3",
             scrolled ? "bg-navy-900/88 shadow-[0_10px_40px_-12px_rgba(5,13,43,0.55)] backdrop-blur-xl" : "bg-transparent",
           )}
         >
-          <Logo variant="dark" src={logo} priority className="h-10 sm:h-12" />
+          <Logo variant="dark" src={logo} priority className="h-10 shrink-0 sm:h-12 lg:h-10 xl:h-12" />
 
-          <nav ref={navRef} aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          <nav ref={navRef} aria-label="Main" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
             {nav.map((g) =>
               g.items.length ? (
                 <div key={g.label} className="relative">
@@ -92,7 +92,7 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
                     onClick={() => setOpen(open === g.label ? null : g.label)}
                     onMouseEnter={() => setOpen(g.label)}
                     className={cx(
-                      "flex items-center gap-1 rounded-full px-3.5 py-2 text-[13.5px] font-medium text-white/90 transition hover:text-white",
+                      "flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-[13px] font-medium xl:px-3.5 xl:text-[13.5px] text-white/90 transition hover:text-white",
                       isActive(undefined, g.items) && "text-white",
                     )}
                   >
@@ -129,7 +129,7 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
                   key={g.label}
                   href={g.href || "/"}
                   className={cx(
-                    "ml-1 rounded-full px-4 py-2 text-[13.5px] font-semibold transition",
+                    "ml-1 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold xl:px-4 xl:text-[13.5px] transition",
                     isActive(g.href) ? "bg-lime-500 text-navy-900" : "bg-white/85 text-navy-900 hover:bg-white",
                   )}
                 >
@@ -140,7 +140,7 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
                   key={g.label}
                   href={g.href || "/"}
                   className={cx(
-                    "rounded-full px-3.5 py-2 text-[13.5px] font-medium text-white/90 transition hover:text-white",
+                    "whitespace-nowrap rounded-full px-2 py-2 text-[13px] font-medium text-white/90 xl:px-3.5 xl:text-[13.5px] transition hover:text-white",
                     isActive(g.href) && "text-lime-400",
                   )}
                 >
@@ -150,19 +150,19 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
             )}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setSearch(true)}
               aria-label="Search the site"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/85 text-navy-900 transition hover:bg-white"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/85 text-navy-900 transition hover:bg-white"
             >
               <Icon name="search" size={19} />
             </button>
             {header.button.text ? (
               <Link
                 href={header.button.href || "/"}
-                className="hidden h-11 items-center rounded-full bg-lime-500 px-5 text-[13.5px] font-semibold text-navy-900 transition hover:bg-lime-400 sm:inline-flex"
+                className="hidden h-11 items-center whitespace-nowrap rounded-full bg-lime-500 px-4 text-[13px] xl:px-5 xl:text-[13.5px] font-semibold text-navy-900 transition hover:bg-lime-400 sm:inline-flex"
               >
                 {header.button.text}
               </Link>
