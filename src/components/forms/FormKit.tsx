@@ -102,7 +102,7 @@ export function Honeypot() {
 }
 
 export function PhoneInput({ error, dark, required }: { error?: string; dark?: boolean; required?: boolean }) {
-  return <PhoneField error={error} dark={dark} required={required} />;
+  return <PhoneField error={error} dark={dark} required={required} insideField />;
 }
 
 export function CountrySelect({ dark, defaultValue = "United Kingdom" }: { dark?: boolean; defaultValue?: string }) {

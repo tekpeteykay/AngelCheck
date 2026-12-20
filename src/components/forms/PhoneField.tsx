@@ -20,7 +20,10 @@ export function PhoneField({
   dark,
   required,
   defaultCountry = "GB",
+  insideField = false,
 }: {
+  /** True when a <Field> wrapper already prints the server error below. */
+  insideField?: boolean;
   id?: string;
   error?: string;
   dark?: boolean;
@@ -127,9 +130,9 @@ export function PhoneField({
       <input type="hidden" name="phone" value={e164} />
       <input type="hidden" name="phone_country" value={country.code} />
 
-      {!error && localError ? (
+      {shownError && !(error && insideField) ? (
         <p id={`${id}-error`} className="mt-1.5 text-[13px] font-medium text-[#d2373c]">
-          {localError}
+          {localError || error}
         </p>
       ) : null}
 

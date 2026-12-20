@@ -53,7 +53,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
 
   const validateStep2 = () => {
     const f = formRef.current!;
-    const v = (n: string) => (f.elements.namedItem(n) as HTMLInputElement | null)?.value.trim() ?? "";
+    const v = (n: string) => f.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value.trim() ?? "";
     const e: Record<string, string> = {};
     if (v("full_name").length < 2) e.full_name = "Please enter your full name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v("email"))) e.email = "Please enter a valid email address.";
