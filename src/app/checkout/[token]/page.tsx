@@ -1,4 +1,5 @@
 import { getContent } from "@/lib/cms";
+import { LiquidButton } from "@/components/LiquidButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -94,10 +95,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
                 </span>
               </label>
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                <button type="submit" className="group inline-flex items-center gap-1">
-                  <span className="inline-flex h-12 items-center rounded-full bg-lime-500 px-7 text-[15px] font-semibold text-navy-900">{t.button}</span>
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-lime-500 text-navy-900 transition group-hover:rotate-45"><Icon name="card" size={20} /></span>
-                </button>
+                <LiquidButton type="submit" size="lg" icon="card">{t.button}</LiquidButton>
                 {testMode ? <span className="rounded-full bg-lime-300/60 px-3 py-1.5 text-[12px] font-semibold text-navy-900">Stripe test mode · use card 4242 4242 4242 4242</span> : null}
                 {!stripe() && simulationAllowed() ? (
                   <button type="submit" formAction="/api/checkout/simulate" className="rounded-full border-2 border-dashed border-navy-800/30 px-5 py-3 text-[14px] font-semibold text-navy-800 hover:bg-white">
