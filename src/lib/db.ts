@@ -84,10 +84,28 @@ type Store = {
 };
 
 let supabase: SupabaseClient | null | undefined;
+
+/**
+ * Accepts the project URL however it was pasted ("https://x.supabase.co/rest/v1/", with quotes,
+ * spaces or no https) and returns just "https://x.supabase.co".
+ */
+function supabaseOrigin(raw: string | undefined) {
+  const v = (raw || "").trim().replace(/^["']|["']$/g, "");
+  if (!v) return null;
+  // A dashboard link (supabase.com/dashboard/project/<ref>) also works.
+  const dash = v.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+  if (dash) return `https://${dash[1]}.supabase.co`;
+  try {
+    return new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).origin;
+  } catch {
+    console.error("[db] SUPABASE_URL is not a valid address. It should look like https://your-project.supabase.co");
+    return null;
+  }
+}
 function sb(): SupabaseClient | null {
   if (supabase !== undefined) return supabase;
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = supabaseOrigin(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim().replace(/^["']|["']$/g, "");
   supabase = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
   return supabase;
 }
