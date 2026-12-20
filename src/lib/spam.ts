@@ -36,7 +36,7 @@ export function looksLikeBot(body: Record<string, unknown>) {
     return true;
   }
   const started = Number(body._started);
-  if (Number.isFinite(started) && started > 0 && Date.now() - started < 2500) {
+  if (Number.isFinite(started) && started > 0 && Date.now() - started < 800) {
     console.warn("[spam] sent too fast after page load; submission dropped");
     return true;
   }
