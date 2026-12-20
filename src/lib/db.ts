@@ -80,6 +80,30 @@ export type AdminUser = {
 };
 export type ActivityEntry = { id: number; at: string; actor: string; action: string; target: string | null; detail: Record<string, unknown> };
 export type MediaItem = { name: string; url: string; size: number; created_at: string };
+export type FeedbackLink = { token: string; label: string; active: boolean; created_by: string | null; created_at: string };
+export type FeedbackReply = { author: string; text: string; at: string; admin: boolean };
+export type FeedbackStatus = "open" | "done";
+export type FeedbackNote = {
+  id: string;
+  number: number;
+  page: string;
+  page_title: string | null;
+  selector: string | null;
+  rel_x: number | null;
+  rel_y: number | null;
+  page_x: number | null;
+  page_y: number | null;
+  viewport_w: number | null;
+  element_text: string | null;
+  comment: string;
+  author: string | null;
+  link_token: string | null;
+  status: FeedbackStatus;
+  replies: FeedbackReply[];
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: string | null;
+};
 
 type Store = {
   enquiries: Enquiry[];
@@ -90,6 +114,8 @@ type Store = {
   admin_users: AdminUser[];
   activity_log: ActivityEntry[];
   stripe_events: { id: string; type: string; received_at: string }[];
+  feedback_links: FeedbackLink[];
+  feedback_notes: FeedbackNote[];
 };
 
 let supabase: SupabaseClient | null | undefined;
@@ -146,9 +172,11 @@ async function readStore(): Promise<Store> {
       admin_users: s.admin_users ?? [],
       activity_log: s.activity_log ?? [],
       stripe_events: s.stripe_events ?? [],
+      feedback_links: s.feedback_links ?? [],
+      feedback_notes: s.feedback_notes ?? [],
     };
   } catch {
-    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], admin_users: [], activity_log: [], stripe_events: [] };
+    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], admin_users: [], activity_log: [], stripe_events: [], feedback_links: [], feedback_notes: [] };
   }
 }
 let writeQueue: Promise<void> = Promise.resolve();
@@ -805,4 +833,133 @@ export async function deleteMedia(name: string) {
     return;
   }
   await fs.rm(localMediaPath(name), { force: true });
+}
+
+// ---------- client feedback (pinned notes on pages) ----------
+export async function listFeedbackLinks(): Promise<FeedbackLink[]> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("feedback_links").select("*").order("created_at", { ascending: false });
+    if (error) {
+      console.error("[feedback] could not read links:", error.message);
+      return [];
+    }
+    return (data ?? []) as FeedbackLink[];
+  }
+  return (await readStore()).feedback_links;
+}
+
+export async function getFeedbackLink(token: string): Promise<FeedbackLink | null> {
+  if (!token || token.length < 16) return null;
+  const client = sb();
+  if (client) {
+    const { data } = await client.from("feedback_links").select("*").eq("token", token).maybeSingle();
+    return (data as FeedbackLink) ?? null;
+  }
+  return (await readStore()).feedback_links.find((l) => l.token === token) ?? null;
+}
+
+export async function createFeedbackLink(label: string, by: string): Promise<FeedbackLink> {
+  const row: FeedbackLink = { token: crypto.randomBytes(18).toString("base64url"), label, active: true, created_by: by, created_at: new Date().toISOString() };
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("feedback_links").insert(row);
+    if (error) throw new Error(error.message);
+  } else {
+    await mutateStore((s) => s.feedback_links.unshift(row));
+  }
+  return row;
+}
+
+export async function setFeedbackLinkActive(token: string, active: boolean) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("feedback_links").update({ active }).eq("token", token);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await mutateStore((s) => {
+    const l = s.feedback_links.find((x) => x.token === token);
+    if (l) l.active = active;
+  });
+}
+
+export async function listFeedback(opts: { page?: string } = {}): Promise<FeedbackNote[]> {
+  const client = sb();
+  if (client) {
+    let q = client.from("feedback_notes").select("*").order("created_at", { ascending: true }).limit(2000);
+    if (opts.page) q = q.eq("page", opts.page);
+    const { data, error } = await q;
+    if (error) {
+      console.error("[feedback] could not read notes:", error.message);
+      return [];
+    }
+    return (data ?? []) as FeedbackNote[];
+  }
+  const all = (await readStore()).feedback_notes;
+  return all.filter((n) => !opts.page || n.page === opts.page).sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+export async function getFeedback(id: string): Promise<FeedbackNote | null> {
+  const client = sb();
+  if (client) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const { data } = await client.from("feedback_notes").select("*").eq("id", id).maybeSingle();
+    return (data as FeedbackNote) ?? null;
+  }
+  return (await readStore()).feedback_notes.find((n) => n.id === id) ?? null;
+}
+
+export type NewFeedback = Omit<FeedbackNote, "id" | "number" | "status" | "replies" | "created_at" | "resolved_at" | "resolved_by">;
+
+export async function insertFeedback(input: NewFeedback): Promise<FeedbackNote> {
+  const client = sb();
+  const base = { ...input, id: crypto.randomUUID(), status: "open" as const, replies: [], created_at: new Date().toISOString(), resolved_at: null, resolved_by: null };
+  if (client) {
+    const { data: last } = await client.from("feedback_notes").select("number").order("number", { ascending: false }).limit(1).maybeSingle();
+    const row: FeedbackNote = { ...base, number: ((last as { number?: number } | null)?.number ?? 0) + 1 };
+    const { error } = await client.from("feedback_notes").insert(row);
+    if (error) throw new Error(error.message);
+    return row;
+  }
+  let row!: FeedbackNote;
+  await mutateStore((s) => {
+    row = { ...base, number: s.feedback_notes.reduce((m, n) => Math.max(m, n.number), 0) + 1 };
+    s.feedback_notes.push(row);
+  });
+  return row;
+}
+
+export async function updateFeedback(id: string, patch: Partial<Pick<FeedbackNote, "status" | "replies" | "resolved_at" | "resolved_by" | "comment">>) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("feedback_notes").update(patch).eq("id", id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await mutateStore((s) => {
+    const n = s.feedback_notes.find((x) => x.id === id);
+    if (n) Object.assign(n, patch);
+  });
+}
+
+export async function deleteFeedback(id: string) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("feedback_notes").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await mutateStore((s) => {
+    s.feedback_notes = s.feedback_notes.filter((x) => x.id !== id);
+  });
+}
+
+export async function countOpenFeedback(): Promise<number> {
+  const client = sb();
+  if (client) {
+    const { count } = await client.from("feedback_notes").select("id", { count: "exact", head: true }).eq("status", "open");
+    return count ?? 0;
+  }
+  return (await readStore()).feedback_notes.filter((n) => n.status === "open").length;
 }

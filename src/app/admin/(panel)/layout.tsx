@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/admin-auth";
-import { listEnquiries, storageMode } from "@/lib/db";
+import { countOpenFeedback, listEnquiries, storageMode } from "@/lib/db";
 import { AdminNav } from "../_components/AdminNav";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 
 export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireAdmin();
-  const fresh = (await listEnquiries()).filter((e) => e.status === "new").length;
+  const [fresh, feedback] = await Promise.all([listEnquiries().then((l) => l.filter((e) => e.status === "new").length), countOpenFeedback()]);
   const items = [
     { href: "/admin", label: "Dashboard", icon: "home" },
     { href: "/admin/content", label: "Website content", icon: "pen" },
     { href: "/admin/requests", label: "Requests & bookings", icon: "inbox", badge: fresh },
+    { href: "/admin/feedback", label: "Client feedback", icon: "pin", badge: feedback },
     { href: "/admin/payments", label: "Payments", icon: "card" },
     ...(me.role === "owner" ? [{ href: "/admin/plans", label: "Plans & prices", icon: "tag" }] : []),
     { href: "/admin/media", label: "Images", icon: "image" },

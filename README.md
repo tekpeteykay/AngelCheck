@@ -127,3 +127,12 @@ Day to day, use `/admin`. In code, the starting content lives here:
 ## Before go-live (from the brief)
 
 Confirm the company name and number, phone, office and hours, domain and email addresses, VAT, cancellation and refund terms, real coverage, social links, and the legal page wording.
+
+## Client feedback markers
+
+Admin → **Client feedback** creates a share link per reviewer (`https://<site>/?review=<token>`).
+The reviewer browses the site, presses **+ Add note** and clicks any spot to pin a numbered note.
+Every note is listed in Admin → Client feedback: **Show on page** opens the page scrolled to the pin,
+where you can reply, mark it done or delete it. Switch a link off when the review is over.
+Signed-in admins can add notes themselves by adding `?feedback` to any page address.
+Needs migration `supabase/migrations/0007_feedback.sql`.
