@@ -1,6 +1,7 @@
 "use client";
 
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { LiquidButton } from "./LiquidButton";
 import { PhoneField } from "./forms/PhoneField";
 import { AddressFinder } from "./forms/AddressFinder";
 import { PostcodeLookup, type PostcodeInfo } from "./forms/PostcodeLookup";
@@ -376,14 +377,18 @@ export function BookingFlow({
               <Icon name="arrowLeft" size={18} /> Back
             </button>
           ) : <span />}
-          <button type="submit" disabled={status === "sending"} className="group inline-flex items-center gap-1 disabled:opacity-70">
-            <span className={cx("inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold transition", step === 3 ? "bg-lime-500 text-navy-900 group-hover:bg-lime-400" : "bg-navy-800 text-white group-hover:bg-navy-700")}>
-              {step === 3 ? (status === "sending" ? text.sendingText : fill(text.payButton, { amount: gbp(today) })) : text.continueButton}
-            </span>
-            <span className={cx("inline-flex h-12 w-12 items-center justify-center rounded-full transition group-hover:rotate-45", step === 3 ? "bg-lime-500 text-navy-900" : "bg-navy-800 text-lime-400")}>
-              {status === "sending" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name={step === 3 ? "card" : "arrowRight"} size={20} />}
-            </span>
-          </button>
+          <LiquidButton
+            key={step === 3 ? "pay" : "next"}
+            type="submit"
+            disabled={status === "sending"}
+            size="lg"
+            variant={step === 3 ? "lime" : "navy"}
+            icon={step === 3 ? "card" : "arrowRight"}
+            iconClassName={step === 3 ? undefined : "text-lime-400"}
+            iconNode={status === "sending" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : undefined}
+          >
+            {step === 3 ? (status === "sending" ? text.sendingText : fill(text.payButton, { amount: gbp(today) })) : text.continueButton}
+          </LiquidButton>
         </div>
       </form>
 

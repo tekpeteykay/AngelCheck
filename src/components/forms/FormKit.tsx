@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LiquidButton } from "../LiquidButton";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
 import { countries } from "@/lib/countries";
@@ -176,20 +177,16 @@ export function PrivacyCheck({ error, dark }: { error?: string; dark?: boolean }
 export function SubmitButton({ state, children, tone = "navy" }: { state: SubmitState; children: ReactNode; tone?: "navy" | "lime" }) {
   const sending = state.status === "sending";
   return (
-    <button
+    <LiquidButton
       type="submit"
       disabled={sending}
-      className={cx(
-        "group inline-flex items-center gap-1 disabled:opacity-70",
-      )}
+      size="lg"
+      variant={tone}
+      iconClassName={tone === "navy" ? "text-lime-400" : undefined}
+      iconNode={sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : undefined}
     >
-      <span className={cx("inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold transition", tone === "navy" ? "bg-navy-800 text-white group-hover:bg-navy-700" : "bg-lime-500 text-navy-900 group-hover:bg-lime-400")}>
-        {sending ? <SendingText /> : children}
-      </span>
-      <span className={cx("inline-flex h-12 w-12 items-center justify-center rounded-full transition group-hover:rotate-45", tone === "navy" ? "bg-navy-800 text-lime-400" : "bg-lime-500 text-navy-900")}>
-        {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name="arrowUpRight" size={20} />}
-      </span>
-    </button>
+      {sending ? <SendingText /> : children}
+    </LiquidButton>
   );
 }
 
