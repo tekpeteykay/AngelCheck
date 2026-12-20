@@ -124,6 +124,7 @@ export function sectionLabel(page: string, section: string) {
 }
 
 const fieldNames: Record<string, string> = {
+  logoForEmails: "Logo at the top of emails (leave empty to use the site logo; use a PNG)",
   line1: "Headline, first line",
   line2: "Headline, second line",
   primary: "Main button",

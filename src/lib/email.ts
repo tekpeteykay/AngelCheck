@@ -48,7 +48,13 @@ async function send(mail: Mail) {
     return false;
   }
   const replyTo = mail.replyTo && isEmail(mail.replyTo.trim()) ? mail.replyTo.trim() : undefined;
-  mail = { ...mail, to, replyTo };
+  // Brand header: the logo as a full https address so email apps can load it.
+  const logoPath = settings.emails.logoForEmails || settings.brand.logo;
+  const logoUrl = logoPath ? (/^https?:\/\//.test(logoPath) ? logoPath : siteBase() + (logoPath.startsWith("/") ? "" : "/") + logoPath) : "";
+  const header = logoUrl
+    ? `<img src="${esc(logoUrl)}" alt="${esc(settings.brand.name)}" width="150" style="display:block;width:150px;max-width:150px;height:auto;border:0">`
+    : `Angel<span style="color:#b5e618">Check</span>`;
+  mail = { ...mail, to, replyTo, html: mail.html.replace("%%BRAND_HEADER%%", header) };
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -80,7 +86,7 @@ const plain = (text: string) => text.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\
 function layout(bodyHtml: string, footer: string) {
   return `<!doctype html><html><body style="margin:0;background:#eef1f8;font-family:Arial,Helvetica,sans-serif;color:#0a1638">
 <div style="max-width:560px;margin:0 auto;padding:24px">
-<div style="background:#081540;border-radius:18px 18px 0 0;padding:20px 28px;color:#fff;font-size:20px;font-weight:bold">Angel<span style="color:#b5e618">Check</span></div>
+<div style="background:#081540;border-radius:18px 18px 0 0;padding:18px 28px;color:#fff;font-size:20px;font-weight:bold">%%BRAND_HEADER%%</div>
 <div style="background:#fff;border-radius:0 0 18px 18px;padding:28px;font-size:15px;line-height:1.6">${bodyHtml}</div>
 <p style="font-size:12px;color:#5b6480;padding:12px 8px;line-height:1.5">${footer}</p>
 </div></body></html>`;

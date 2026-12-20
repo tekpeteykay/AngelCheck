@@ -91,6 +91,7 @@ export const defaults = {
         { form: "Careers", to: "careers@angelcheck.co.uk" },
       ],
       fromName: "AngelCheck",
+      logoForEmails: "",
       teamSubject: "New {form} from {name} ({ref})",
       sendConfirmation: true,
       confirmationSubject: "We’ve received your {form} ({ref})",
