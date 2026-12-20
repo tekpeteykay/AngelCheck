@@ -10,7 +10,7 @@ const csp = [
   "img-src 'self' data: blob: https://*.supabase.co https://images.pexels.com https://www.googletagmanager.com https://*.google-analytics.com",
   "font-src 'self' data:",
   "media-src 'self' blob: https://*.supabase.co",
-  "connect-src 'self' https://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://challenges.cloudflare.com",
+  "connect-src 'self' https://api.postcodes.io https://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://challenges.cloudflare.com",
   "frame-src https://challenges.cloudflare.com",
   "frame-ancestors 'none'",
   "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",

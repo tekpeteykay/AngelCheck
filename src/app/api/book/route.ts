@@ -39,6 +39,7 @@ export async function POST(req: Request) {
   const person_name = clean(body.person_name, 120);
   const address_line = clean(body.address_line, 160);
   const town = clean(body.town, 80);
+  const county = clean(body.county, 60);
   const postcode = clean(body.postcode, 12).toUpperCase();
   const start_date = clean(body.start_date, 20);
   const notes = cleanMultiline(body.notes, 1500);
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
       plan_id: plan.id,
       message: notes || null,
       marketing_opt_in: body.marketing === true,
-      payload: { person_name: person_name || full_name, address_line, town, postcode, start_date, founding },
+      payload: { person_name: person_name || full_name, address_line, town, ...(county ? { county } : {}), postcode, start_date, founding },
     };
     const enquiry = await insertEnquiry(record);
     after(() => Promise.all([sendSubmissionEmails({ ...record, ref: enquiry.ref }), pushToCrm(record)]));

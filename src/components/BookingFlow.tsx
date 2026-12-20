@@ -3,9 +3,10 @@
 import { isValidPhoneNumber } from "libphonenumber-js";
 import { PhoneField } from "./forms/PhoneField";
 import { AddressFinder } from "./forms/AddressFinder";
+import { PostcodeLookup, type PostcodeInfo } from "./forms/PostcodeLookup";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
 import { useFormText } from "./forms/FormText";
@@ -55,6 +56,13 @@ export function BookingFlow({
   const [postcode, setPostcode] = useState("");
   const [addressLine, setAddressLine] = useState("");
   const [town, setTown] = useState("");
+  const [county, setCounty] = useState("");
+  // Free postcode lookup fills the town and county once a real postcode is chosen.
+  const onPostcodeFound = useCallback((p: PostcodeInfo) => {
+    setPostcode(p.postcode);
+    if (p.town) setTown(p.town);
+    setCounty(p.county);
+  }, []);
   // With address search on, people search first and only see the boxes once they pick or choose to type it.
   const [addressMode, setAddressMode] = useState<"search" | "fields">(addressSearch ? "search" : "fields");
   const started = useRef(0);
@@ -286,33 +294,43 @@ export function BookingFlow({
               </div>
             ) : null}
             <div className={addressMode === "search" ? "hidden" : "contents"}>
+            <div className="sm:col-span-2">
+              <PostcodeLookup
+                value={postcode}
+                onChange={setPostcode}
+                onFound={onPostcodeFound}
+                hint={text.postcodeHint}
+                notFound={text.postcodeNotFound}
+                invalid={!!errors.postcode}
+                label={label("Postcode")}
+                below={
+                  coverage?.status === "not-covered" ? (
+                    <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
+                      {coverage.district} is outside our launch areas: {areas.map((a) => a.name).join(", ")}.{" "}
+                      <Link href={`/contact?area=${coverage.district}#coverage`} className="underline">Register interest</Link> and we’ll tell you when we reach you.
+                    </p>
+                  ) : errors.postcode ? (
+                    err("postcode")
+                  ) : coverage?.status === "covered" ? (
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> In our {coverage.area} coverage area</p>
+                  ) : undefined
+                }
+              />
+            </div>
             <label className="block sm:col-span-2">
               <span className="flex items-baseline justify-between gap-3">
-                {label("Visit address")}
+                {label("House number and street")}
                 {addressSearch ? (
                   <button type="button" onClick={() => setAddressMode("search")} className="cursor-pointer text-[13px] font-semibold text-navy-800 underline">
                     {text.addressSearchAgain}
                   </button>
                 ) : null}
               </span>
-              <input name="address_line" autoComplete="address-line1" placeholder="House number and street" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={!!errors.address_line} className="field" />
+              <input name="address_line" autoComplete="address-line1" placeholder="e.g. 14 High Street" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={!!errors.address_line} className="field" />
               {err("address_line")}
             </label>
             <label className="block">{label("Town")}<input name="town" autoComplete="address-level2" value={town} onChange={(e) => setTown(e.target.value)} aria-invalid={!!errors.town} className="field" />{err("town")}</label>
-            <label className="block">
-              {label("Postcode")}
-              <input name="postcode" autoComplete="postal-code" value={postcode} onChange={(e) => setPostcode(e.target.value)} aria-invalid={!!errors.postcode} className="field uppercase" />
-              {coverage?.status === "not-covered" ? (
-                <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
-                  {coverage.district} is outside our launch areas: {areas.map((a) => a.name).join(", ")}.{" "}
-                  <Link href={`/contact?area=${coverage.district}#coverage`} className="underline">Register interest</Link> and we’ll tell you when we reach you.
-                </p>
-              ) : errors.postcode ? (
-                err("postcode")
-              ) : coverage?.status === "covered" ? (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> In our {coverage.area} coverage area</p>
-              ) : null}
-            </label>
+            <label className="block">{label(text.countyLabel, false)}<input name="county" autoComplete="address-level1" value={county} onChange={(e) => setCounty(e.target.value)} className="field" /></label>
             </div>
             <label className="block">{label("Preferred start date", false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!errors.start_date} className="field" />{err("start_date")}</label>
             <label className="block sm:col-span-2">
