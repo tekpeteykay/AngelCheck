@@ -1,11 +1,12 @@
 import { getContent } from "@/lib/cms";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { sendSubmissionEmails } from "@/lib/email";
 import { countFoundingCustomers, createPaymentLink, getPlan, insertEnquiry } from "@/lib/db";
 import { createCheckoutSession, isBookable } from "@/lib/checkout";
 import { checkCoverage } from "@/lib/coverage";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
-import { clientIp, looksLikeBot, rateLimited } from "@/lib/spam";
+import { clientIp, humanCheck, looksLikeBot, rateLimited } from "@/lib/spam";
 import { stripe } from "@/lib/stripe";
 
 export async function POST(req: Request) {
@@ -16,8 +17,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
   }
   if (looksLikeBot(body)) return NextResponse.json({ ok: false, error: "Please try again." }, { status: 400 });
-  if (rateLimited(clientIp(req), 12)) {
+  if (await rateLimited(clientIp(req), 12)) {
     return NextResponse.json({ ok: false, error: "Too many attempts. Please try again a little later." }, { status: 429 });
+  }
+  if (!(await humanCheck(body["cf-turnstile-response"], clientIp(req)))) {
+    return NextResponse.json({ ok: false, error: "Please complete the security check and try again." }, { status: 400 });
   }
 
   const plan = await getPlan(clean(body.plan_id, 60));
@@ -64,8 +68,8 @@ export async function POST(req: Request) {
 
   try {
     const founding = !!plan.introPence && (await countFoundingCustomers()) < FOUNDING_CUSTOMER_LIMIT;
-    const enquiry = await insertEnquiry({
-      type: "booking",
+    const record = {
+      type: "booking" as const,
       full_name,
       email,
       phone,
@@ -77,7 +81,9 @@ export async function POST(req: Request) {
       message: notes || null,
       marketing_opt_in: body.marketing === true,
       payload: { person_name: person_name || full_name, address_line, town, postcode, start_date, founding },
-    });
+    };
+    const enquiry = await insertEnquiry(record);
+    after(() => sendSubmissionEmails({ ...record, ref: enquiry.ref }));
     const link = await createPaymentLink({
       enquiry_id: enquiry.id,
       plan_id: plan.id,

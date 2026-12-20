@@ -1,8 +1,9 @@
 import { getContent } from "@/lib/cms";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { sendSubmissionEmails } from "@/lib/email";
 import { insertEnquiry, type EnquiryType } from "@/lib/db";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
-import { clientIp, looksLikeBot, rateLimited } from "@/lib/spam";
+import { clientIp, humanCheck, looksLikeBot, rateLimited } from "@/lib/spam";
 import { checkCoverage } from "@/lib/coverage";
 
 const TYPES: Record<string, EnquiryType> = {
@@ -44,7 +45,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
     // Pretend success so bots learn nothing.
     return NextResponse.json({ ok: true, ref: "RECEIVED", message: thanks(type, content.forms.thanks) });
   }
-  if (rateLimited(clientIp(req))) {
+  if (!(await humanCheck(body["cf-turnstile-response"], clientIp(req)))) {
+    return NextResponse.json({ ok: false, error: "Please complete the security check and try again." }, { status: 400 });
+  }
+  if (await rateLimited(clientIp(req))) {
     return NextResponse.json({ ok: false, error: "Too many submissions. Please try again a little later." }, { status: 429 });
   }
 
@@ -116,7 +120,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
   }
 
   try {
-    const { ref } = await insertEnquiry({
+    const record = {
       type,
       full_name: full_name || null,
       email,
@@ -129,7 +133,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
       message: message || null,
       marketing_opt_in: marketing,
       payload,
-    });
+    };
+    const { ref } = await insertEnquiry(record);
+    after(() => sendSubmissionEmails({ ...record, ref }));
     return NextResponse.json({ ok: true, ref, message: thanks(type, content.forms.thanks) });
   } catch (e) {
     console.error("[forms]", e);

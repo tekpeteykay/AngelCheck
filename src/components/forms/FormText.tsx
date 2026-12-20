@@ -12,6 +12,17 @@ export function FormTextProvider({ value, children }: { value: FormsText; childr
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+export type ErrorText = Content["notFound"]["error"];
+const ErrCtx = createContext<ErrorText | null>(null);
+
+export function ErrorTextProvider({ value, children }: { value: ErrorText; children: React.ReactNode }) {
+  return <ErrCtx.Provider value={value}>{children}</ErrCtx.Provider>;
+}
+
+export function useErrorText() {
+  return useContext(ErrCtx);
+}
+
 export function useFormText(): FormsText {
   const v = useContext(Ctx);
   if (!v) throw new Error("FormTextProvider is missing");

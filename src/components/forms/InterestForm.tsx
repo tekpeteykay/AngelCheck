@@ -37,7 +37,7 @@ export function InterestForm({
     );
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget, area ? { service_area: area } : {}); }} className="relative space-y-3">
-      <Honeypot />
+      <Honeypot dark={dark} />
       {kind === "coverage-interest" && !area ? (
         <>
           <label htmlFor={`${kind}-area`} className="sr-only">{t.areaPlaceholder}</label>

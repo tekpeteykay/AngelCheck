@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
 import { useFormText } from "./forms/FormText";
+import { HumanCheck, resetHumanChecks } from "./forms/HumanCheck";
 import type { Content } from "@/lib/cms/defaults";
 import { fill } from "@/lib/cms/merge";
 import type { CoverageArea } from "@/lib/coverage";
@@ -100,6 +101,7 @@ export function BookingFlow({
     try {
       const res = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       const json = await res.json();
+      resetHumanChecks();
       if (!res.ok || !json.ok) {
         setStatus("error");
         setMessage(json.error || "Something went wrong.");
@@ -138,6 +140,7 @@ export function BookingFlow({
         }}
         className="relative rounded-[1.75rem] bg-white p-5 sm:p-8"
       >
+        <HumanCheck />
         <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
           <input type="text" name="website" tabIndex={-1} autoComplete="off" />
         </div>

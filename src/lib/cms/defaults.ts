@@ -82,6 +82,25 @@ export const defaults = {
       notCoveredText: "Starting locally. Thinking nationally. Register your interest and we’ll let you know as we grow.",
       invalidText: "Please enter a UK postcode (e.g. B63 or DY1 4AB) or one of the towns above.",
     },
+    emails: {
+      alerts: [
+        { form: "All forms", to: "hello@angelcheck.co.uk" },
+        { form: "Online booking", to: "visits@angelcheck.co.uk" },
+        { form: "Partnership", to: "partnerships@angelcheck.co.uk" },
+        { form: "Careers", to: "careers@angelcheck.co.uk" },
+      ],
+      fromName: "AngelCheck",
+      teamSubject: "New {form} from {name} ({ref})",
+      sendConfirmation: true,
+      confirmationSubject: "We’ve received your {form} ({ref})",
+      greeting: "Hello {name},",
+      referenceLine: "Your reference is **{ref}**. Please quote it if you contact us.",
+      signoff: "With warm regards,\nThe AngelCheck team",
+      footerNote: "AngelCheck is not an emergency service. If someone may be in immediate danger, call 999.",
+      resetSubject: "Reset your AngelCheck admin password",
+      resetText: "We received a request to reset the password for your AngelCheck admin login. Use the button below within one hour. If you didn’t ask for this, you can ignore this email.",
+      resetButton: "Choose a new password",
+    },
     cookies: {
       title: "Your cookie choices",
       text: "We use essential cookies to make this site work. With your permission we’d also like to use analytics cookies to understand how the site is used. See our [cookie policy](/legal/cookie-policy).",
@@ -103,7 +122,7 @@ export const defaults = {
   },
 
   home: {
-    meta: { title: "", description: "" },
+    meta: { title: "", description: "" , shareImage: "" },
     hero: {
       line1: k.brand.heroLine1,
       line2: k.brand.heroLine2,
@@ -214,7 +233,7 @@ export const defaults = {
   },
 
   about: {
-    meta: { title: "About Us", description: "AngelCheck was founded on a simple belief: no one should feel forgotten because the people who love them cannot always be there." },
+    meta: { title: "About Us", description: "AngelCheck was founded on a simple belief: no one should feel forgotten because the people who love them cannot always be there." , shareImage: "" },
     hero: { tag: "About AngelCheck", title: k.about.headline, lead: k.about.paragraphs[0], image: "/images/about.jpg", imageAlt: "An AngelCheck visitor and an older woman looking at a photo album together", button: cta("Let’s Get Started", "/how-it-works") },
     story: { tag: "Our story", title: "Modern life has changed the way families live.", status: k.about.status, paragraphs: k.about.paragraphs.slice(1) },
     vision: { tag: "Vision", text: k.about.vision },
@@ -225,7 +244,7 @@ export const defaults = {
   },
 
   howItWorks: {
-    meta: { title: "How It Works", description: "Reassurance made simple: tell us your needs, we personalise your service, meet your AngelCheck visitor and receive authorised updates." },
+    meta: { title: "How It Works", description: "Reassurance made simple: tell us your needs, we personalise your service, meet your AngelCheck visitor and receive authorised updates." , shareImage: "" },
     hero: { tag: "How it works", title: "Reassurance made simple.", lead: "From your first conversation to ongoing peace of mind, here is how AngelCheck works.", image: "/images/hero-2.jpg", imageAlt: "An AngelCheck visitor chatting with an older man at home", button: cta("Let’s Get Started", "/arrange-a-visit") },
     steps: { firstStepButton: cta("Start here", "/arrange-a-visit") },
     beforeVisit: {
@@ -239,7 +258,7 @@ export const defaults = {
   },
 
   trust: {
-    meta: { title: "Trust & Safeguarding", description: "Safeguarding, vetting, training and Verified Visit Assurance at the heart of every AngelCheck visit." },
+    meta: { title: "Trust & Safeguarding", description: "Safeguarding, vetting, training and Verified Visit Assurance at the heart of every AngelCheck visit." , shareImage: "" },
     hero: { tag: "Trust & safeguarding", title: k.trust.headline, lead: "Safeguarding and risk assessment sit at the heart of everything we do.", image: "/images/trust.jpg", imageAlt: "A professional AngelCheck visitor in a navy uniform with photo identification", button: cta("Arrange a Visit", "/arrange-a-visit") },
     commitments: { show: true },
     people: { tag: "Our people", title: k.trust.peopleHeadline, paragraphs: [...k.trust.people], frameworkTitle: "Development framework" },
@@ -247,7 +266,7 @@ export const defaults = {
   },
 
   technology: {
-    meta: { title: "Our Technology — AngelCheck Connect", description: "AngelCheck Connect: our proposed secure platform for visit notifications, approved wellbeing summaries and permission-based access." },
+    meta: { title: "Our Technology — AngelCheck Connect", description: "AngelCheck Connect: our proposed secure platform for visit notifications, approved wellbeing summaries and permission-based access." , shareImage: "" },
     hero: { tag: "AngelCheck Connect", title: k.technology.headline, lead: k.technology.lead, button: cta("Ask About AngelCheck Connect", "#connect") },
     intro: { tag: "Coming soon", title: "Transparent, accessible and reassuring.", text: k.technology.body },
     phones: {
@@ -275,7 +294,7 @@ export const defaults = {
   },
 
   services: {
-    meta: { title: "Our Services", description: "Regular wellbeing visits, companionship, one-off welfare checks, independent living support, international family reassurance and organisational programmes." },
+    meta: { title: "Our Services", description: "Regular wellbeing visits, companionship, one-off welfare checks, independent living support, international family reassurance and organisational programmes." , shareImage: "" },
     hero: { tag: "Our services", title: "Whatever the distance. Whatever the circumstances. We’re here to help.", lead: "Our flexible services are designed around individual needs, whether you require a single welfare visit, regular companionship or ongoing family reassurance.", primary: cta("Arrange a Visit", "/arrange-a-visit"), secondary: cta("Explore Plans", "/plans") },
     list: { learnMore: "Learn more" },
   },
@@ -289,7 +308,7 @@ export const defaults = {
   },
 
   welfare: {
-    meta: { title: "One-off Welfare Checks", description: "Haven’t heard from someone you love? Request an assessed, non-emergency welfare visit in the West Midlands with AngelCheck." },
+    meta: { title: "One-off Welfare Checks", description: "Haven’t heard from someone you love? Request an assessed, non-emergency welfare visit in the West Midlands with AngelCheck." , shareImage: "" },
     hero: { tag: "One-off welfare checks", title: k.welfare.headline, lead: k.welfare.lead, image: "/images/card-welfare.jpg", imageAlt: "A visitor standing respectfully at a front door", button: cta("Request a Welfare Check", "#request") },
     emergency: { show: true },
     when: { tag: "When might you need us?", text: k.welfare.body, points: [...k.welfare.when] },
@@ -299,7 +318,7 @@ export const defaults = {
   },
 
   international: {
-    meta: { title: "International Family Reassurance", description: "Distance should never mean disconnection. Agreed professional visits and authorised updates for families overseas with loved ones in the UK." },
+    meta: { title: "International Family Reassurance", description: "Distance should never mean disconnection. Agreed professional visits and authorised updates for families overseas with loved ones in the UK." , shareImage: "" },
     hero: { tag: "International families", title: k.international.headline, lead: k.international.lead, image: "/images/service-international.jpg", imageAlt: "A young woman on a video call with family", button: cta("Explore International Plans", "#register") },
     help: { tag: "How AngelCheck can help", text: k.international.body, groups: k.international.groups.map((g) => ({ ...g })) },
     includes: { tag: "What your subscription can include", points: [...k.international.includes], close: k.international.close, image: "/images/hero-3.jpg", imageAlt: "" },
@@ -308,14 +327,14 @@ export const defaults = {
   },
 
   organisations: {
-    meta: { title: "Organisations & Partnerships", description: "Flexible, person-centred wellbeing programmes for local authorities, housing associations, universities, charities and employers." },
+    meta: { title: "Organisations & Partnerships", description: "Flexible, person-centred wellbeing programmes for local authorities, housing associations, universities, charities and employers." , shareImage: "" },
     hero: { tag: "Organisations", title: k.organisations.headline, lead: k.organisations.lead, image: "/images/service-organisations.jpg", imageAlt: "A professional meeting around a table", button: cta("Discuss a Partnership", "#partner") },
     partners: { tag: "Potential partners", title: "Proposed service opportunities.", items: k.organisations.partners.map((p) => ({ ...p })) },
     partner: { tag: "Partnerships", title: "Let’s build something meaningful together.", text: k.organisations.offer, emailPrompt: "Prefer email?", image: "/images/card-about.jpg", imageAlt: "" },
   },
 
   careers: {
-    meta: { title: "Careers", description: "Don’t just find a job. Make a difference. Join AngelCheck as a wellbeing visitor in the West Midlands." },
+    meta: { title: "Careers", description: "Don’t just find a job. Make a difference. Join AngelCheck as a wellbeing visitor in the West Midlands." , shareImage: "" },
     hero: { tag: "Careers", title: k.careers.headline, lead: k.careers.lead, image: "/images/careers.jpg", imageAlt: "A smiling AngelCheck team member", button: cta("Join the AngelCheck Team", "#apply") },
     pay: { tag: "Pay", amount: "£15.50", unit: "per hour, proposed basic pay for competent visitors", text: k.careers.pay },
     offer: { tag: "What we offer", items: [...k.careers.benefits] },
@@ -325,13 +344,13 @@ export const defaults = {
   },
 
   faqs: {
-    meta: { title: "Frequently Asked Questions", description: "Answers about AngelCheck wellbeing visits, welfare checks, staff vetting, coverage, subscriptions and AngelCheck Connect." },
+    meta: { title: "Frequently Asked Questions", description: "Answers about AngelCheck wellbeing visits, welfare checks, staff vetting, coverage, subscriptions and AngelCheck Connect." , shareImage: "" },
     hero: { tag: "FAQs", title: "Frequently asked questions.", lead: "Everything you might want to know before arranging support with AngelCheck.", button: cta("Ask Us Something Else", "/contact") },
     emergency: { show: true },
   },
 
   contact: {
-    meta: { title: "Contact Us", description: "Your peace of mind starts with a conversation. Contact AngelCheck about wellbeing visits, welfare checks, partnerships or careers." },
+    meta: { title: "Contact Us", description: "Your peace of mind starts with a conversation. Contact AngelCheck about wellbeing visits, welfare checks, partnerships or careers." , shareImage: "" },
     hero: { tag: "Contact us", title: "Your peace of mind starts with a conversation.", lead: "Whether you are arranging support for yourself, a loved one or an organisation, tell us what you need and our team will help you explore appropriate support." },
     details: { tag: "Get in touch" },
     pathways: { title: "Separate pathways", links: [cta("Request a Welfare Check", "/welfare-checks#request"), cta("Discuss a Partnership", "/organisations#partner"), cta("Careers", "/careers#apply")] },
@@ -340,13 +359,13 @@ export const defaults = {
   },
 
   arrange: {
-    meta: { title: "Arrange a Visit", description: "Tell us who needs support and what you hope to achieve. AngelCheck will personalise a service and confirm suitability before any payment." },
+    meta: { title: "Arrange a Visit", description: "Tell us who needs support and what you hope to achieve. AngelCheck will personalise a service and confirm suitability before any payment." , shareImage: "" },
     hero: { tag: "Arrange a visit", title: "Let’s get started.", lead: "Tell us about your needs. We’ll personalise your service, confirm suitability and availability, and only then send a secure payment link." },
     aside: { image: "/images/hero-1.jpg", imageAlt: "", nextTag: "What happens next", stepsShown: 4 },
   },
 
   plans: {
-    meta: { title: "Plans & Pricing", description: "Flexible AngelCheck plans billed every four weeks, one-off wellbeing visits and welfare checks. Founding customer offer for our first 50 customers." },
+    meta: { title: "Plans & Pricing", description: "Flexible AngelCheck plans billed every four weeks, one-off wellbeing visits and welfare checks. Founding customer offer for our first 50 customers." , shareImage: "" },
     hero: { tag: "Plans & pricing", title: "Peace of mind. Without unnecessary complexity.", lead: "Whether you need occasional support or regular visits, AngelCheck offers flexible plans designed around your circumstances.", primary: cta("Book a Service", "/book"), secondary: cta("Request a Visit", "/arrange-a-visit") },
     features: {
       items: [
@@ -396,7 +415,7 @@ export const defaults = {
   },
 
   book: {
-    meta: { title: "Book a Service", description: "Choose an AngelCheck plan or one-off visit, add your details and pay securely with Stripe." },
+    meta: { title: "Book a Service", description: "Choose an AngelCheck plan or one-off visit, add your details and pay securely with Stripe." , shareImage: "" },
     hero: { tag: "Book a service", title: "Peace of mind, booked in minutes.", lead: "Choose your plan or visit, tell us who it’s for, and pay securely with Stripe. We’ll call you to arrange your first visit." },
     flow: {
       step1: "Choose service",
@@ -458,6 +477,7 @@ export const defaults = {
       networkError: "We couldn’t reach the server. Please check your connection and try again.",
     },
     thanks: {
+      booking: "Thank you for your booking. Once payment is complete we will contact you to confirm your first visit.",
       enquiry: "Thank you. We have received your enquiry and a member of our team will be in touch.",
       welfare: "Thank you. Your welfare check request has been received and will be screened by our team. We will contact you to verify details before any visit is arranged or any payment is requested.",
       partnership: "Thank you. Your partnership enquiry has been received and will be passed to our partnerships team.",
@@ -541,6 +561,7 @@ export const defaults = {
   },
 
   notFound: {
+    error: { title: "Something went wrong.", text: "Sorry, this page didn’t load properly. Please try again. If it keeps happening, email [hello@angelcheck.co.uk](mailto:hello@angelcheck.co.uk).", retry: "Try again", home: cta("Back to Home", "/") },
     page: { tag: "404", title: "We couldn’t find that page.", text: "It may have moved. Try the search, or head back home.", primary: cta("Back to Home", "/"), secondary: cta("Contact Us", "/contact") },
   },
 };

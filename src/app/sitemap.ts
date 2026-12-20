@@ -1,28 +1,14 @@
 import type { MetadataRoute } from "next";
-import { legalPages } from "@/lib/legal";
+import { getCms } from "@/lib/cms";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Built from the CMS, so services and legal pages added in /admin are listed for Google too.
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
-  const paths = [
-    "",
-    "/about",
-    "/how-it-works",
-    "/services",
-    "/services/regular-wellbeing-visits",
-    "/services/companionship",
-    "/services/independent-living",
-    "/welfare-checks",
-    "/plans",
-    "/international-families",
-    "/organisations",
-    "/technology",
-    "/trust-and-safeguarding",
-    "/careers",
-    "/faqs",
-    "/contact",
-    "/arrange-a-visit",
-    "/book",
-    ...legalPages.map((p) => `/legal/${p.slug}`),
-  ];
-  return paths.map((p) => ({ url: `${base}${p}`, lastModified: new Date(), changeFrequency: "monthly", priority: p === "" ? 1 : 0.7 }));
+  const { c, edited } = await getCms();
+  const fixed = ["", "/about", "/how-it-works", "/services", "/welfare-checks", "/plans", "/international-families", "/organisations", "/technology", "/trust-and-safeguarding", "/careers", "/faqs", "/contact", "/arrange-a-visit", "/book"];
+  const services = c.shared.services.map((s) => s.href.split(/[?#]/)[0]).filter((h) => h.startsWith("/services/"));
+  const legal = c.legal.pages.items.filter((p) => p.slug).map((p) => `/legal/${p.slug}`);
+  const latest = Object.values(edited).sort().pop();
+  const lastModified = latest ? new Date(latest) : new Date();
+  return [...new Set([...fixed, ...services, ...legal])].map((p) => ({ url: `${base}${p}`, lastModified, changeFrequency: "monthly", priority: p === "" ? 1 : 0.7 }));
 }

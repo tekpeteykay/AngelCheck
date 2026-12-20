@@ -7,6 +7,7 @@ import { countries } from "@/lib/countries";
 import { PhoneField } from "./PhoneField";
 import { Rich } from "../Rich";
 import { useFormText } from "./FormText";
+import { HumanCheck, resetHumanChecks } from "./HumanCheck";
 
 export type SubmitState =
   | { status: "idle" }
@@ -40,6 +41,7 @@ export function useFormSubmit(endpoint: string) {
         body: JSON.stringify(data),
       });
       const json = await res.json();
+      resetHumanChecks();
       if (!res.ok || !json.ok) {
         setErrors(json.errors || {});
         setState({ status: "error", message: json.error || t.common.genericError });
@@ -92,14 +94,17 @@ export function Field({
   );
 }
 
-export function Honeypot() {
+export function Honeypot({ dark }: { dark?: boolean } = {}) {
   return (
-    <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-      <label>
-        Website
-        <input type="text" name="website" tabIndex={-1} autoComplete="off" />
-      </label>
-    </div>
+    <>
+      <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <label>
+          Website
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
+      <HumanCheck dark={dark} />
+    </>
   );
 }
 

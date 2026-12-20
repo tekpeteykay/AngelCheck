@@ -110,6 +110,13 @@ function sb(): SupabaseClient | null {
   return supabase;
 }
 
+/** True on Vercel when the Supabase keys are missing: nothing may be saved, because Vercel wipes local files. */
+export function liveWithoutDatabase() {
+  return !!process.env.VERCEL && !sb();
+}
+
+const NO_DB_MESSAGE = "The database isn’t connected on the live site, so nothing can be saved. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel and redeploy.";
+
 export function storageMode(): "supabase" | "local" {
   return sb() ? "supabase" : "local";
 }
@@ -135,6 +142,7 @@ async function readStore(): Promise<Store> {
 }
 let writeQueue: Promise<void> = Promise.resolve();
 async function mutateStore(fn: (s: Store) => void) {
+  if (liveWithoutDatabase()) throw new Error(NO_DB_MESSAGE);
   writeQueue = writeQueue.then(async () => {
     const s = await readStore();
     fn(s);
@@ -347,6 +355,23 @@ export async function countFoundingCustomers(): Promise<number> {
   return (await readStore()).payment_links.filter((p) => p.status === "paid" && p.founding_offer).length;
 }
 
+// ---------- rate limits (shared across server instances) ----------
+/** Records one attempt and returns how many happened in the window, or null without Supabase. */
+export async function recordHit(bucket: string, windowMs: number): Promise<number | null> {
+  const client = sb();
+  if (!client) return null;
+  const since = new Date(Date.now() - windowMs).toISOString();
+  const { error } = await client.from("rate_hits").insert({ bucket });
+  if (error) {
+    console.error("[rate] could not record:", error.message);
+    return null;
+  }
+  const { count } = await client.from("rate_hits").select("id", { count: "exact", head: true }).eq("bucket", bucket).gte("hit_at", since);
+  // Tidy up old rows now and then.
+  if (Math.random() < 0.05) await client.from("rate_hits").delete().lt("hit_at", new Date(Date.now() - 2 * 86400000).toISOString());
+  return count ?? null;
+}
+
 // ---------- CMS content (one row per page section) ----------
 export async function listCmsRows(): Promise<CmsRow[]> {
   const client = sb();
@@ -511,6 +536,7 @@ export async function uploadMedia(name: string, bytes: Buffer, contentType: stri
     const { data } = client.storage.from(BUCKET).getPublicUrl(name);
     return { name, url: data.publicUrl, size: bytes.length, created_at: new Date().toISOString() };
   }
+  if (liveWithoutDatabase()) throw new Error(NO_DB_MESSAGE);
   await fs.mkdir(localMediaDir, { recursive: true });
   await fs.writeFile(localMediaPath(name), bytes);
   return { name, url: `/api/media/${encodeURIComponent(name)}`, size: bytes.length, created_at: new Date().toISOString() };

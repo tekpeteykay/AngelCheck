@@ -35,12 +35,16 @@ Text fields accept `**bold**`, `[link text](/page)` and new lines. Words in `{cu
 
 Content is saved in Supabase (`cms_content` table, with every version in `cms_revisions`), and images in the Supabase Storage bucket `media`. Without Supabase keys it all saves to `.data/` on your computer, which is only for local testing.
 
+Forgot password: team logins can reset their own password from the sign-in page once emails are set up (see Vercel below).
+
+On the live site, if the Supabase keys are missing, forms and edits refuse to save (with a clear message) instead of saving somewhere temporary.
+
 Optional: set `ADMIN_SESSION_SECRET` (any long random text) so sign-ins don't depend on the master password.
 
 ## Connect Supabase
 
 1. Create a project at supabase.com.
-2. Open the SQL editor and run `supabase/migrations/0001_init.sql`. It creates the tables and seeds all plans and prices. Then run `supabase/migrations/0002_bookings.sql` (online bookings) and `supabase/migrations/0003_cms.sql` (website content, history, team logins and the image bucket). Run only the ones you haven't run yet.
+2. Open the SQL editor and run `supabase/migrations/0001_init.sql`. It creates the tables and seeds all plans and prices. Then run `supabase/migrations/0002_bookings.sql` (online bookings) `supabase/migrations/0003_cms.sql` (website content, history, team logins and the image bucket) and `supabase/migrations/0004_rate_limits.sql` (spam and sign-in attempt limits). Run only the ones you haven't run yet.
 3. In Project Settings → API, copy the Project URL and the `service_role` key into `.env.local` as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 4. Restart `npm run dev`. The admin sidebar will say "Saving to: Supabase".
 
@@ -86,7 +90,9 @@ The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs 
    - `ADMIN_SESSION_SECRET` (optional, any long random text)
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (required in production: Vercel cannot keep files, so without Supabase submissions are lost)
    - `NEXT_PUBLIC_SITE_URL` = your live address, e.g. `https://angelcheck.co.uk` (if left out, the Vercel address is used)
-   - Later: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_SOCIAL_*`
+   - `RESEND_API_KEY` and `EMAIL_FROM`: emails to the team when a form arrives, confirmations to customers, and admin password resets. Create a free account at resend.com, verify the angelcheck.co.uk domain, then use an address on it (e.g. `hello@angelcheck.co.uk`). Who receives alerts, and the email wording, are in /admin → Site settings → Emails.
+   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile spam check on every form (Cloudflare dashboard → Turnstile → Add site, add your domain). Without them forms still use the hidden honeypot and attempt limits.
+   - Later: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_GA_ID`
 3. Click **Deploy**. Every push to `main` redeploys automatically.
 4. Custom domain: Project → Settings → Domains → add the domain and follow the DNS steps.
 5. Stripe webhook (when you add keys): in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `customer.subscription.deleted`, then put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy.

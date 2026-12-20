@@ -43,7 +43,7 @@ export function EnquiryForm({
       }}
       className="relative space-y-5"
     >
-      <Honeypot />
+      <Honeypot dark={dark} />
       {plan ? (
         <div className={cx("rounded-2xl px-4 py-3 text-[14px]", dark ? "bg-lime-500/15 text-lime-300" : "bg-lime-300/50 text-navy-900")}>
           <Rich text={fill(e2.planNote, { plan: plan.name })} />

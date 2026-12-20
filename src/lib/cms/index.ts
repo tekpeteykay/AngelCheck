@@ -48,9 +48,21 @@ export function visible(cms: Cms, key: string) {
 /** Page <title> and description from the CMS, falling back to the given values. */
 export async function pageMeta(page: keyof Content, fallback?: { title?: string; description?: string }) {
   const c = await getContent();
-  const meta = (c[page] as { meta?: { title: string; description: string } }).meta;
+  const meta = (c[page] as { meta?: { title: string; description: string; shareImage?: string } }).meta;
+  const title = meta?.title || fallback?.title || undefined;
+  const description = meta?.description || fallback?.description || c.settings.seo.description;
+  const image = meta?.shareImage || c.settings.seo.shareImage;
   return {
-    title: meta?.title || fallback?.title || undefined,
-    description: meta?.description || fallback?.description || c.settings.seo.description,
+    title,
+    description,
+    // Shown when the page is shared on social media or in messages.
+    openGraph: {
+      type: "website" as const,
+      siteName: c.settings.brand.name,
+      locale: "en_GB",
+      title: title ? `${title} | ${c.settings.seo.titleSuffix || c.settings.brand.name}` : c.settings.seo.siteTitle,
+      description,
+      images: image ? [{ url: image, alt: c.settings.brand.name }] : undefined,
+    },
   };
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adminConfigured, getAdminSession } from "@/lib/admin-auth";
 import { login } from "../actions";
@@ -30,12 +31,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
               <label htmlFor="password" className="block text-[13.5px] font-semibold text-navy-900">Password</label>
               <input id="password" name="password" type="password" autoComplete="current-password" required className="field mt-2" />
             </div>
+            {param(sp.reset) ? <p className="rounded-xl bg-lime-300 px-3 py-2 text-[14px] font-medium text-navy-900">Password changed. Please sign in.</p> : null}
             {error ? (
               <p className="rounded-xl bg-[#fde3e3] px-3 py-2 text-[14px] font-medium text-[#9b1c1f]">
                 {error === "wait" ? "Too many attempts. Please wait 15 minutes and try again." : "That email and password don’t match."}
               </p>
             ) : null}
             <button className="h-12 w-full rounded-full bg-navy-800 text-[15px] font-semibold text-white hover:bg-navy-700">Sign in</button>
+            <Link href="/admin/forgot" className="block text-center text-[14px] font-semibold text-navy-700 underline">Forgot your password?</Link>
             <p className="text-[12.5px] leading-relaxed text-navy-900/55">
               First time? The site owner signs in with the email <strong>owner</strong> and the master password, then creates team logins under “Team logins”.
             </p>

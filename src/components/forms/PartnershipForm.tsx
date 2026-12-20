@@ -13,7 +13,7 @@ export function PartnershipForm({ dark = true }: { dark?: boolean }) {
   const f = cx("field", dark && "field-dark");
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }} className="relative space-y-5">
-      <Honeypot />
+      <Honeypot dark={dark} />
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label={pt.fullName} name="full_name" required error={errors.full_name} dark={dark}>
           <input id="full_name" name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className={f} />

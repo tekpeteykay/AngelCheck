@@ -5,7 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CookieBanner } from "@/components/CookieBanner";
 import { SiteChrome } from "@/components/SiteChrome";
-import { FormTextProvider } from "@/components/forms/FormText";
+import { ErrorTextProvider, FormTextProvider } from "@/components/forms/FormText";
 import { getContent } from "@/lib/cms";
 import { buildSearchIndex } from "@/lib/search-index";
 
@@ -77,13 +77,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <Header header={s.header} searchIndex={buildSearchIndex(c)} areas={s.coverage.areas} logo={s.brand.logo} />
         </SiteChrome>
         <main id="main" className="flex-1">
-          <FormTextProvider value={c.forms}>{children}</FormTextProvider>
+          <ErrorTextProvider value={c.notFound.error}>
+            <FormTextProvider value={c.forms}>{children}</FormTextProvider>
+          </ErrorTextProvider>
         </main>
         <SiteChrome>
           <Footer settings={s} />
           <CookieBanner text={s.cookies} />
         </SiteChrome>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       </body>
     </html>
   );

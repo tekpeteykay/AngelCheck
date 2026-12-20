@@ -60,6 +60,31 @@ export function passwordProblem(pw: string) {
   return null;
 }
 
+// ---------- password reset links ----------
+// The link is signed and includes a fingerprint of the current password, so it stops
+// working once the password is changed, and expires after an hour.
+const RESET_TTL = 60 * 60 * 1000;
+
+export function resetToken(id: string, passwordHash: string) {
+  const exp = (Date.now() + RESET_TTL).toString();
+  const sig = sign(`reset.${id}.${exp}.${passwordHash}`);
+  return Buffer.from(`${id}.${exp}.${sig}`).toString("base64url");
+}
+
+export function readResetToken(token: string): { id: string; exp: number; sig: string } | null {
+  try {
+    const [id, exp, sig] = Buffer.from(token, "base64url").toString().split(".");
+    if (!id || !exp || !sig || Number(exp) < Date.now()) return null;
+    return { id, exp: Number(exp), sig };
+  } catch {
+    return null;
+  }
+}
+
+export function resetTokenMatches(t: { id: string; exp: number; sig: string }, passwordHash: string) {
+  return safeEqual(sign(`reset.${t.id}.${t.exp}.${passwordHash}`), t.sig);
+}
+
 export type AdminSession = { id: string; name: string; email: string; role: AdminRole; master: boolean };
 
 export async function startSession(id: string, role: AdminRole) {

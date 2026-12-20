@@ -22,7 +22,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/services/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const s = (await getContent()).shared.services.find((x) => slugOf(x.href) === slug);
-  return s ? { title: s.title, description: plain(`${s.headline} ${s.copy}`) } : {};
+  if (!s) return {};
+  const description = plain(`${s.headline} ${s.copy}`);
+  return { title: s.title, description, openGraph: { type: "website", title: s.title, description, images: s.image ? [{ url: s.image, alt: s.imageAlt || s.title }] : undefined } };
 }
 
 export default async function ServicePage({ params }: PageProps<"/services/[slug]">) {
@@ -36,9 +38,19 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
   const plans = await getPlans();
   const oneOff = plans.filter((p) => p.kind === "one-off" && !p.id.startsWith("welfare") && p.active);
   const others = c.shared.services.filter((x) => x !== s).slice(0, Math.max(0, c.serviceDetail.others.count ?? 3));
+  // Tells Google what this service is and where it's offered.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: s.title,
+    description: plain(`${s.headline} ${s.copy}`),
+    provider: { "@type": "LocalBusiness", name: c.settings.brand.name },
+    areaServed: c.settings.coverage.areas.map((a) => a.name),
+  };
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {on("hero") ? (
         <PageHero tag={s.tag} title={s.title} lead={s.headline} image={s.image} imageAlt={s.imageAlt}>
           <Cta c={{ text: s.cta, href: s.ctaHref }} />

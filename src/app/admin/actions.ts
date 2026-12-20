@@ -9,7 +9,10 @@ import {
   hashPassword,
   masterPasswordMatches,
   passwordProblem,
+  readResetToken,
   requireAdmin,
+  resetToken,
+  resetTokenMatches,
   startSession,
   verifyPassword,
 } from "@/lib/admin-auth";
@@ -42,12 +45,13 @@ import { defaults } from "@/lib/cms/defaults";
 import { mergeValue, templateOf } from "@/lib/cms/merge";
 import { fieldKind } from "@/lib/cms/schema";
 import { rateLimited } from "@/lib/spam";
+import { sendPasswordReset } from "@/lib/email";
 
 // ---------- sign in ----------
 
 export async function login(formData: FormData) {
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (rateLimited("admin-login:" + ip, 10, 15 * 60 * 1000)) redirect("/admin/login?error=wait");
+  if (await rateLimited(ip, 10, 15 * 60 * 1000, "login")) redirect("/admin/login?error=wait");
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   if (email === OWNER_LOGIN) {
@@ -60,6 +64,31 @@ export async function login(formData: FormData) {
   await updateAdminUser(user.id, { last_login_at: new Date().toISOString() });
   await startSession(user.id, user.role);
   redirect("/admin");
+}
+
+export async function requestPasswordReset(formData: FormData) {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (await rateLimited(ip, 5, 60 * 60 * 1000, "reset")) redirect("/admin/forgot?sent=1");
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const user = email && email !== OWNER_LOGIN ? await getAdminUserByEmail(email) : null;
+  if (user && user.active) {
+    const base = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
+    await sendPasswordReset(user.email, user.name, `${base}/admin/reset?token=${resetToken(user.id, user.password_hash)}`);
+  }
+  // Same answer either way, so the form can't be used to discover which emails have logins.
+  redirect("/admin/forgot?sent=1");
+}
+
+export async function completePasswordReset(formData: FormData) {
+  const token = String(formData.get("token") || "");
+  const password = String(formData.get("password") || "");
+  const t = readResetToken(token);
+  const user = t ? await getAdminUser(t.id) : null;
+  if (!t || !user || !user.active || !resetTokenMatches(t, user.password_hash)) redirect("/admin/reset?invalid=1");
+  const problem = passwordProblem(password);
+  if (problem) redirect(`/admin/reset?token=${encodeURIComponent(token)}&error=${encodeURIComponent(problem)}`);
+  await updateAdminUser(user.id, { password_hash: hashPassword(password) });
+  redirect("/admin/login?reset=1");
 }
 
 export async function logout() {

@@ -24,13 +24,13 @@ export const pages: PageInfo[] = [
   { id: "book", label: "Book & pay online", path: "/book", group: "Booking & payment", blurb: "Every step, label and button in the booking flow." },
   { id: "checkout", label: "Checkout", path: "/checkout/success", group: "Booking & payment", blurb: "Payment link page and the thank-you page." },
   { id: "legal", label: "Legal pages", path: "/legal/privacy-policy", group: "Other", blurb: "Privacy, cookies, terms and every legal page." },
-  { id: "notFound", label: "Page not found", path: "/this-page-does-not-exist", group: "Other", blurb: "The 404 page." },
+  { id: "notFound", label: "Page not found & error page", path: "/this-page-does-not-exist", group: "Other", blurb: "The 404 page and the page shown if something breaks." },
 ];
 
 export const pageById = Object.fromEntries(pages.map((p) => [p.id, p]));
 
 const sectionNames: Record<string, string> = {
-  meta: "Search engine title & description",
+  meta: "Search engine title, description & share image",
   hero: "Top banner (hero)",
   brand: "Brand name & taglines",
   seo: "SEO & sharing",
@@ -42,6 +42,7 @@ const sectionNames: Record<string, string> = {
   scope: "Scope note",
   coverage: "Coverage areas & postcode checker",
   cookies: "Cookie banner",
+  emails: "Emails (alerts & confirmations)",
   services: "Services",
   steps: "How it works steps",
   faqs: "FAQs",
@@ -113,6 +114,8 @@ export function sectionLabel(page: string, section: string) {
   if (page === "plans" && section === "cards") return "Price card labels";
   if (page === "plans" && section === "international") return "International plans";
   if (page === "checkout" && section === "page") return "Payment link page";
+  if (page === "notFound" && section === "page") return "Page not found (404)";
+  if (page === "notFound" && section === "error") return "Error page (when something breaks)";
   if (page === "forms" && section === "welfare") return "Welfare check request form";
   return sectionNames[section] ?? humanize(section);
 }
@@ -154,6 +157,10 @@ const fieldNames: Record<string, string> = {
   districts: "Postcode districts and towns (comma separated)",
   highlight: "Highlight this menu item",
   network: "Network",
+  alerts: "Send alerts to",
+  form: "Form",
+  to: "Email address",
+  sendConfirmation: "Email customers a confirmation",
   url: "Address (https://…, mailto: or tel:)",
   style: "Card style",
   showFoundingPlaces: "Show founding places left",
@@ -167,7 +174,7 @@ const fieldNames: Record<string, string> = {
   titleSuffix: "Added after every page title",
   description: "Description",
   keywords: "Keywords (comma separated)",
-  shareImage: "Image when shared on social media",
+  shareImage: "Image when shared on social media (leave empty to use the site-wide one)",
   close: "Closing line",
   strap: "Strapline",
   stats: "Numbers",
@@ -193,6 +200,7 @@ export type FieldKind = "text" | "textarea" | "image" | "link" | "icon" | "numbe
 export const choices: Record<string, string[]> = {
   network: ["Facebook", "Instagram", "LinkedIn", "YouTube", "TikTok", "X", "WhatsApp", "Threads", "Pinterest", "Email", "Phone", "Website"],
   style: ["White", "Lime (heart photo)"],
+  form: ["All forms", "Enquiry", "Online booking", "Welfare check", "Partnership", "Careers", "Coverage interest", "Connect interest"],
 };
 
 const LONG_KEYS = /^(text|copy|lead|paragraphs|desc|description|intro|answer|a|close|full|short|note|body|summary|message|mobileNote|emergency|companyDetails|keywords|caption|smallPrint|belief)$/i;
@@ -280,9 +288,10 @@ export function canHide(page: string, section: string) {
 }
 
 const sectionHelp: Record<string, string> = {
-  meta: "What Google shows for this page. Leave blank to use the site-wide description.",
+  meta: "What Google shows for this page, and the picture used when someone shares it. Leave blank to use the site-wide settings.",
   "settings.header": "The menu at the top of every page. Turn on “Highlight” to make a menu item stand out.",
   "settings.coverage": "The towns and postcode districts AngelCheck covers. The postcode checker, booking and enquiry forms all use this list.",
+  "settings.emails": "Who gets an email when a form is sent, and the confirmation email customers receive. Emails send once RESEND_API_KEY and EMAIL_FROM are set on the server. {name}, {form} and {ref} are filled in.",
   "settings.seo": "How the site appears in Google and when shared on social media.",
   "shared.services": "Each service appears on the Services page, the home page and has its own page at /services/… The web address comes from its link.",
   "shared.faqs": "Every question on the FAQs page. The home page shows the first few (set the number under Home › FAQs preview).",
