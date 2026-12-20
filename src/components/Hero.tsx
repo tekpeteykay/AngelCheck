@@ -26,7 +26,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
 
   return (
     <section aria-roledescription="carousel" aria-label="AngelCheck introduction" className="p-2 sm:p-3">
-      <div className="relative isolate flex min-h-[640px] flex-col overflow-hidden rounded-[1.6rem] bg-navy-900 sm:min-h-[720px] sm:rounded-[2rem] lg:h-[calc(100svh-1.5rem)] lg:max-h-[900px]">
+      <div className="hero-fill relative isolate flex flex-col overflow-hidden rounded-[1.6rem] bg-navy-900 sm:rounded-[2rem] lg:max-h-[900px]">
         {slides.map((s, n) => (
           <div
             key={s.image + n}
@@ -48,7 +48,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-navy-950/45 via-transparent to-navy-950/35" />
 
         {/* Copy */}
-        <div className="flex flex-1 flex-col justify-center px-6 pb-10 pt-32 sm:px-12 lg:px-16">
+        <div className="flex flex-1 flex-col justify-center px-6 pb-8 pt-28 sm:px-12 sm:pb-10 sm:pt-32 lg:px-16">
           <h1 className="animate-fade-up font-display text-[40px] font-medium leading-[1.08] text-white sm:text-[54px] lg:text-[64px]">
             <span className="flex items-center gap-6">
               <span className="sm:whitespace-nowrap">{hero.line1}</span>

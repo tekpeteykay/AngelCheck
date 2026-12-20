@@ -147,6 +147,29 @@ button:disabled {
   top: 1rem;
 }
 
+/* Home hero fills the screen on every phone and tablet. svh = the visible height with the
+   browser's address bar showing, so nothing is hidden behind it; 100vh is the fallback for older phones.
+   The 1rem / 1.5rem matches the hero's outer padding. */
+.hero-fill {
+  height: calc(100vh - 1rem);
+  height: calc(100svh - 1rem);
+  min-height: 540px;
+}
+@media (min-width: 640px) {
+  .hero-fill {
+    height: calc(100vh - 1.5rem);
+    height: calc(100svh - 1.5rem);
+    min-height: 640px;
+  }
+}
+/* Phones turned sideways are too short for the hero: let it grow to fit instead. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .hero-fill {
+    height: auto;
+    min-height: calc(100svh - 1rem);
+  }
+}
+
 /* Reveal on scroll */
 /* OVIAH Soft Reveal: rise 32px, blur 8px to 0, fade in, 1.6s, ease [0.22, 1, 0.36, 1] */
 .js .reveal {
