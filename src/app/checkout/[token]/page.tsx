@@ -1,3 +1,4 @@
+import { getContent } from "@/lib/cms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,9 +35,10 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const err = typeof sp.error === "string" ? errors[sp.error] : null;
   const testMode = (process.env.STRIPE_SECRET_KEY || "").startsWith("sk_test");
 
+  const t = (await getContent()).checkout.page;
   return (
     <>
-      <PageHero tag="Secure checkout" title={link.status === "paid" ? "Payment complete." : "Confirm your AngelCheck service."} lead={`Prepared for ${link.customer_name || link.customer_email} after confirming suitability and availability.`} />
+      <PageHero tag={t.tag} title={link.status === "paid" ? t.paidTitle : t.title} lead={`Prepared for ${link.customer_name || link.customer_email} after confirming suitability and availability.`} />
       <section className="py-16">
         <Container className="max-w-3xl">
           {link.status === "paid" ? (
@@ -48,7 +50,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
           ) : (
             <form action="/api/checkout" method="post" className="space-y-4">
               <input type="hidden" name="token" value={token} />
-              {sp.cancelled ? <p className="rounded-2xl bg-white px-5 py-4 text-[14.5px] text-navy-900">Checkout was cancelled. You can try again whenever you’re ready.</p> : null}
+              {sp.cancelled ? <p className="rounded-2xl bg-white px-5 py-4 text-[14.5px] text-navy-900">{t.cancelled}</p> : null}
               {err ? <p role="alert" className="rounded-2xl bg-[#d2373c]/10 px-5 py-4 text-[14.5px] font-medium text-[#a3242a]">{err}</p> : null}
               <div className="overflow-hidden rounded-[1.75rem] bg-white">
                 <div className="flex items-center justify-between gap-4 bg-navy-900 p-6 text-white sm:p-8">
@@ -87,7 +89,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
               </label>
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <button type="submit" className="group inline-flex items-center gap-1">
-                  <span className="inline-flex h-12 items-center rounded-full bg-lime-500 px-7 text-[15px] font-semibold text-navy-900">Continue to secure payment</span>
+                  <span className="inline-flex h-12 items-center rounded-full bg-lime-500 px-7 text-[15px] font-semibold text-navy-900">{t.button}</span>
                   <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-lime-500 text-navy-900 transition group-hover:rotate-45"><Icon name="card" size={20} /></span>
                 </button>
                 {testMode ? <span className="rounded-full bg-lime-300/60 px-3 py-1.5 text-[12px] font-semibold text-navy-900">Stripe test mode · use card 4242 4242 4242 4242</span> : null}

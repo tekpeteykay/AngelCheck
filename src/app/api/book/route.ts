@@ -1,8 +1,8 @@
+import { getContent } from "@/lib/cms";
 import { NextResponse } from "next/server";
 import { countFoundingCustomers, createPaymentLink, getPlan, insertEnquiry } from "@/lib/db";
 import { createCheckoutSession, isBookable } from "@/lib/checkout";
 import { checkCoverage } from "@/lib/coverage";
-import { relationships } from "@/lib/content";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
 import { clientIp, looksLikeBot, rateLimited } from "@/lib/spam";
@@ -41,11 +41,12 @@ export async function POST(req: Request) {
   if (full_name.length < 2) errors.full_name = "Please enter your full name.";
   if (!EMAIL_RE.test(email)) errors.email = "Please enter a valid email address.";
   if (!phone) errors.phone = clean(body.phone, 30) ? "That phone number isn’t valid. Check the number of digits." : "Please enter a phone number.";
-  if (!relationships.some((r) => r.value === relationship)) errors.relationship = "Please tell us who the visits are for.";
+  const content = await getContent();
+  if (!content.forms.options.relationships.some((r) => r.value === relationship)) errors.relationship = "Please tell us who the visits are for.";
   if (relationship !== "myself" && person_name.length < 2) errors.person_name = "Please enter the name of the person receiving visits.";
   if (address_line.length < 3) errors.address_line = "Please enter the visit address.";
   if (town.length < 2) errors.town = "Please enter the town.";
-  const cov = checkCoverage(postcode);
+  const cov = checkCoverage(postcode, content.settings.coverage.areas);
   if (cov.status === "invalid") errors.postcode = "Please enter a full UK postcode.";
   else if (cov.status === "not-covered") errors.postcode = `${cov.district} is outside our launch areas. Please register your interest instead.`;
   if (start_date) {

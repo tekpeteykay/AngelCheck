@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
 import { countries } from "@/lib/countries";
 import { PhoneField } from "./PhoneField";
+import { Rich } from "../Rich";
+import { useFormText } from "./FormText";
 
 export type SubmitState =
   | { status: "idle" }
@@ -14,6 +15,7 @@ export type SubmitState =
   | { status: "error"; message: string };
 
 export function useFormSubmit(endpoint: string) {
+  const t = useFormText();
   const [state, setState] = useState<SubmitState>({ status: "idle" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const started = useRef(0);
@@ -40,14 +42,14 @@ export function useFormSubmit(endpoint: string) {
       const json = await res.json();
       if (!res.ok || !json.ok) {
         setErrors(json.errors || {});
-        setState({ status: "error", message: json.error || "Something went wrong. Please try again." });
+        setState({ status: "error", message: json.error || t.common.genericError });
         const first = json.errors ? Object.keys(json.errors)[0] : null;
         if (first) form.querySelector<HTMLElement>(`#${first}, [name="${first}"]:not([type="hidden"])`)?.focus();
         return;
       }
       setState({ status: "done", ref: json.ref, message: json.message });
     } catch {
-      setState({ status: "error", message: "We couldn’t reach the server. Please check your connection and try again." });
+      setState({ status: "error", message: t.common.networkError });
     }
   }
 
@@ -77,7 +79,7 @@ export function Field({
     <div className={className}>
       <label htmlFor={name} className={cx("mb-2 block text-[13.5px] font-semibold", dark ? "text-white" : "text-navy-900")}>
         {label}
-        {required ? <span className="text-lime-600"> *</span> : <span className={cx("font-normal", dark ? "text-white/50" : "text-navy-900/45")}> (optional)</span>}
+        {required ? <span className="text-lime-600"> *</span> : <OptionalTag dark={dark} />}
       </label>
       {children}
       {hint && !error ? <p className={cx("mt-1.5 text-[12.5px]", dark ? "text-white/55" : "text-navy-900/55")}>{hint}</p> : null}
@@ -161,11 +163,7 @@ export function Check({
 export function PrivacyCheck({ error, dark }: { error?: string; dark?: boolean }) {
   return (
     <Check name="privacy" error={error} dark={dark}>
-      I have read the{" "}
-      <Link href="/legal/privacy-policy" target="_blank" className={cx("font-semibold underline underline-offset-2", dark ? "text-lime-400" : "text-navy-800")}>
-        privacy notice
-      </Link>{" "}
-      and understand how my information will be used. <span className="text-lime-600">*</span>
+      <PrivacyText dark={dark} /> <span className="text-lime-600">*</span>
     </Check>
   );
 }
@@ -181,7 +179,7 @@ export function SubmitButton({ state, children, tone = "navy" }: { state: Submit
       )}
     >
       <span className={cx("inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold transition", tone === "navy" ? "bg-navy-800 text-white group-hover:bg-navy-700" : "bg-lime-500 text-navy-900 group-hover:bg-lime-400")}>
-        {sending ? "Sending…" : children}
+        {sending ? <SendingText /> : children}
       </span>
       <span className={cx("inline-flex h-12 w-12 items-center justify-center rounded-full transition group-hover:rotate-45", tone === "navy" ? "bg-navy-800 text-lime-400" : "bg-lime-500 text-navy-900")}>
         {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name="arrowUpRight" size={20} />}
@@ -200,20 +198,35 @@ export function FormStatus({ state, dark }: { state: SubmitState; dark?: boolean
 }
 
 export function Success({ state, onReset, dark, children }: { state: Extract<SubmitState, { status: "done" }>; onReset: () => void; dark?: boolean; children?: ReactNode }) {
+  const t = useFormText();
   return (
     <div role="status" className={cx("rounded-[1.5rem] p-7 sm:p-9", dark ? "bg-white/8 text-white" : "bg-white text-navy-900")}>
       <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-lime-500 text-navy-900">
         <Icon name="heartCheck" size={26} />
       </span>
-      <h3 className="mt-5 text-[26px] font-medium">Received with thanks.</h3>
+      <h3 className="mt-5 text-[26px] font-medium">{t.common.successTitle}</h3>
       <p className={cx("mt-3 max-w-xl leading-relaxed", dark ? "text-white/75" : "text-navy-900/70")}>{state.message}</p>
       <p className={cx("mt-4 text-[14px]", dark ? "text-white/60" : "text-navy-900/55")}>
-        Your reference: <strong className={dark ? "text-lime-400" : "text-navy-800"}>{state.ref}</strong>
+        {t.common.referenceLabel} <strong className={dark ? "text-lime-400" : "text-navy-800"}>{state.ref}</strong>
       </p>
       {children}
       <button type="button" onClick={onReset} className={cx("mt-6 text-[14px] font-semibold underline underline-offset-4", dark ? "text-lime-400" : "text-navy-800")}>
-        Send another
+        {t.common.sendAnother}
       </button>
     </div>
   );
+}
+
+function OptionalTag({ dark }: { dark?: boolean }) {
+  const t = useFormText();
+  return <span className={cx("font-normal", dark ? "text-white/50" : "text-navy-900/45")}> {t.common.optional}</span>;
+}
+
+function SendingText() {
+  return <>{useFormText().common.sending}</>;
+}
+
+function PrivacyText({ dark }: { dark?: boolean }) {
+  const t = useFormText();
+  return <Rich newTab text={t.common.privacy} linkClassName={cx("font-semibold underline underline-offset-2", dark ? "text-lime-400" : "text-navy-800")} />;
 }

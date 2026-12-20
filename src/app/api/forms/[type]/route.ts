@@ -1,8 +1,8 @@
+import { getContent } from "@/lib/cms";
 import { NextResponse } from "next/server";
 import { insertEnquiry, type EnquiryType } from "@/lib/db";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
 import { clientIp, looksLikeBot, rateLimited } from "@/lib/spam";
-import { enquiryServices, relationships } from "@/lib/content";
 import { checkCoverage } from "@/lib/coverage";
 
 const TYPES: Record<string, EnquiryType> = {
@@ -14,23 +14,25 @@ const TYPES: Record<string, EnquiryType> = {
   "connect-interest": "connect-interest",
 };
 
-const ack: Record<EnquiryType, string> = {
-  enquiry: "Thank you. We have received your enquiry and a member of our team will be in touch.",
-  booking: "Thank you for your booking.",
-  welfare:
-    "Thank you. Your welfare check request has been received and will be screened by our team. We will contact you to verify details before any visit is arranged or any payment is requested.",
-  partnership: "Thank you. Your partnership enquiry has been received and will be passed to our partnerships team.",
-  career: "Thank you for your interest in joining AngelCheck. We have received your details.",
-  "coverage-interest": "Thank you. We have registered your interest and will let you know when AngelCheck reaches your area.",
-  newsletter: "Thank you for subscribing.",
-  "connect-interest": "Thank you. We will let you know when AngelCheck Connect is available.",
-};
+function thanks(type: EnquiryType, t: Awaited<ReturnType<typeof getContent>>["forms"]["thanks"]) {
+  const map: Partial<Record<EnquiryType, string>> = {
+    enquiry: t.enquiry,
+    welfare: t.welfare,
+    partnership: t.partnership,
+    career: t.career,
+    "coverage-interest": t.coverage,
+    "connect-interest": t.connect,
+  };
+  return map[type] || "Thank you.";
+}
 
 export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">) {
   const { type: raw } = await ctx.params;
   const type = TYPES[raw];
   if (!type) return NextResponse.json({ ok: false, error: "Unknown form." }, { status: 404 });
 
+  const content = await getContent();
+  const { services: enquiryServices, relationships } = content.forms.options;
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -40,7 +42,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
 
   if (looksLikeBot(body)) {
     // Pretend success so bots learn nothing.
-    return NextResponse.json({ ok: true, ref: "RECEIVED", message: ack[type] });
+    return NextResponse.json({ ok: true, ref: "RECEIVED", message: thanks(type, content.forms.thanks) });
   }
   if (rateLimited(clientIp(req))) {
     return NextResponse.json({ ok: false, error: "Too many submissions. Please try again a little later." }, { status: 429 });
@@ -84,7 +86,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
     payload.tried = clean(body.tried, 200);
     payload.person_first_name = clean(body.person_first_name, 60);
     payload.requester_location = clean(body.requester_location, 60);
-    const cov = service_area ? checkCoverage(service_area) : null;
+    const cov = service_area ? checkCoverage(service_area, content.settings.coverage.areas) : null;
     payload.coverage = cov?.status ?? "unknown";
   }
 
@@ -128,7 +130,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
       marketing_opt_in: marketing,
       payload,
     });
-    return NextResponse.json({ ok: true, ref, message: ack[type] });
+    return NextResponse.json({ ok: true, ref, message: thanks(type, content.forms.thanks) });
   } catch (e) {
     console.error("[forms]", e);
     return NextResponse.json(

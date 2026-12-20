@@ -1,40 +1,110 @@
 import "server-only";
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getAdminUser, type AdminRole } from "./db";
 
-const COOKIE = "ac_admin";
+/**
+ * Admin sign-in.
+ * - Team logins (email + password) live in the admin_users table, hashed with scrypt.
+ * - ADMIN_PASSWORD is the owner's master password: sign in with the username "owner"
+ *   to set up the first logins or recover access. Keep it secret.
+ */
 
-function secret() {
+export const ADMIN_COOKIE = "ac_admin";
+const MAX_AGE = 60 * 60 * 12; // 12 hours
+export const OWNER_LOGIN = "owner";
+
+function master() {
   return process.env.ADMIN_PASSWORD || "";
 }
 
+function secret() {
+  return (process.env.ADMIN_SESSION_SECRET || master()) + "::angelcheck-admin";
+}
+
 function sign(value: string) {
-  return crypto.createHmac("sha256", secret() + "::angelcheck").update(value).digest("hex");
+  return crypto.createHmac("sha256", secret()).update(value).digest("hex");
+}
+
+function safeEqual(a: string, b: string) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 export function adminConfigured() {
-  return secret().length >= 8;
+  return master().length >= 8;
 }
 
-export function passwordMatches(pw: string) {
-  const a = Buffer.from(pw);
-  const b = Buffer.from(secret());
-  return adminConfigured() && a.length === b.length && crypto.timingSafeEqual(a, b);
+export function masterPasswordMatches(pw: string) {
+  return adminConfigured() && safeEqual(pw, master());
 }
 
-export function sessionValue() {
+export function hashPassword(pw: string) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(pw, salt, 64).toString("hex");
+  return `scrypt$${salt}$${hash}`;
+}
+
+export function verifyPassword(pw: string, stored: string) {
+  const [kind, salt, hash] = stored.split("$");
+  if (kind !== "scrypt" || !salt || !hash) return false;
+  const test = crypto.scryptSync(pw, salt, 64).toString("hex");
+  return safeEqual(test, hash);
+}
+
+export function passwordProblem(pw: string) {
+  if (pw.length < 10) return "Use at least 10 characters.";
+  if (!/[a-zA-Z]/.test(pw) || !/[0-9]/.test(pw)) return "Use letters and at least one number.";
+  return null;
+}
+
+export type AdminSession = { id: string; name: string; email: string; role: AdminRole; master: boolean };
+
+export async function startSession(id: string, role: AdminRole) {
   const issued = Date.now().toString();
-  return `${issued}.${sign(issued)}`;
+  const body = `${id}.${role}.${issued}`;
+  const jar = await cookies();
+  jar.set(ADMIN_COOKIE, `${body}.${sign(body)}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: MAX_AGE,
+  });
+}
+
+export async function endSession() {
+  const jar = await cookies();
+  jar.delete(ADMIN_COOKIE);
+}
+
+/** The signed-in admin, or null. Team logins are re-checked so a deactivated login stops working at once. */
+export async function getAdminSession(): Promise<AdminSession | null> {
+  if (!adminConfigured()) return null;
+  const jar = await cookies();
+  const v = jar.get(ADMIN_COOKIE)?.value;
+  if (!v) return null;
+  const parts = v.split(".");
+  if (parts.length !== 4) return null;
+  const [id, role, issued, sig] = parts;
+  if (!safeEqual(sign(`${id}.${role}.${issued}`), sig)) return null;
+  if (Date.now() - Number(issued) > MAX_AGE * 1000) return null;
+  if (id === OWNER_LOGIN) return { id, name: "Owner", email: OWNER_LOGIN, role: "owner", master: true };
+  const user = await getAdminUser(id);
+  if (!user || !user.active) return null;
+  return { id: user.id, name: user.name, email: user.email, role: user.role, master: false };
 }
 
 export async function isAdmin() {
-  if (!adminConfigured()) return false;
-  const jar = await cookies();
-  const v = jar.get(COOKIE)?.value;
-  if (!v) return false;
-  const [issued, sig] = v.split(".");
-  if (!issued || !sig || sign(issued) !== sig) return false;
-  return Date.now() - Number(issued) < 1000 * 60 * 60 * 12;
+  return !!(await getAdminSession());
 }
 
-export const ADMIN_COOKIE = COOKIE;
+/** Use at the top of admin pages and actions. Owners can do everything; editors can edit content and handle requests. */
+export async function requireAdmin(role: AdminRole = "editor"): Promise<AdminSession> {
+  const s = await getAdminSession();
+  if (!s) redirect("/admin/login");
+  if (role === "owner" && s.role !== "owner") redirect("/admin?denied=1");
+  return s;
+}

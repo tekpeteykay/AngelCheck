@@ -5,23 +5,25 @@ import { Container } from "@/components/ui";
 import { countFoundingCustomers, getPlans } from "@/lib/db";
 import { isBookable } from "@/lib/checkout";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
+import { getCms, pageMeta } from "@/lib/cms";
+import { Rich } from "@/components/Rich";
 
-export const metadata: Metadata = {
-  title: "Book a Service",
-  description: "Choose an AngelCheck plan or one-off visit, add your details and pay securely with Stripe.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("book");
+}
 export const dynamic = "force-dynamic";
 
 export default async function BookPage({ searchParams }: PageProps<"/book">) {
   const sp = await searchParams;
-  const [plans, founded] = await Promise.all([getPlans(), countFoundingCustomers()]);
+  const [cms, plans, founded] = await Promise.all([getCms(), getPlans(), countFoundingCustomers()]);
+  const b = cms.c.book;
   const bookable = plans.filter(isBookable);
   return (
     <>
-      <PageHero tag="Book a service" title="Peace of mind, booked in minutes." lead="Choose your plan or visit, tell us who it’s for, and pay securely with Stripe. We’ll call you to arrange your first visit." />
+      {!cms.hidden["book.hero"] ? <PageHero tag={b.hero.tag} title={b.hero.title} lead={<Rich text={b.hero.lead} />} /> : <div className="h-28" />}
       <section className="py-12 sm:py-16">
         <Container>
-          <BookingFlow plans={bookable} foundingRemaining={Math.max(0, FOUNDING_CUSTOMER_LIMIT - founded)} initialPlan={typeof sp.plan === "string" ? sp.plan : undefined} />
+          <BookingFlow plans={bookable} foundingRemaining={Math.max(0, FOUNDING_CUSTOMER_LIMIT - founded)} initialPlan={typeof sp.plan === "string" ? sp.plan : undefined} text={b.flow} areas={cms.c.settings.coverage.areas} />
         </Container>
       </section>
     </>

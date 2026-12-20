@@ -4,6 +4,10 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CookieBanner } from "@/components/CookieBanner";
+import { SiteChrome } from "@/components/SiteChrome";
+import { FormTextProvider } from "@/components/forms/FormText";
+import { getContent } from "@/lib/cms";
+import { buildSearchIndex } from "@/lib/search-index";
 
 const display = Wix_Madefor_Display({
   variable: "--font-display-src",
@@ -19,38 +23,26 @@ const text = Wix_Madefor_Text({
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"));
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: {
-    default: "AngelCheck UK — Wellbeing Visits, Welfare Checks & Companionship",
-    template: "%s | AngelCheck",
-  },
-  description:
-    "Professional wellbeing visits, companionship, welfare checks and family reassurance in the West Midlands. Discover personalised support with AngelCheck.",
-  applicationName: "AngelCheck",
-  keywords: [
-    "welfare checks Birmingham",
-    "welfare check service UK",
-    "wellbeing visits West Midlands",
-    "elderly companionship Birmingham",
-    "companionship services Dudley",
-    "someone to check on my elderly parents",
-    "non-medical support for elderly people",
-    "independent living support West Midlands",
-    "family reassurance services UK",
-    "international student wellbeing support UK",
-  ],
-  openGraph: {
-    type: "website",
-    siteName: "AngelCheck",
-    locale: "en_GB",
-    title: "AngelCheck — You cannot always be there. We can.",
-    description:
-      "Professional wellbeing visits, companionship, welfare checks and family reassurance in the West Midlands.",
-    images: [{ url: "/images/hero-1.jpg", width: 1600, height: 1067, alt: "AngelCheck wellbeing visit" }],
-  },
-  twitter: { card: "summary_large_image" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getContent();
+  const seo = settings.seo;
+  return {
+    metadataBase: new URL(siteUrl),
+    title: { default: seo.siteTitle, template: `%s | ${seo.titleSuffix || settings.brand.name}` },
+    description: seo.description,
+    applicationName: settings.brand.name,
+    keywords: seo.keywords.split(",").map((k) => k.trim()).filter(Boolean),
+    openGraph: {
+      type: "website",
+      siteName: settings.brand.name,
+      locale: "en_GB",
+      title: `${settings.brand.name} — ${settings.brand.tagline}`,
+      description: seo.description,
+      images: seo.shareImage ? [{ url: seo.shareImage, alt: settings.brand.name }] : undefined,
+    },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -60,16 +52,18 @@ export const viewport: Viewport = {
   themeColor: "#081540",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const c = await getContent();
+  const s = c.settings;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    name: "AngelCheck",
-    slogan: "You cannot always be there. We can.",
-    description: "Non-medical wellbeing visits, companionship, welfare checks and family reassurance.",
+    name: s.brand.name,
+    slogan: s.brand.tagline,
+    description: s.seo.description,
     url: siteUrl,
-    email: "hello@angelcheck.co.uk",
-    areaServed: ["Dudley", "Stourbridge", "Halesowen", "Birmingham", "Sandwell", "Wolverhampton", "Walsall", "Solihull"],
+    email: s.contact.emails[0]?.email,
+    areaServed: s.coverage.areas.map((a) => a.name),
     address: { "@type": "PostalAddress", addressRegion: "West Midlands", addressCountry: "GB" },
   };
   return (
@@ -79,12 +73,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <Header />
+        <SiteChrome>
+          <Header header={s.header} searchIndex={buildSearchIndex(c)} areas={s.coverage.areas} logo={s.brand.logo} />
+        </SiteChrome>
         <main id="main" className="flex-1">
-          {children}
+          <FormTextProvider value={c.forms}>{children}</FormTextProvider>
         </main>
-        <Footer />
-        <CookieBanner />
+        <SiteChrome>
+          <Footer settings={s} />
+          <CookieBanner text={s.cookies} />
+        </SiteChrome>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </body>
     </html>

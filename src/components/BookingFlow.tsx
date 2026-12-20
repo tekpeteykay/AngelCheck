@@ -7,21 +7,38 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
-import { coverageAreas, relationships } from "@/lib/content";
+import { useFormText } from "./forms/FormText";
+import type { Content } from "@/lib/cms/defaults";
+import { fill } from "@/lib/cms/merge";
+import type { CoverageArea } from "@/lib/coverage";
+import { Rich } from "./Rich";
 import { checkCoverage } from "@/lib/coverage";
 import { countries } from "@/lib/countries";
 import { Icon } from "./Icon";
 import { cx } from "./ui";
 
 type Tab = "subscription" | "international" | "one-off";
-const tabs: { key: Tab; label: string }[] = [
-  { key: "subscription", label: "Regular plans" },
-  { key: "international", label: "International" },
-  { key: "one-off", label: "One-off visits" },
-];
 const step2Fields = ["full_name", "email", "phone", "relationship", "person_name", "address_line", "town", "postcode", "start_date"];
 
-export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: Plan[]; foundingRemaining: number; initialPlan?: string }) {
+export function BookingFlow({
+  plans,
+  foundingRemaining,
+  initialPlan,
+  text,
+  areas,
+}: {
+  plans: Plan[];
+  foundingRemaining: number;
+  initialPlan?: string;
+  text: Content["book"]["flow"];
+  areas: CoverageArea[];
+}) {
+  const relationships = useFormText().options.relationships;
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "subscription", label: text.tabPlans },
+    { key: "international", label: text.tabInternational },
+    { key: "one-off", label: text.tabOneOff },
+  ];
   const initial = plans.find((p) => p.id === initialPlan) ?? plans.find((p) => p.highlight && p.kind === "subscription") ?? plans[0];
   const [planId, setPlanId] = useState(initial.id);
   const [tab, setTab] = useState<Tab>(initial.kind);
@@ -43,7 +60,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
   const founding = foundingRemaining > 0 && !!plan.introPence;
   const today = founding ? plan.introPence! : plan.standardPence;
   const recurring = plan.kind !== "one-off";
-  const coverage = useMemo(() => (postcode.trim().length >= 2 ? checkCoverage(postcode) : null), [postcode]);
+  const coverage = useMemo(() => (postcode.trim().length >= 2 ? checkCoverage(postcode, areas) : null), [postcode, areas]);
   const minDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const go = (n: number) => {
@@ -127,7 +144,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
 
         {/* Stepper */}
         <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Booking steps">
-          {["Choose service", "Your details", "Review & pay"].map((s, n) => {
+          {[text.step1, text.step2, text.step3].map((s, n) => {
             const i = n + 1;
             const done = step > i;
             return (
@@ -154,7 +171,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
 
         {/* Step 1 */}
         <section hidden={step !== 1} aria-label="Choose service">
-          <h2 className="text-[26px] font-medium text-navy-900">What would you like to book?</h2>
+          <h2 className="text-[26px] font-medium text-navy-900">{text.chooseTitle}</h2>
           <div role="tablist" className="mt-5 flex flex-wrap gap-2">
             {tabs.map((t) => (
               <button
@@ -211,8 +228,8 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
         {/* Step 2 */}
         <section hidden={step !== 2} aria-label="Your details" className="space-y-6">
           <div>
-            <h2 className="text-[26px] font-medium text-navy-900">Your details</h2>
-            <p className="mt-1 text-[14.5px] text-navy-900/60">The person paying and our main contact.</p>
+            <h2 className="text-[26px] font-medium text-navy-900">{text.detailsTitle}</h2>
+            <p className="mt-1 text-[14.5px] text-navy-900/60">{text.detailsText}</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">{label("Full name")}<input name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />{err("full_name")}</label>
@@ -225,7 +242,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
           </div>
 
           <div>
-            <h3 className="font-display text-[20px] font-medium text-navy-900">Who are the visits for?</h3>
+            <h3 className="font-display text-[20px] font-medium text-navy-900">{text.whoTitle}</h3>
             <div className="mt-3 flex flex-wrap gap-2">
               {relationships.filter((r) => r.value !== "organisation").map((r) => (
                 <label key={r.value}>
@@ -248,7 +265,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
               <input name="postcode" autoComplete="postal-code" value={postcode} onChange={(e) => setPostcode(e.target.value)} aria-invalid={!!errors.postcode} className="field uppercase" />
               {coverage?.status === "not-covered" ? (
                 <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
-                  {coverage.district} is outside our launch areas: {coverageAreas.join(", ")}.{" "}
+                  {coverage.district} is outside our launch areas: {areas.map((a) => a.name).join(", ")}.{" "}
                   <Link href={`/contact?area=${coverage.district}#coverage`} className="underline">Register interest</Link> and we’ll tell you when we reach you.
                 </p>
               ) : errors.postcode ? (
@@ -267,7 +284,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
 
         {/* Step 3 */}
         <section hidden={step !== 3} aria-label="Review and pay" className="space-y-5">
-          <h2 className="text-[26px] font-medium text-navy-900">Review & pay</h2>
+          <h2 className="text-[26px] font-medium text-navy-900">{text.reviewTitle}</h2>
           <dl className="divide-y divide-navy-900/8 rounded-[1.3rem] bg-mist px-5">
             <Row k="Service" v={`${plan.name} · ${plan.allowance}`} />
             <Row k="Pay today" v={`${gbp(today)} including VAT`} />
@@ -303,7 +320,7 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
           ) : <span />}
           <button type="submit" disabled={status === "sending"} className="group inline-flex items-center gap-1 disabled:opacity-70">
             <span className={cx("inline-flex h-12 items-center rounded-full px-7 text-[15px] font-semibold transition", step === 3 ? "bg-lime-500 text-navy-900 group-hover:bg-lime-400" : "bg-navy-800 text-white group-hover:bg-navy-700")}>
-              {step === 3 ? (status === "sending" ? "Opening secure checkout…" : `Pay ${gbp(today)} securely`) : "Continue"}
+              {step === 3 ? (status === "sending" ? text.sendingText : fill(text.payButton, { amount: gbp(today) })) : text.continueButton}
             </span>
             <span className={cx("inline-flex h-12 w-12 items-center justify-center rounded-full transition group-hover:rotate-45", step === 3 ? "bg-lime-500 text-navy-900" : "bg-navy-800 text-lime-400")}>
               {status === "sending" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon name={step === 3 ? "card" : "arrowRight"} size={20} />}
@@ -315,11 +332,11 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
       {/* Order summary */}
       <aside className="h-fit space-y-3 lg:sticky lg:top-28">
         <div className="rounded-[1.75rem] bg-navy-900 p-6 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lime-400">Your order</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lime-400">{text.orderTitle}</p>
           <p className="mt-3 font-display text-[22px]">{plan.name}</p>
           <p className="text-[14px] text-white/60">{plan.allowance}</p>
           <div className="mt-5 flex items-end justify-between border-t border-white/10 pt-5">
-            <span className="text-[14px] text-white/70">Due today</span>
+            <span className="text-[14px] text-white/70">{text.dueToday}</span>
             <span className="font-display text-[34px] font-semibold text-lime-400">{gbp(today)}</span>
           </div>
           {recurring ? (
@@ -327,15 +344,15 @@ export function BookingFlow({ plans, foundingRemaining, initialPlan }: { plans: 
               {founding ? `${gbp(plan.introPence!)} every 4 weeks for ${FOUNDING_OFFER_MONTHS} months, then ${gbp(plan.standardPence)}.` : `${gbp(plan.standardPence)} every 4 weeks.`} Cancel any time under our terms.
             </p>
           ) : (
-            <p className="mt-2 text-[12.5px] text-white/55">Single payment, including VAT.</p>
+            <p className="mt-2 text-[12.5px] text-white/55">{text.singlePayment}</p>
           )}
           {founding ? <p className="mt-4 rounded-xl bg-lime-500 px-3 py-2 text-[12.5px] font-semibold text-navy-900">Founding customer price · {foundingRemaining} places left</p> : null}
         </div>
         <div className="rounded-[1.5rem] bg-lime-500 p-5 text-[13.5px] text-navy-900">
-          <p className="font-semibold">What happens after you pay</p>
-          <p className="mt-1 text-navy-900/80">We’ll call to confirm details, agree the support with the person receiving visits and book your first visit with an appropriately vetted AngelCheck visitor.</p>
+          <p className="font-semibold">{text.afterTitle}</p>
+          <p className="mt-1 text-navy-900/80"><Rich text={text.afterText} /></p>
         </div>
-        <p className="px-2 text-[12.5px] text-navy-900/55">Not an emergency service. In an emergency, call <a href="tel:999" className="font-semibold">999</a>.</p>
+        <p className="px-2 text-[12.5px] text-navy-900/55"><Rich text={text.emergencyNote} linkClassName="font-semibold" /></p>
       </aside>
     </div>
   );

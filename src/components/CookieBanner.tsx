@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useState } from "react";
+import type { Content } from "@/lib/cms/defaults";
+import { Rich } from "./Rich";
 
 const KEY = "ac_cookie_consent_v1";
 type Consent = { analytics: boolean; decided: boolean };
@@ -16,7 +17,7 @@ function read(): Consent | null {
   }
 }
 
-export function CookieBanner() {
+export function CookieBanner({ text }: { text: Content["settings"]["cookies"] }) {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [show, setShow] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -58,10 +59,9 @@ export function CookieBanner() {
       ) : null}
       {show ? (
         <div role="dialog" aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-md rounded-[1.5rem] bg-white p-5 sm:left-5 sm:right-auto sm:mx-0 text-navy-900 shadow-[0_20px_60px_-15px_rgba(5,13,43,0.45)] sm:bottom-5 sm:p-6">
-          <p className="font-display text-[18px] font-medium">Your cookie choices</p>
+          <p className="font-display text-[18px] font-medium">{text.title}</p>
           <p className="mt-2 text-[14px] leading-relaxed text-navy-900/70">
-            We use essential cookies to make this site work. With your permission we’d also like to use analytics cookies to understand how the site is used. See our{" "}
-            <Link href="/legal/cookie-policy" className="font-semibold underline underline-offset-2">cookie policy</Link>.
+            <Rich text={text.text} />
           </p>
           {custom ? (
             <div className="mt-4 space-y-3 rounded-2xl bg-mist p-4 text-[14px]">
@@ -77,12 +77,12 @@ export function CookieBanner() {
           ) : null}
           <div className="mt-5 flex flex-wrap gap-2">
             {custom ? (
-              <button onClick={() => save(analytics)} className="rounded-full bg-navy-800 px-5 py-2.5 text-[14px] font-semibold text-white">Save choices</button>
+              <button onClick={() => save(analytics)} className="rounded-full bg-navy-800 px-5 py-2.5 text-[14px] font-semibold text-white">{text.save}</button>
             ) : (
               <>
-                <button onClick={() => save(true)} className="rounded-full bg-navy-800 px-5 py-2.5 text-[14px] font-semibold text-white">Accept all</button>
-                <button onClick={() => save(false)} className="rounded-full bg-lime-500 px-5 py-2.5 text-[14px] font-semibold text-navy-900">Essential only</button>
-                <button onClick={() => { setCustom(true); setAnalytics(false); }} className="rounded-full px-4 py-2.5 text-[14px] font-semibold text-navy-800 underline underline-offset-4">Manage</button>
+                <button onClick={() => save(true)} className="rounded-full bg-navy-800 px-5 py-2.5 text-[14px] font-semibold text-white">{text.acceptAll}</button>
+                <button onClick={() => save(false)} className="rounded-full bg-lime-500 px-5 py-2.5 text-[14px] font-semibold text-navy-900">{text.essentialOnly}</button>
+                <button onClick={() => { setCustom(true); setAnalytics(false); }} className="rounded-full px-4 py-2.5 text-[14px] font-semibold text-navy-800 underline underline-offset-4">{text.manage}</button>
               </>
             )}
           </div>
@@ -92,10 +92,10 @@ export function CookieBanner() {
   );
 }
 
-export function CookieSettingsButton() {
+export function CookieSettingsButton({ label = "Cookie settings" }: { label?: string }) {
   return (
     <button type="button" onClick={() => window.dispatchEvent(new Event("ac:cookie-settings"))} className="rounded-full border border-white/15 px-4 py-2 text-white/75 hover:border-lime-400 hover:text-white">
-      Cookie settings
+      {label}
     </button>
   );
 }

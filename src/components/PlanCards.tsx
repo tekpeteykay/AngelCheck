@@ -5,6 +5,8 @@ import { useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
 import { Icon } from "./Icon";
+import type { Content } from "@/lib/cms/defaults";
+import { fill } from "@/lib/cms/merge";
 import { cx } from "./ui";
 
 export function PlanCards({
@@ -12,7 +14,11 @@ export function PlanCards({
   foundingRemaining,
   allowToggle = true,
   dark = true,
+  text,
+  foundingLimit,
 }: {
+  text: Content["plans"]["cards"];
+  foundingLimit: number;
   plans: Plan[];
   foundingRemaining: number;
   allowToggle?: boolean;
@@ -27,8 +33,8 @@ export function PlanCards({
         <div className="mb-8 flex flex-col items-center gap-3">
           <div role="radiogroup" aria-label="Price view" className={cx("inline-flex rounded-full p-1.5", dark ? "bg-white/10" : "bg-navy-800/8")}>
             {[
-              { v: true, l: "Founding offer" },
-              { v: false, l: "Standard rates" },
+              { v: true, l: text.foundingToggle },
+              { v: false, l: text.standardToggle },
             ].map((o) => (
               <button
                 key={o.l}
@@ -47,8 +53,8 @@ export function PlanCards({
           </div>
           <p className={cx("text-center text-[13px]", dark ? "text-white/60" : "text-navy-900/60")}>
             {founding
-              ? `Introductory rates for your first ${FOUNDING_OFFER_MONTHS} months for our first 50 customers (${foundingRemaining} places left), then standard rates apply.`
-              : "Planned standard rates per four-week billing period."}
+              ? fill(text.foundingNote, { months: FOUNDING_OFFER_MONTHS, limit: foundingLimit, remaining: foundingRemaining })
+              : text.standardNote}
           </p>
         </div>
       ) : null}
@@ -73,7 +79,7 @@ export function PlanCards({
                     hl ? "border-navy-900/20" : dark ? "border-white/20 text-white/70" : "border-navy-800/15 text-navy-700",
                   )}
                 >
-                  {hl ? "Most chosen" : p.kind === "international" ? "International" : "Plan"}
+                  {hl ? text.popularBadge : p.kind === "international" ? text.internationalBadge : text.planBadge}
                 </span>
                 <span className={cx("inline-flex h-10 w-10 items-center justify-center rounded-full", hl ? "bg-navy-900 text-lime-400" : "bg-lime-500 text-navy-900")}>
                   <Icon name={p.kind === "international" ? "globe" : "calendarHeart"} size={19} />
@@ -83,16 +89,12 @@ export function PlanCards({
               <p className={cx("mt-1 text-[14px]", hl ? "text-navy-900/75" : dark ? "text-white/65" : "text-navy-900/65")}>{p.allowance}</p>
               <div className="mt-6 flex items-end gap-2">
                 <span className="font-display text-[44px] font-semibold leading-none">{gbp(price)}</span>
-                <span className={cx("pb-1 text-[13px]", hl ? "text-navy-900/70" : dark ? "text-white/60" : "text-navy-900/55")}>/ 4 weeks</span>
+                <span className={cx("pb-1 text-[13px]", hl ? "text-navy-900/70" : dark ? "text-white/60" : "text-navy-900/55")}>{text.period}</span>
               </div>
               <p className={cx("mt-2 text-[12.5px]", hl ? "text-navy-900/70" : dark ? "text-white/55" : "text-navy-900/55")}>
-                {showIntro ? (
-                  <>
-                    Then {gbp(p.standardPence)} / 4 weeks · {gbp(p.standardPence * BILLING_PERIODS_PER_YEAR)} a year at standard rate
-                  </>
-                ) : (
-                  <>{gbp(price * BILLING_PERIODS_PER_YEAR)} a year ({BILLING_PERIODS_PER_YEAR} billing periods)</>
-                )}
+                {showIntro
+                  ? fill(text.thenText, { standard: gbp(p.standardPence), annual: gbp(p.standardPence * BILLING_PERIODS_PER_YEAR) })
+                  : fill(text.annualText, { annual: gbp(price * BILLING_PERIODS_PER_YEAR), periods: BILLING_PERIODS_PER_YEAR })}
               </p>
               <ul className="mt-6 space-y-2.5">
                 {p.features.map((f) => (
@@ -110,7 +112,7 @@ export function PlanCards({
                     hl ? "bg-navy-900 text-white hover:bg-navy-800" : "bg-lime-500 text-navy-900 hover:bg-lime-400",
                   )}
                 >
-                  Book This Plan
+                  {text.button}
                   <span className={cx("inline-flex h-9 w-9 items-center justify-center rounded-full transition group-hover:rotate-45", hl ? "bg-lime-500 text-navy-900" : "bg-navy-900 text-lime-400")}>
                     <Icon name="arrowUpRight" size={17} />
                   </span>

@@ -14,23 +14,35 @@ Open http://localhost:3000.
 
 With no Supabase keys, every form still works: submissions are saved to `.data/store.json`.
 
-## Admin area
+## Admin area and CMS
 
-http://localhost:3000/admin. The password is `ADMIN_PASSWORD` in `.env.local` (default `angelcheck-admin`, change it).
+Go to `/admin` (for example http://localhost:3000/admin).
 
-In the admin you can:
+**First sign-in:** email `owner`, password = `ADMIN_PASSWORD` from the server settings. This master login is for setup and recovery. Go to **Team logins** and create a named login for yourself and for each person at AngelCheck. Use **Editor** for people who only change content, and **Owner** for people who also manage logins.
 
-- see every enquiry, welfare request, partnership, careers and register-interest submission
-- change a request's status (new, screening, accepted, declined, closed)
-- create a **Stripe payment link** for a screened request (the brief says no payment before suitability is confirmed)
-- edit plan names, allowances and prices, which update the site straight away
+Everything on the website can be changed from the admin, with no code:
+
+- **Website content**: every page, split into sections. Pick a section and edit its text, buttons, links, images, icons and lists. You can add, remove, reorder and copy items such as services, FAQs, steps, slides, menu links and legal pages. Settings, the menu, footer, SEO, contact details, social links, coverage postcodes, the cookie banner, every form label, dropdown and thank-you message are all here too.
+- **Show or hide** any page section with the switch at the top of the editor. The text is kept.
+- **Search** for any word on the site from the top of Website content. It takes you straight to the field.
+- **History**: every save is kept. Restore an earlier version, or reset a section to the original wording.
+- **Live preview** next to the editor on wide screens, plus Ctrl+S to save.
+- **Images**: upload photos (resized automatically), then use them in any image field.
+- **Requests & bookings**: every form submission and online booking, with status and search. Create a Stripe payment link after screening.
+- **Payments** and **Plans & prices** (names, inclusions, prices, order, most-popular badge).
+
+Text fields accept `**bold**`, `[link text](/page)` and new lines. Words in `{curly}` brackets are filled in automatically.
+
+Content is saved in Supabase (`cms_content` table, with every version in `cms_revisions`), and images in the Supabase Storage bucket `media`. Without Supabase keys it all saves to `.data/` on your computer, which is only for local testing.
+
+Optional: set `ADMIN_SESSION_SECRET` (any long random text) so sign-ins don't depend on the master password.
 
 ## Connect Supabase
 
 1. Create a project at supabase.com.
-2. Open the SQL editor and run `supabase/migrations/0001_init.sql`. It creates the tables and seeds all plans and prices. Then run `supabase/migrations/0002_bookings.sql` (adds online bookings). If you already ran 0001 before, just run 0002.
+2. Open the SQL editor and run `supabase/migrations/0001_init.sql`. It creates the tables and seeds all plans and prices. Then run `supabase/migrations/0002_bookings.sql` (online bookings) and `supabase/migrations/0003_cms.sql` (website content, history, team logins and the image bucket). Run only the ones you haven't run yet.
 3. In Project Settings → API, copy the Project URL and the `service_role` key into `.env.local` as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
-4. Restart `npm run dev`. The admin header will say "Data: Supabase".
+4. Restart `npm run dev`. The admin sidebar will say "Saving to: Supabase".
 
 ## Book & pay online (the purchase flow)
 
@@ -70,7 +82,8 @@ The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs 
 
 1. In Vercel: **Add New → Project → Import** `tekpeteykay/AngelCheck`. Framework preset: Next.js (auto). Leave build settings as they are.
 2. Under **Environment Variables**, add:
-   - `ADMIN_PASSWORD` (8+ characters, required to use /admin)
+   - `ADMIN_PASSWORD` (8+ characters, required to use /admin; it is the master owner password)
+   - `ADMIN_SESSION_SECRET` (optional, any long random text)
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (required in production: Vercel cannot keep files, so without Supabase submissions are lost)
    - `NEXT_PUBLIC_SITE_URL` = your live address, e.g. `https://angelcheck.co.uk` (if left out, the Vercel address is used)
    - Later: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_SOCIAL_*`
@@ -82,10 +95,11 @@ On the live site the "Test payment" button never appears. Until a Stripe key is 
 
 ## Where to edit things
 
-- Website copy: `src/lib/content.ts` (taken from the client brief)
-- Default prices: `src/lib/pricing.ts` (or edit them in `/admin` once Supabase is connected)
-- Coverage postcodes: `src/lib/coverage.ts`
-- Legal page drafts: `src/lib/legal.ts` (need client-approved wording before launch)
+Day to day, use `/admin`. In code, the starting content lives here:
+
+- Original website copy: `src/lib/cms/defaults.ts` (built from `src/lib/content.ts`, `src/lib/legal.ts` and `src/lib/coverage.ts`). Anything edited in the admin is saved on top of these defaults.
+- Default prices: `src/lib/pricing.ts`
+- Admin editor labels and help: `src/lib/cms/schema.ts`
 - Icons: `src/components/Icon.tsx` (a custom set drawn for AngelCheck, not from an icon library)
 - Photos: `public/images` (free Pexels stock, see `public/images/CREDITS.md`; replace with AngelCheck photography before launch)
 

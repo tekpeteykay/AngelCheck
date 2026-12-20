@@ -30,15 +30,28 @@ export function normaliseDistrict(input: string): string | null {
   return district ? district[0] : null;
 }
 
-export function checkCoverage(input: string): CoverageResult {
+/** Coverage areas as edited in the CMS: a name plus comma-separated postcode districts. */
+export type CoverageArea = { name: string; districts: string };
+
+export const defaultCoverageAreas: CoverageArea[] = Object.entries(coverageDistricts).map(([name, d]) => ({ name, districts: d.join(", ") }));
+
+function districtList(a: CoverageArea) {
+  return a.districts
+    .toUpperCase()
+    .split(/[\s,;]+/)
+    .map((d) => d.trim())
+    .filter(Boolean);
+}
+
+export function checkCoverage(input: string, areas: CoverageArea[] = defaultCoverageAreas): CoverageResult {
   const town = input.trim().toLowerCase();
-  for (const area of Object.keys(coverageDistricts)) {
-    if (town === area.toLowerCase()) return { status: "covered", area, district: area };
+  for (const a of areas) {
+    if (town && town === a.name.trim().toLowerCase()) return { status: "covered", area: a.name, district: a.name };
   }
   const d = normaliseDistrict(input);
   if (!d) return { status: "invalid" };
-  for (const [area, list] of Object.entries(coverageDistricts)) {
-    if (list.includes(d)) return { status: "covered", area, district: d };
+  for (const a of areas) {
+    if (districtList(a).includes(d)) return { status: "covered", area: a.name, district: d };
   }
   return { status: "not-covered", district: d };
 }

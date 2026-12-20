@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
 import { Icon } from "@/components/Icon";
-import { Container, CtaButton } from "@/components/ui";
+import { Container, Cta } from "@/components/ui";
+import { getContent } from "@/lib/cms";
 import { getPaymentLink, updatePaymentLink } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
 
@@ -38,15 +39,16 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
       console.error("[success]", e);
     }
   }
+  const t = (await getContent()).checkout.success;
   return (
     <>
-      <PageHero tag="Thank you" title={ok ? "Welcome to AngelCheck." : "We’re confirming your payment."} lead={ok ? (demo ? `Test payment recorded for ${email}. With a live Stripe key, the customer pays on Stripe and gets a receipt by email.` : `Your payment was successful${email ? ` and a receipt has been sent to ${email}` : ""}. Our team will be in touch to confirm your first visit.`) : "If you completed checkout, you’ll receive a confirmation email from Stripe shortly."} />
+      <PageHero tag={t.tag} title={ok ? t.title : t.pendingTitle} lead={ok ? (demo ? `Test payment recorded for ${email}. With a live Stripe key, the customer pays on Stripe and gets a receipt by email.` : `${t.text}${email ? ` A receipt has been sent to ${email}.` : ""}`) : "If you completed checkout, you’ll receive a confirmation email from Stripe shortly."} />
       <section className="py-16">
         <Container className="max-w-2xl text-center">
           <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-lime-500 text-navy-900"><Icon name="heartCheck" size={30} /></span>
-          <p className="mt-6 font-display text-[24px] text-navy-900">Every visit has a purpose. Every connection has meaning. Every person matters.</p>
+          <p className="mt-6 font-display text-[24px] text-navy-900">{t.closing}</p>
           <div className="mt-8 flex justify-center gap-3">
-            <CtaButton href="/" variant="navy">Back to Home</CtaButton>
+            <Cta c={t.button} variant="navy" />
           </div>
         </Container>
       </section>

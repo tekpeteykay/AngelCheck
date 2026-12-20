@@ -3,43 +3,46 @@
 
 import type { SVGProps } from "react";
 
-export type IconName =
-  | "arrowUpRight"
-  | "arrowRight"
-  | "arrowLeft"
-  | "search"
-  | "close"
-  | "menu"
-  | "chevronDown"
-  | "plus"
-  | "teacup"
-  | "door"
-  | "cap"
-  | "globe"
-  | "sprout"
-  | "blocks"
-  | "calendarHeart"
-  | "doorbell"
-  | "keyhouse"
-  | "shieldLeaf"
-  | "badge"
-  | "pinCheck"
-  | "lockHeart"
-  | "thread"
-  | "ladder"
-  | "heartCheck"
-  | "phone"
-  | "mail"
-  | "pin"
-  | "clock"
-  | "alert"
-  | "halo"
-  | "card"
-  | "chat"
-  | "bell"
-  | "play"
-  | "pause"
-  | "tick";
+export const iconNames = [
+  "arrowUpRight",
+  "arrowRight",
+  "arrowLeft",
+  "search",
+  "close",
+  "menu",
+  "chevronDown",
+  "plus",
+  "teacup",
+  "door",
+  "cap",
+  "globe",
+  "sprout",
+  "blocks",
+  "calendarHeart",
+  "doorbell",
+  "keyhouse",
+  "shieldLeaf",
+  "badge",
+  "pinCheck",
+  "lockHeart",
+  "thread",
+  "ladder",
+  "heartCheck",
+  "phone",
+  "mail",
+  "pin",
+  "clock",
+  "alert",
+  "halo",
+  "card",
+  "chat",
+  "bell",
+  "play",
+  "pause",
+  "tick",
+] as const;
+
+export type IconName = (typeof iconNames)[number];
 
 type Props = SVGProps<SVGSVGElement> & { name: IconName; size?: number; title?: string };
 

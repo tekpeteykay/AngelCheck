@@ -59,10 +59,28 @@ export type PaymentLink = {
   paid_at: string | null;
 };
 
+export type CmsRow = { key: string; value: unknown; hidden: boolean; updated_by: string | null; updated_at: string };
+export type CmsRevision = { id: number; key: string; value: unknown; hidden: boolean; saved_by: string | null; saved_at: string };
+export type AdminRole = "owner" | "editor";
+export type AdminUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: AdminRole;
+  password_hash: string;
+  active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+};
+export type MediaItem = { name: string; url: string; size: number; created_at: string };
+
 type Store = {
   enquiries: Enquiry[];
   payment_links: PaymentLink[];
   plans: Plan[];
+  cms: CmsRow[];
+  cms_revisions: CmsRevision[];
+  admin_users: AdminUser[];
 };
 
 let supabase: SupabaseClient | null | undefined;
@@ -85,9 +103,16 @@ async function readStore(): Promise<Store> {
   try {
     const raw = await fs.readFile(storeFile, "utf8");
     const s = JSON.parse(raw) as Partial<Store>;
-    return { enquiries: s.enquiries ?? [], payment_links: s.payment_links ?? [], plans: s.plans ?? [] };
+    return {
+      enquiries: s.enquiries ?? [],
+      payment_links: s.payment_links ?? [],
+      plans: s.plans ?? [],
+      cms: s.cms ?? [],
+      cms_revisions: s.cms_revisions ?? [],
+      admin_users: s.admin_users ?? [],
+    };
   } catch {
-    return { enquiries: [], payment_links: [], plans: [] };
+    return { enquiries: [], payment_links: [], plans: [], cms: [], cms_revisions: [], admin_users: [] };
   }
 }
 let writeQueue: Promise<void> = Promise.resolve();
@@ -302,4 +327,206 @@ export async function countFoundingCustomers(): Promise<number> {
     return count ?? 0;
   }
   return (await readStore()).payment_links.filter((p) => p.status === "paid" && p.founding_offer).length;
+}
+
+// ---------- CMS content (one row per page section) ----------
+export async function listCmsRows(): Promise<CmsRow[]> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("cms_content").select("*");
+    if (error) {
+      console.error("[cms] could not read cms_content:", error.message);
+      return [];
+    }
+    return (data ?? []) as CmsRow[];
+  }
+  return (await readStore()).cms;
+}
+
+export async function saveCmsRow(key: string, value: unknown, hidden: boolean, by: string) {
+  const now = new Date().toISOString();
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("cms_content").upsert({ key, value, hidden, updated_by: by, updated_at: now });
+    if (error) throw new Error(error.message);
+    await client.from("cms_revisions").insert({ key, value, hidden, saved_by: by, saved_at: now });
+    return;
+  }
+  await mutateStore((s) => {
+    const row = { key, value, hidden, updated_by: by, updated_at: now };
+    const i = s.cms.findIndex((r) => r.key === key);
+    if (i >= 0) s.cms[i] = row;
+    else s.cms.push(row);
+    const id = (s.cms_revisions[0]?.id ?? 0) + 1;
+    s.cms_revisions.unshift({ id, key, value, hidden, saved_by: by, saved_at: now });
+    s.cms_revisions = s.cms_revisions.slice(0, 2000);
+  });
+}
+
+export async function deleteCmsRow(key: string, by: string) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("cms_content").delete().eq("key", key);
+    if (error) throw new Error(error.message);
+    await client.from("cms_revisions").insert({ key, value: null, hidden: false, saved_by: `${by} (reset)`, saved_at: new Date().toISOString() });
+    return;
+  }
+  await mutateStore((s) => {
+    s.cms = s.cms.filter((r) => r.key !== key);
+    const id = (s.cms_revisions[0]?.id ?? 0) + 1;
+    s.cms_revisions.unshift({ id, key, value: null, hidden: false, saved_by: `${by} (reset)`, saved_at: new Date().toISOString() });
+  });
+}
+
+export async function listCmsRevisions(key: string, limit = 20): Promise<CmsRevision[]> {
+  const client = sb();
+  if (client) {
+    const { data } = await client.from("cms_revisions").select("*").eq("key", key).order("saved_at", { ascending: false }).limit(limit);
+    return (data ?? []) as CmsRevision[];
+  }
+  return (await readStore()).cms_revisions.filter((r) => r.key === key).slice(0, limit);
+}
+
+export async function getCmsRevision(id: number): Promise<CmsRevision | null> {
+  const client = sb();
+  if (client) {
+    const { data } = await client.from("cms_revisions").select("*").eq("id", id).maybeSingle();
+    return (data as CmsRevision) ?? null;
+  }
+  return (await readStore()).cms_revisions.find((r) => r.id === id) ?? null;
+}
+
+export async function recentCmsChanges(limit = 8): Promise<CmsRevision[]> {
+  const client = sb();
+  if (client) {
+    const { data } = await client.from("cms_revisions").select("*").order("saved_at", { ascending: false }).limit(limit);
+    return (data ?? []) as CmsRevision[];
+  }
+  return (await readStore()).cms_revisions.slice(0, limit);
+}
+
+// ---------- admin users ----------
+export async function listAdminUsers(): Promise<AdminUser[]> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("admin_users").select("*").order("created_at");
+    if (error) {
+      console.error("[admin] could not read admin_users:", error.message);
+      return [];
+    }
+    return (data ?? []) as AdminUser[];
+  }
+  return (await readStore()).admin_users;
+}
+
+export async function getAdminUserByEmail(email: string): Promise<AdminUser | null> {
+  return (await listAdminUsers()).find((u) => u.email.toLowerCase() === email.toLowerCase()) ?? null;
+}
+
+export async function getAdminUser(id: string): Promise<AdminUser | null> {
+  const client = sb();
+  if (client) {
+    const { data } = await client.from("admin_users").select("*").eq("id", id).maybeSingle();
+    return (data as AdminUser) ?? null;
+  }
+  return (await readStore()).admin_users.find((u) => u.id === id) ?? null;
+}
+
+export async function createAdminUser(input: Pick<AdminUser, "email" | "name" | "role" | "password_hash">): Promise<AdminUser> {
+  const row: AdminUser = { ...input, email: input.email.toLowerCase(), id: crypto.randomUUID(), active: true, created_at: new Date().toISOString(), last_login_at: null };
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("admin_users").insert(row);
+    if (error) throw new Error(error.message);
+  } else {
+    await mutateStore((s) => s.admin_users.push(row));
+  }
+  return row;
+}
+
+export async function updateAdminUser(id: string, patch: Partial<AdminUser>) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("admin_users").update(patch).eq("id", id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await mutateStore((s) => {
+    const u = s.admin_users.find((x) => x.id === id);
+    if (u) Object.assign(u, patch);
+  });
+}
+
+export async function deleteAdminUser(id: string) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("admin_users").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await mutateStore((s) => {
+    s.admin_users = s.admin_users.filter((u) => u.id !== id);
+  });
+}
+
+// ---------- media library (Supabase Storage bucket "media", or .data/media locally) ----------
+const BUCKET = "media";
+const localMediaDir = process.env.VERCEL ? path.join("/tmp", "angelcheck-media") : path.join(process.cwd(), ".data", "media");
+export function localMediaPath(name: string) {
+  return path.join(localMediaDir, path.basename(name));
+}
+
+let bucketReady = false;
+async function ensureBucket(client: SupabaseClient) {
+  if (bucketReady) return;
+  const { data } = await client.storage.getBucket(BUCKET);
+  if (!data) await client.storage.createBucket(BUCKET, { public: true, fileSizeLimit: 10 * 1024 * 1024 });
+  bucketReady = true;
+}
+
+export async function uploadMedia(name: string, bytes: Buffer, contentType: string): Promise<MediaItem> {
+  const client = sb();
+  if (client) {
+    await ensureBucket(client);
+    const { error } = await client.storage.from(BUCKET).upload(name, bytes, { contentType, upsert: false, cacheControl: "31536000" });
+    if (error) throw new Error(error.message);
+    const { data } = client.storage.from(BUCKET).getPublicUrl(name);
+    return { name, url: data.publicUrl, size: bytes.length, created_at: new Date().toISOString() };
+  }
+  await fs.mkdir(localMediaDir, { recursive: true });
+  await fs.writeFile(localMediaPath(name), bytes);
+  return { name, url: `/api/media/${encodeURIComponent(name)}`, size: bytes.length, created_at: new Date().toISOString() };
+}
+
+export async function listMedia(): Promise<MediaItem[]> {
+  const client = sb();
+  if (client) {
+    await ensureBucket(client);
+    const { data } = await client.storage.from(BUCKET).list("", { limit: 500, sortBy: { column: "created_at", order: "desc" } });
+    return (data ?? [])
+      .filter((f) => f.name && !f.name.startsWith("."))
+      .map((f) => ({ name: f.name, url: client.storage.from(BUCKET).getPublicUrl(f.name).data.publicUrl, size: (f.metadata?.size as number) ?? 0, created_at: f.created_at ?? "" }));
+  }
+  try {
+    const names = await fs.readdir(localMediaDir);
+    const items = await Promise.all(
+      names.map(async (n) => {
+        const st = await fs.stat(path.join(localMediaDir, n));
+        return { name: n, url: `/api/media/${encodeURIComponent(n)}`, size: st.size, created_at: st.mtime.toISOString() };
+      }),
+    );
+    return items.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteMedia(name: string) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.storage.from(BUCKET).remove([name]);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await fs.rm(localMediaPath(name), { force: true });
 }

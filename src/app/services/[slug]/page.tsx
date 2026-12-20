@@ -5,134 +5,149 @@ import Link from "next/link";
 import { PageHero } from "@/components/PageHero";
 import { Reveal } from "@/components/Reveal";
 import { Icon, type IconName } from "@/components/Icon";
-import { ArrowCircle, Container, CtaButton, EmergencyBanner, IconBadge, ScopeNote, Tag } from "@/components/ui";
-import { services, steps } from "@/lib/content";
+import { EmergencyBanner, ScopeNote } from "@/components/Notices";
+import { Rich, plain } from "@/components/Rich";
+import { ArrowCircle, Container, Cta, IconBadge, Tag } from "@/components/ui";
+import { getCms, getContent } from "@/lib/cms";
+import { defaults } from "@/lib/cms/defaults";
 import { getPlans } from "@/lib/db";
 import { gbp } from "@/lib/pricing";
 
-const detailSlugs = ["regular-wellbeing-visits", "companionship", "independent-living"];
-
-export const revalidate = 60;
+const slugOf = (href: string) => (href.startsWith("/services/") ? href.slice("/services/".length).split(/[?#]/)[0] : "");
 
 export function generateStaticParams() {
-  return detailSlugs.map((slug) => ({ slug }));
+  return defaults.shared.services.map((s) => slugOf(s.href)).filter(Boolean).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/services/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const s = services.find((x) => x.slug === slug);
-  return s ? { title: s.title, description: `${s.headline} ${s.copy}` } : {};
+  const s = (await getContent()).shared.services.find((x) => slugOf(x.href) === slug);
+  return s ? { title: s.title, description: plain(`${s.headline} ${s.copy}`) } : {};
 }
 
 export default async function ServicePage({ params }: PageProps<"/services/[slug]">) {
   const { slug } = await params;
-  if (!detailSlugs.includes(slug)) notFound();
-  const s = services.find((x) => x.slug === slug)!;
+  const cms = await getCms();
+  const { c } = cms;
+  const s = c.shared.services.find((x) => slugOf(x.href) === slug);
+  if (!s) notFound();
+  const d = c.serviceDetail;
+  const on = (k: string) => !cms.hidden[`serviceDetail.${k}`];
   const plans = await getPlans();
   const oneOff = plans.filter((p) => p.kind === "one-off" && !p.id.startsWith("welfare") && p.active);
-  const others = services.filter((x) => x.slug !== slug).slice(0, 3);
+  const others = c.shared.services.filter((x) => x !== s).slice(0, 3);
 
   return (
     <>
-      <PageHero tag={s.tag} title={s.title} lead={s.headline} image={s.image} imageAlt="">
-        <CtaButton href={s.ctaHref}>{s.cta}</CtaButton>
-        <CtaButton href="/plans" variant="ghost">Explore Plans</CtaButton>
-      </PageHero>
+      {on("hero") ? (
+        <PageHero tag={s.tag} title={s.title} lead={s.headline} image={s.image} imageAlt={s.imageAlt}>
+          <Cta c={{ text: s.cta, href: s.ctaHref }} />
+          <Cta c={d.hero.secondary} variant="ghost" />
+        </PageHero>
+      ) : <div className="h-28" />}
 
-      <section className="py-20 sm:py-28">
-        <Container>
-          <div className="grid gap-12 lg:grid-cols-2">
-            <Reveal>
-              <Tag>What it includes</Tag>
-              <h2 className="mt-6 text-[32px] font-medium leading-[1.1] text-navy-900 sm:text-[42px]">{s.headline}</h2>
-              <p className="mt-6 text-[17px] leading-relaxed text-navy-900/70">{s.copy}</p>
-            </Reveal>
-            <Reveal delay={100}>
-              <ul className="grid gap-3">
-                {s.points?.map((p) => (
-                  <li key={p} className="flex items-center gap-4 rounded-[1.2rem] bg-white p-5">
-                    <IconBadge name={s.icon as IconName} />
-                    <span className="text-[16px] font-medium text-navy-900">{p}</span>
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-          </div>
-        </Container>
-      </section>
-
-      <section className="px-2 sm:px-3">
-        <div className="arc-deco rounded-[1.6rem] bg-navy-900 py-20 text-white sm:rounded-[2rem]">
+      {on("includes") ? (
+        <section className="py-20 sm:py-28">
           <Container>
-            <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
+            <div className="grid gap-12 lg:grid-cols-2">
               <Reveal>
-                <Tag tone="dark">Individual visits</Tag>
-                <h2 className="mt-6 text-[30px] font-medium leading-[1.1] sm:text-[40px]">Book as a plan, or one visit at a time.</h2>
-                <p className="mt-5 text-white/70">Provisional prices including applicable VAT. Introductory prices shown where available.</p>
-                <div className="mt-8 flex flex-wrap gap-3"><CtaButton href="/book">Book Now</CtaButton><CtaButton href="/plans" variant="ghost">Compare Plans</CtaButton></div>
+                <Tag>{d.includes.tag}</Tag>
+                <h2 className="mt-6 text-[32px] font-medium leading-[1.1] text-navy-900 sm:text-[42px]">{s.headline}</h2>
+                <p className="mt-6 text-[17px] leading-relaxed text-navy-900/70"><Rich text={s.copy} /></p>
               </Reveal>
-              <Reveal delay={100}>
-                <ul className="divide-y divide-white/10 overflow-hidden rounded-[1.4rem] bg-white/[0.05]">
-                  {oneOff.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-4 px-6 py-5">
-                      <span>
-                        <span className="block font-medium">{p.name}</span>
-                        <span className="text-[13px] text-white/55">{p.summary}</span>
-                      </span>
-                      <span className="text-right">
-                        {p.introPence ? <span className="block font-display text-[22px] font-semibold text-lime-400">{gbp(p.introPence)}</span> : null}
-                        <span className={p.introPence ? "text-[13px] text-white/55" : "font-display text-[22px] font-semibold text-lime-400"}>
-                          {p.introPence ? `Standard ${gbp(p.standardPence)}` : gbp(p.standardPence)}
-                        </span>
-                      </span>
+              <Reveal delay={120}>
+                <ul className="grid gap-3">
+                  {s.points.map((p, n) => (
+                    <li key={n} className="flex items-center gap-4 rounded-[1.2rem] bg-white p-5">
+                      <IconBadge name={s.icon as IconName} />
+                      <span className="text-[16px] font-medium text-navy-900">{p}</span>
                     </li>
                   ))}
                 </ul>
               </Reveal>
             </div>
           </Container>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
-      <section className="py-20 sm:py-28">
-        <Container>
-          <Reveal><Tag>How it works</Tag></Reveal>
-          <div className="mt-8 grid gap-4 md:grid-cols-5">
-            {steps.map((st, n) => (
-              <Reveal key={st.title} delay={n * 120}>
-                <div className="h-full rounded-[1.4rem] bg-white p-5">
-                  <span className="font-display text-[14px] font-semibold text-lime-600">{String(n + 1).padStart(2, "0")}</span>
-                  <h3 className="mt-6 text-[17px] font-medium text-navy-900">{st.title}</h3>
-                  <p className="mt-2 text-[14px] text-navy-900/65">{st.copy}</p>
-                </div>
-              </Reveal>
-            ))}
+      {on("visits") ? (
+        <section className="px-2 sm:px-3">
+          <div className="arc-deco rounded-[1.6rem] bg-navy-900 py-20 text-white sm:rounded-[2rem]">
+            <Container>
+              <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
+                <Reveal>
+                  <Tag tone="dark">{d.visits.tag}</Tag>
+                  <h2 className="mt-6 text-[30px] font-medium leading-[1.1] sm:text-[40px]">{d.visits.title}</h2>
+                  <p className="mt-5 text-white/70"><Rich text={d.visits.lead} /></p>
+                  <div className="mt-8 flex flex-wrap gap-3"><Cta c={d.visits.primary} /><Cta c={d.visits.secondary} variant="ghost" /></div>
+                </Reveal>
+                <Reveal delay={120}>
+                  <ul className="divide-y divide-white/10 overflow-hidden rounded-[1.4rem] bg-white/[0.05]">
+                    {oneOff.map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-4 px-6 py-5">
+                        <span>
+                          <span className="block font-medium">{p.name}</span>
+                          <span className="text-[13px] text-white/55">{p.summary}</span>
+                        </span>
+                        <span className="text-right">
+                          {p.introPence ? <span className="block font-display text-[22px] font-semibold text-lime-400">{gbp(p.introPence)}</span> : null}
+                          <span className={p.introPence ? "text-[13px] text-white/55" : "font-display text-[22px] font-semibold text-lime-400"}>
+                            {p.introPence ? `Standard ${gbp(p.standardPence)}` : gbp(p.standardPence)}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Reveal>
+              </div>
+            </Container>
           </div>
-          <div className="mt-10 grid gap-4 lg:grid-cols-2">
-            <ScopeNote />
-            <EmergencyBanner compact />
-          </div>
-        </Container>
-      </section>
+        </section>
+      ) : null}
 
-      <section className="pb-20 sm:pb-28">
-        <Container>
-          <h2 className="text-[26px] font-medium text-navy-900">Other ways we can help</h2>
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {others.map((o) => (
-              <Link key={o.slug} href={o.href} className="group relative block aspect-[16/11] overflow-hidden rounded-[1.5rem]">
-                <Image src={o.image} alt="" fill sizes="33vw" className="object-cover transition duration-700 group-hover:scale-105" />
-                <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 to-transparent" />
-                <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 text-white">
-                  <span className="text-[18px] font-medium">{o.title}</span>
-                  <ArrowCircle tone="lime" />
-                </div>
-              </Link>
-            ))}
-          </div>
-          <p className="mt-6 flex items-center gap-2 text-[14px] text-navy-900/60"><Icon name="halo" size={18} /> Every visit has a purpose. Every connection has meaning.</p>
-        </Container>
-      </section>
+      {on("steps") ? (
+        <section className="py-20 sm:py-28">
+          <Container>
+            <Reveal><Tag>{d.steps.tag}</Tag></Reveal>
+            <div className="mt-8 grid gap-4 md:grid-cols-5">
+              {c.shared.steps.map((st, n) => (
+                <Reveal key={n} delay={n * 120}>
+                  <div className="h-full rounded-[1.4rem] bg-white p-5">
+                    <span className="font-display text-[14px] font-semibold text-lime-600">{String(n + 1).padStart(2, "0")}</span>
+                    <h3 className="mt-6 text-[17px] font-medium text-navy-900">{st.title}</h3>
+                    <p className="mt-2 text-[14px] text-navy-900/65">{st.copy}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+            <div className="mt-10 grid gap-4 lg:grid-cols-2">
+              <ScopeNote />
+              <EmergencyBanner compact />
+            </div>
+          </Container>
+        </section>
+      ) : null}
+
+      {on("others") ? (
+        <section className="pb-20 sm:pb-28">
+          <Container>
+            <h2 className="text-[26px] font-medium text-navy-900">{d.others.title}</h2>
+            <div className="mt-6 grid gap-4 md:grid-cols-3">
+              {others.map((o, n) => (
+                <Link key={n} href={o.href || "/services"} className="group relative block aspect-[16/11] overflow-hidden rounded-[1.5rem] bg-navy-800">
+                  {o.image ? <Image src={o.image} alt={o.imageAlt} fill sizes="33vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 to-transparent" />
+                  <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 text-white">
+                    <span className="text-[18px] font-medium">{o.title}</span>
+                    <ArrowCircle tone="lime" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+            {d.others.note ? <p className="mt-6 flex items-center gap-2 text-[14px] text-navy-900/60"><Icon name="halo" size={18} /> {d.others.note}</p> : null}
+          </Container>
+        </section>
+      ) : null}
     </>
   );
 }

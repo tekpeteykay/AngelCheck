@@ -1,5 +1,6 @@
 "use client";
 
+import { Rich } from "./Rich";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { cx } from "./ui";
@@ -44,7 +45,7 @@ export function Faq({ items, idPrefix = "faq", startIndex = 0 }: { items: { q: s
             </h3>
             <div id={`${id}-panel`} role="region" className={cx("grid transition-all duration-300", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
               <div className="overflow-hidden">
-                <p className="px-6 pb-6 text-[15.5px] leading-relaxed text-navy-900/70">{f.a}</p>
+                <p className="px-6 pb-6 text-[15.5px] leading-relaxed text-navy-900/70"><Rich text={f.a} /></p>
               </div>
             </div>
           </li>

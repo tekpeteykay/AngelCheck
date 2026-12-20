@@ -1,0 +1,281 @@
+// Labels and help for the content editor. Pure data: safe on server and client.
+
+export type PageInfo = { id: string; label: string; path: string; group: "Site-wide" | "Pages" | "Booking & payment" | "Other"; blurb: string };
+
+export const pages: PageInfo[] = [
+  { id: "settings", label: "Site settings", path: "/", group: "Site-wide", blurb: "Brand, SEO, contact details, social links, menu, footer, coverage areas, cookie banner." },
+  { id: "shared", label: "Shared content", path: "/services", group: "Site-wide", blurb: "Services, steps, FAQs, audiences, trust commitments and values used on several pages." },
+  { id: "home", label: "Home", path: "/", group: "Pages", blurb: "Hero slideshow, cards, story, services, plans and every home section." },
+  { id: "about", label: "About us", path: "/about", group: "Pages", blurb: "Story, vision, mission and values." },
+  { id: "howItWorks", label: "How it works", path: "/how-it-works", group: "Pages", blurb: "Steps, before the first visit and emergency note." },
+  { id: "services", label: "Services list", path: "/services", group: "Pages", blurb: "The services overview page." },
+  { id: "serviceDetail", label: "Service detail pages", path: "/services/companionship", group: "Pages", blurb: "Shared layout text for each individual service page." },
+  { id: "welfare", label: "Welfare checks", path: "/welfare-checks", group: "Pages", blurb: "When to use, what happens, prices and request form." },
+  { id: "international", label: "International families", path: "/international-families", group: "Pages", blurb: "Overseas families page." },
+  { id: "organisations", label: "Organisations", path: "/organisations", group: "Pages", blurb: "Partners and partnership form." },
+  { id: "careers", label: "Careers", path: "/careers", group: "Pages", blurb: "Pay, what we offer, who we seek and how to apply." },
+  { id: "trust", label: "Trust & safeguarding", path: "/trust-and-safeguarding", group: "Pages", blurb: "Commitments, our people and verification." },
+  { id: "technology", label: "Our technology", path: "/technology", group: "Pages", blurb: "Apps, phone mockups, privacy and Connect." },
+  { id: "plans", label: "Plans & pricing", path: "/plans", group: "Pages", blurb: "Text around the price cards. Prices themselves are under Plans & prices." },
+  { id: "faqs", label: "FAQs page", path: "/faqs", group: "Pages", blurb: "Page text. The questions are in Shared content → FAQs." },
+  { id: "contact", label: "Contact", path: "/contact", group: "Pages", blurb: "Contact details, pathways and form." },
+  { id: "arrange", label: "Arrange a visit", path: "/arrange-a-visit", group: "Pages", blurb: "Enquiry page text." },
+  { id: "forms", label: "Forms", path: "/arrange-a-visit", group: "Site-wide", blurb: "Every form label, dropdown choice, button and thank-you message." },
+  { id: "book", label: "Book & pay online", path: "/book", group: "Booking & payment", blurb: "Every step, label and button in the booking flow." },
+  { id: "checkout", label: "Checkout", path: "/checkout/success", group: "Booking & payment", blurb: "Payment link page and the thank-you page." },
+  { id: "legal", label: "Legal pages", path: "/legal/privacy-policy", group: "Other", blurb: "Privacy, cookies, terms and every legal page." },
+  { id: "notFound", label: "Page not found", path: "/this-page-does-not-exist", group: "Other", blurb: "The 404 page." },
+];
+
+export const pageById = Object.fromEntries(pages.map((p) => [p.id, p]));
+
+const sectionNames: Record<string, string> = {
+  meta: "Search engine title & description",
+  hero: "Top banner (hero)",
+  brand: "Brand name & taglines",
+  seo: "SEO & sharing",
+  contact: "Contact details",
+  social: "Social media links",
+  header: "Menu & header",
+  footer: "Footer",
+  emergency: "Emergency notice",
+  scope: "Scope note",
+  coverage: "Coverage areas & postcode checker",
+  cookies: "Cookie banner",
+  services: "Services",
+  steps: "How it works steps",
+  faqs: "FAQs",
+  audiences: "Who we help",
+  trustCommitments: "Trust commitments",
+  training: "Training list",
+  values: "Values",
+  cards: "Three cards under the hero",
+  story: "Story / why AngelCheck",
+  howItWorks: "How it works",
+  plans: "Plans",
+  welfare: "Welfare checks",
+  international: "International families",
+  technology: "Technology",
+  trust: "Trust & safeguarding",
+  closing: "Closing call to action",
+  vision: "Vision",
+  mission: "Mission",
+  beforeVisit: "Before the first visit",
+  commitments: "Commitments",
+  people: "Our people",
+  verified: "Verified visits",
+  intro: "Introduction",
+  phones: "Phone mockups",
+  apps: "The apps",
+  privacy: "Privacy",
+  connect: "AngelCheck Connect",
+  list: "Services list",
+  includes: "What's included",
+  visits: "Visits",
+  others: "Other services",
+  when: "When to request",
+  during: "During the check",
+  prices: "Prices",
+  request: "Request form",
+  help: "How we help",
+  register: "Register interest",
+  partners: "Partners",
+  partner: "Become a partner",
+  pay: "Pay & rewards",
+  offer: "What we offer",
+  seek: "Who we're looking for",
+  apply: "Apply",
+  details: "Contact details",
+  pathways: "Pathways",
+  form: "Form",
+  aside: "Side panel",
+  features: "Plan features",
+  founding: "Founding offer",
+  oneOff: "One-off services",
+  smallPrint: "Small print",
+  flow: "Booking steps",
+  page: "Page",
+  success: "Thank-you page",
+  banner: "Draft banner",
+  options: "Dropdown & choice lists",
+  common: "Shared form labels & messages",
+  thanks: "Thank-you messages",
+  enquiry: "Enquiry form (Arrange a visit, Contact)",
+  partnership: "Partnership form",
+  careers: "Careers application form",
+  interest: "Register interest form",
+  pages: "Legal pages",
+};
+
+export function sectionLabel(page: string, section: string) {
+  if (page === "home" && section === "faqs") return "FAQs preview";
+  if (page === "home" && section === "services") return "Services preview";
+  if (page === "plans" && section === "cards") return "Price card labels";
+  if (page === "plans" && section === "international") return "International plans";
+  if (page === "checkout" && section === "page") return "Payment link page";
+  if (page === "forms" && section === "welfare") return "Welfare check request form";
+  return sectionNames[section] ?? humanize(section);
+}
+
+const fieldNames: Record<string, string> = {
+  line1: "Headline, first line",
+  line2: "Headline, second line",
+  primary: "Main button",
+  secondary: "Second button",
+  button: "Button",
+  text: "Text",
+  href: "Link",
+  tag: "Small label above title",
+  title: "Title",
+  lead: "Intro text",
+  paragraphs: "Paragraphs",
+  imageAlt: "Image description (for screen readers)",
+  image: "Image",
+  slideSeconds: "Seconds per slide",
+  slides: "Slides",
+  caption: "Caption",
+  label: "Label",
+  icon: "Icon",
+  desc: "Description",
+  items: "Items",
+  points: "Bullet points",
+  value: "Value",
+  note: "Note",
+  name: "Name",
+  slug: "Web address (fixed)",
+  heading: "Heading",
+  sections: "Sections",
+  q: "Question",
+  a: "Answer",
+  question: "Question",
+  answer: "Answer",
+  email: "Email",
+  tel: "Phone",
+  districts: "Postcode districts and towns (comma separated)",
+  highlight: "Highlight this menu item",
+  siteTitle: "Home page browser title",
+  titleSuffix: "Added after every page title",
+  description: "Description",
+  keywords: "Keywords (comma separated)",
+  shareImage: "Image when shared on social media",
+  close: "Closing line",
+  strap: "Strapline",
+  stats: "Numbers",
+  count: "How many to show",
+  placesText: "Founding places text ({remaining} and {limit} are filled in)",
+  coveredTitle: "Covered title ({district} and {area} are filled in)",
+  notCoveredTitle: "Not covered title ({district} is filled in)",
+};
+
+export function fieldLabel(key: string) {
+  return fieldNames[key] ?? humanize(key);
+}
+
+export function humanize(key: string) {
+  if (/^\d+$/.test(key)) return `Item ${Number(key) + 1}`;
+  const s = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export type FieldKind = "text" | "textarea" | "image" | "link" | "icon" | "number" | "boolean" | "readonly";
+
+const LONG_KEYS = /^(text|copy|lead|paragraphs|desc|description|intro|answer|a|close|full|short|note|body|summary|message|mobileNote|emergency|companyDetails|keywords|caption|smallPrint|belief)$/i;
+
+/** Decide which control edits a value, from its key and its default. */
+export function fieldKind(key: string, def: unknown): FieldKind {
+  if (typeof def === "boolean") return "boolean";
+  if (typeof def === "number") return "number";
+  if (key === "slug") return "readonly";
+  if (key === "icon") return "icon";
+  const v = typeof def === "string" ? def : "";
+  if (/^(image|photo|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
+  if (/^(href|link|url|facebook|instagram|linkedin|youtube)$/i.test(key)) return "link";
+  if (v.length > 70 || v.includes("\n") || (LONG_KEYS.test(key) && (v.length > 40 || v === ""))) return "textarea";
+  return "text";
+}
+
+/** Short label for a list item card, taken from its first text-like field. */
+export function itemTitle(item: unknown, index: number) {
+  if (typeof item === "string") return item || `Item ${index + 1}`;
+  if (item && typeof item === "object") {
+    const o = item as Record<string, unknown>;
+    for (const k of ["title", "label", "name", "q", "question", "heading", "text", "value", "caption", "email"]) {
+      if (typeof o[k] === "string" && o[k]) return String(o[k]).replace(/\*\*|\[|\]\([^)]*\)/g, "").slice(0, 80);
+    }
+  }
+  return `Item ${index + 1}`;
+}
+
+/** Website pages offered in link fields. */
+export const sitePaths = [
+  "/", "/about", "/how-it-works", "/services", "/services/regular-wellbeing-visits", "/services/companionship",
+  "/services/independent-living", "/welfare-checks", "/welfare-checks#request", "/international-families", "/organisations",
+  "/careers", "/trust-and-safeguarding", "/technology", "/plans", "/plans#founding", "/faqs", "/contact", "/arrange-a-visit",
+  "/book", "/legal/privacy-policy", "/legal/cookie-policy", "/legal/terms", "tel:999", "tel:101",
+];
+
+export type FlatField = { page: string; section: string; path: string; label: string; crumbs: string; value: string };
+
+/** Every text value in the content, for site-wide search in the editor. */
+export function flatten(content: Record<string, Record<string, unknown>>): FlatField[] {
+  const out: FlatField[] = [];
+  for (const [page, sections] of Object.entries(content)) {
+    for (const [section, value] of Object.entries(sections)) {
+      const walk = (v: unknown, path: string[], crumbs: string[]) => {
+        if (typeof v === "string" || typeof v === "number") {
+          out.push({ page, section, path: path.join("."), label: crumbs[crumbs.length - 1] ?? sectionLabel(page, section), crumbs: crumbs.join(" › "), value: String(v) });
+        } else if (Array.isArray(v)) {
+          v.forEach((item, i) => walk(item, [...path, String(i)], [...crumbs, itemTitle(item, i)]));
+        } else if (v && typeof v === "object") {
+          for (const [k, child] of Object.entries(v)) walk(child, [...path, k], [...crumbs, fieldLabel(k)]);
+        }
+      };
+      walk(value, [], []);
+    }
+  }
+  return out;
+}
+
+/** Sections the website can hide. Others (menus, settings, labels) are always needed. */
+const hideable: Record<string, string> = {
+  settings: "emergency scope",
+  home: "hero cards story services audiences howItWorks plans welfare international technology trust coverage faqs closing",
+  about: "hero story vision mission values scope closing",
+  howItWorks: "hero steps beforeVisit emergency",
+  trust: "hero commitments people verified",
+  technology: "hero intro phones apps privacy connect",
+  services: "hero list",
+  serviceDetail: "hero includes visits steps others",
+  welfare: "hero emergency when during prices request",
+  international: "hero help includes plans register",
+  organisations: "hero partners partner",
+  careers: "hero pay offer seek training apply",
+  faqs: "hero emergency",
+  contact: "hero details pathways coverage",
+  arrange: "hero aside",
+  plans: "hero features founding international oneOff smallPrint",
+  book: "hero",
+  legal: "banner",
+};
+
+export function canHide(page: string, section: string) {
+  return (hideable[page] ?? "").split(" ").includes(section);
+}
+
+const sectionHelp: Record<string, string> = {
+  meta: "What Google shows for this page. Leave blank to use the site-wide description.",
+  "settings.header": "The menu at the top of every page. Turn on “Highlight” to make a menu item stand out.",
+  "settings.coverage": "The towns and postcode districts AngelCheck covers. The postcode checker, booking and enquiry forms all use this list.",
+  "settings.seo": "How the site appears in Google and when shared on social media.",
+  "shared.services": "Each service appears on the Services page, the home page and has its own page at /services/… The web address comes from its link.",
+  "shared.faqs": "Every question on the FAQs page. The home page shows the first few (set the number under Home › FAQs preview).",
+  "legal.pages": "Each legal page lives at /legal/ followed by its web address.",
+  "plans.cards": "Labels on the price cards. Plan names and prices themselves are under Plans & prices in the menu.",
+  "forms.options": "The choices people pick from in the forms. Keep each “value” short and don’t change it for existing choices: it’s how requests are sorted in the admin.",
+  "forms.thanks": "Shown after someone sends a form.",
+  "book.flow": "Every label, button and message in the online booking steps.",
+};
+
+export function helpFor(page: string, section: string) {
+  return sectionHelp[`${page}.${section}`] ?? sectionHelp[section] ?? null;
+}

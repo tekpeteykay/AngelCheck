@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { Rich } from "../Rich";
+import { useFormText } from "./FormText";
 import { cx } from "../ui";
 import { Icon } from "../Icon";
 import { Check, FormStatus, Honeypot, useFormSubmit } from "./FormKit";
@@ -9,7 +10,7 @@ import { Check, FormStatus, Honeypot, useFormSubmit } from "./FormKit";
 export function InterestForm({
   kind,
   area,
-  cta = "Register Interest",
+  cta,
   dark = true,
 }: {
   kind: "coverage-interest" | "connect-interest";
@@ -17,6 +18,8 @@ export function InterestForm({
   cta?: string;
   dark?: boolean;
 }) {
+  const all = useFormText();
+  const t = all.interest;
   const { state, errors, submit, reset } = useFormSubmit(`/api/forms/${kind}`);
   if (state.status === "done")
     return (
@@ -27,7 +30,7 @@ export function InterestForm({
         <div className="text-[14.5px]">
           <p>{state.message}</p>
           <button type="button" onClick={reset} className={cx("mt-1 text-[13px] font-semibold underline", dark ? "text-lime-400" : "text-navy-800")}>
-            Use another email
+            {t.another}
           </button>
         </div>
       </div>
@@ -37,29 +40,29 @@ export function InterestForm({
       <Honeypot />
       {kind === "coverage-interest" && !area ? (
         <>
-          <label htmlFor={`${kind}-area`} className="sr-only">Postcode district</label>
-          <input id={`${kind}-area`} name="service_area" placeholder="Postcode district" className={cx("field", dark && "field-dark")} />
+          <label htmlFor={`${kind}-area`} className="sr-only">{t.areaPlaceholder}</label>
+          <input id={`${kind}-area`} name="service_area" placeholder={t.areaPlaceholder} className={cx("field", dark && "field-dark")} />
         </>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor={`${kind}-email`} className="sr-only">Email address</label>
+        <label htmlFor={`${kind}-email`} className="sr-only">{t.emailPlaceholder}</label>
         <input
           id={`${kind}-email`}
           name="email"
           type="email"
           inputMode="email"
           autoComplete="email"
-          placeholder="Your email address"
+          placeholder={t.emailPlaceholder}
           aria-invalid={!!errors.email}
           className={cx("field", dark && "field-dark")}
         />
         <button type="submit" disabled={state.status === "sending"} className="h-[52px] shrink-0 rounded-full bg-lime-500 px-6 font-semibold text-navy-900 transition hover:bg-lime-400 disabled:opacity-70">
-          {state.status === "sending" ? "Sending…" : cta}
+          {state.status === "sending" ? all.common.sending : cta || t.button}
         </button>
       </div>
       {errors.email ? <p className="text-[13px] font-medium text-[#ff8a8e]">{errors.email}</p> : null}
       <Check name="privacy" dark={dark} error={errors.privacy}>
-        I agree to AngelCheck contacting me about this and have read the <Link href="/legal/privacy-policy" className="underline">privacy notice</Link>.
+        <Rich newTab text={t.privacy} linkClassName="underline" />
       </Check>
       <FormStatus state={state} dark={dark} />
     </form>

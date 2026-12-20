@@ -127,48 +127,12 @@ export function SectionHeading({
   );
 }
 
-export function EmergencyBanner({ compact = false, tone = "lime" }: { compact?: boolean; tone?: "lime" | "navy" }) {
+/** A CMS button ({ text, href }). Renders nothing when the text is empty. */
+export function Cta({ c, ...rest }: { c: { text: string; href: string } } & Omit<CtaProps, "href" | "children">) {
+  if (!c?.text) return null;
   return (
-    <div
-      role="note"
-      aria-label="Important emergency information"
-      className={cx(
-        "flex gap-4 rounded-[1.5rem] p-5 sm:p-6",
-        tone === "lime" ? "bg-lime-500 text-navy-900" : "bg-navy-800 text-white",
-      )}
-    >
-      <span className={cx("mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full", tone === "lime" ? "bg-navy-900 text-lime-400" : "bg-lime-500 text-navy-900")}>
-        <Icon name="alert" size={20} />
-      </span>
-      <div>
-        <p className="font-display text-[17px] font-semibold">Important emergency information</p>
-        <p className={cx("mt-1.5 leading-relaxed", compact ? "text-[14px]" : "text-[15px]", tone === "lime" ? "text-navy-900/85" : "text-white/80")}>
-          {compact ? (
-            <>
-              AngelCheck is not an emergency service. If someone may be in immediate danger, call{" "}
-              <a className="font-semibold underline underline-offset-2" href="tel:999">999</a>. For non-emergency police assistance call{" "}
-              <a className="font-semibold underline underline-offset-2" href="tel:101">101</a>.
-            </>
-          ) : (
-            <>
-              AngelCheck is not an emergency response service, police service or missing-person investigation agency. If someone may be in immediate danger, call{" "}
-              <a className="font-semibold underline underline-offset-2" href="tel:999">999</a>. For non-emergency police assistance call{" "}
-              <a className="font-semibold underline underline-offset-2" href="tel:101">101</a>; do not delay a missing-person report. We cannot force entry, trace people, or disclose whereabouts without a lawful basis.
-            </>
-          )}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-export function ScopeNote({ tone = "light" }: { tone?: "light" | "dark" }) {
-  return (
-    <div className={cx("rounded-[1.5rem] border p-5 sm:p-6", tone === "light" ? "border-navy-800/10 bg-white/70" : "border-white/15 bg-white/5 text-white")}>
-      <p className={cx("text-[11px] font-semibold uppercase tracking-[0.16em]", tone === "light" ? "text-navy-700" : "text-lime-400")}>Scope of Phase 1</p>
-      <p className={cx("mt-2 text-[15px] leading-relaxed", tone === "light" ? "text-navy-900/75" : "text-white/80")}>
-        Non-clinical support only. No bathing, dressing, toileting, no medication administration or clinical treatment. Future regulated personal care is a separate phase and cannot start before required registration and readiness.
-      </p>
-    </div>
+    <CtaButton href={c.href || "/"} {...rest}>
+      {c.text}
+    </CtaButton>
   );
 }

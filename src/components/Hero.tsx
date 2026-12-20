@@ -2,69 +2,45 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { brand } from "@/lib/content";
-import { Icon } from "./Icon";
-import { CtaButton, cx } from "./ui";
+import type { Content } from "@/lib/cms/defaults";
+import { Icon, type IconName } from "./Icon";
+import { Cta, cx } from "./ui";
 
-const slides = [
-  {
-    src: "/images/hero-1.jpg",
-    alt: "A friendly AngelCheck visitor sharing a conversation with an older woman in her bright living room",
-    label: "A friendly face",
-    caption: "Wellbeing visits & companionship",
-    icon: "teacup" as const,
-  },
-  {
-    src: "/images/hero-2.jpg",
-    alt: "A visitor wearing photo ID chatting with an older woman on her sofa",
-    label: "Peace of mind, close by",
-    caption: "Assessed non-emergency welfare checks",
-    icon: "doorbell" as const,
-  },
-  {
-    src: "/images/hero-3.jpg",
-    alt: "A woman waving to family on a video call from overseas",
-    label: "Across every border",
-    caption: "International family reassurance",
-    icon: "globe" as const,
-  },
-];
-
-const DURATION = 6500;
-
-export function Hero() {
+export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
+  const slides = hero.slides.filter((s) => s.image);
+  const DURATION = Math.max(2, hero.slideSeconds || 6.5) * 1000;
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tick, setTick] = useState(0); // restarts progress animation
 
   const goTo = useCallback((n: number) => {
-    setI((n + slides.length) % slides.length);
+    setI((n + slides.length) % Math.max(1, slides.length));
     setTick((t) => t + 1);
-  }, []);
+  }, [slides.length]);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || slides.length < 2) return;
     const t = setTimeout(() => goTo(i + 1), DURATION);
     return () => clearTimeout(t);
-  }, [i, paused, goTo, tick]);
+  }, [i, paused, goTo, tick, DURATION, slides.length]);
 
   return (
     <section aria-roledescription="carousel" aria-label="AngelCheck introduction" className="p-2 sm:p-3">
       <div className="relative isolate flex min-h-[640px] flex-col overflow-hidden rounded-[1.6rem] bg-navy-900 sm:min-h-[720px] sm:rounded-[2rem] lg:h-[calc(100svh-1.5rem)] lg:max-h-[900px]">
         {slides.map((s, n) => (
           <div
-            key={s.src}
+            key={s.image + n}
             className={cx("absolute inset-0 -z-10 transition-opacity duration-[1400ms]", n === i ? "opacity-100" : "opacity-0")}
             aria-hidden={n !== i}
           >
             <Image
-              src={s.src}
-              alt={s.alt}
+              src={s.image}
+              alt={s.imageAlt}
               fill
               priority={n === 0}
               sizes="100vw"
               className={cx("object-cover", n === i && "animate-kenburns")}
-              key={n === i ? `${s.src}-${tick}` : s.src}
+              key={n === i ? `${s.image}-${tick}` : s.image}
             />
           </div>
         ))}
@@ -75,18 +51,16 @@ export function Hero() {
         <div className="flex flex-1 flex-col justify-center px-6 pb-10 pt-32 sm:px-12 lg:px-16">
           <h1 className="animate-fade-up font-display text-[40px] font-medium leading-[1.08] text-white sm:text-[54px] lg:text-[64px]">
             <span className="flex items-center gap-6">
-              <span className="sm:whitespace-nowrap">{brand.heroLine1}</span>
+              <span className="sm:whitespace-nowrap">{hero.line1}</span>
             </span>
             <span className="flex items-center gap-6">
-              <span className="text-lime-400">{brand.heroLine2}</span>
+              <span className="text-lime-400">{hero.line2}</span>
               <span aria-hidden className="hidden h-px w-40 bg-lime-400/80 sm:block" />
             </span>
           </h1>
           <div className="mt-9 flex flex-wrap items-center gap-3 [animation-delay:150ms] animate-fade-up">
-            <CtaButton href="/arrange-a-visit">Arrange a Visit</CtaButton>
-            <CtaButton href="/services" variant="ghost" icon="arrowRight">
-              Explore Our Services
-            </CtaButton>
+            <Cta c={hero.primary} />
+            <Cta c={hero.secondary} variant="ghost" icon="arrowRight" />
           </div>
         </div>
 
@@ -97,7 +71,7 @@ export function Hero() {
             <span
               key={`${i}-${tick}-${paused}`}
               className={cx("absolute inset-0 origin-top bg-lime-400", !paused && "animate-progress")}
-              style={paused ? { transform: "scaleY(1)" } : undefined}
+              style={paused ? { transform: "scaleY(1)" } : { animationDuration: `${DURATION}ms` }}
             />
           </span>
           <span>{String(slides.length).padStart(2, "0")}</span>
@@ -116,7 +90,7 @@ export function Hero() {
           <div role="tablist" aria-label="Choose a story" className="no-scrollbar -mx-1 flex snap-x gap-3 overflow-x-auto px-1 sm:grid sm:grid-cols-3">
             {slides.map((s, n) => (
               <button
-                key={s.label}
+                key={s.label + n}
                 role="tab"
                 aria-selected={n === i}
                 onClick={() => goTo(n)}
@@ -131,14 +105,14 @@ export function Hero() {
                     n === i ? "bg-lime-500 text-navy-900" : "bg-white/15 text-lime-300",
                   )}
                 >
-                  <Icon name={s.icon} size={18} />
+                  <Icon name={s.icon as IconName} size={18} />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[10.5px] font-semibold uppercase tracking-[0.15em] opacity-70">{s.label}</span>
                   <span className="block truncate text-[13.5px] font-semibold">{s.caption}</span>
                 </span>
                 {n === i && !paused ? (
-                  <span key={tick} className="absolute bottom-0 left-0 h-[3px] w-full origin-left animate-[progressX_6.5s_linear_both] bg-lime-500" />
+                  <span key={tick} style={{ animationDuration: `${DURATION}ms` }} className="absolute bottom-0 left-0 h-[3px] w-full origin-left animate-[progressX_linear_both] bg-lime-500" />
                 ) : null}
               </button>
             ))}

@@ -4,23 +4,35 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { searchSite, type SearchEntry } from "@/lib/search-index";
-import { checkCoverage } from "@/lib/coverage";
+import { checkCoverage, type CoverageArea } from "@/lib/coverage";
 import { Icon } from "./Icon";
 import { cx } from "./ui";
 
-const suggestions = ["Welfare check", "Companionship", "Prices", "Overseas families", "DBS checked", "Birmingham"];
-
-export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SearchOverlay({
+  open,
+  onClose,
+  index,
+  areas,
+  placeholder,
+  suggestions,
+}: {
+  open: boolean;
+  onClose: () => void;
+  index: SearchEntry[];
+  areas: CoverageArea[];
+  placeholder: string;
+  suggestions: string[];
+}) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  const results = useMemo(() => searchSite(q), [q]);
+  const results = useMemo(() => searchSite(index, q), [index, q]);
   const coverage = useMemo(() => {
-    const r = q.trim().length >= 2 ? checkCoverage(q) : null;
+    const r = q.trim().length >= 2 ? checkCoverage(q, areas) : null;
     return r && r.status !== "invalid" ? r : null;
-  }, [q]);
+  }, [q, areas]);
 
   useEffect(() => {
     if (open) {
@@ -85,7 +97,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                 setActive((a) => Math.max(a - 1, 0));
               } else if (e.key === "Escape") onClose();
             }}
-            placeholder="Search services, questions or a postcode…"
+            placeholder={placeholder}
             className="h-12 w-full bg-transparent text-navy-900 placeholder:text-navy-900/40 focus:outline-none"
           />
           <button type="button" onClick={onClose} className="rounded-full bg-mist px-3 py-1.5 text-[12px] font-semibold text-navy-800" aria-label="Close search">

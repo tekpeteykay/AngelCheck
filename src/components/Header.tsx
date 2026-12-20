@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { nav } from "@/lib/content";
+import type { Content } from "@/lib/cms/defaults";
+import type { SearchEntry } from "@/lib/search-index";
+import type { CoverageArea } from "@/lib/coverage";
+import { Rich } from "./Rich";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { SearchOverlay } from "./SearchOverlay";
 import { cx } from "./ui";
 
-export function Header() {
+export function Header({ header, searchIndex, areas, logo }: { header: Content["settings"]["header"]; searchIndex: SearchEntry[]; areas: CoverageArea[]; logo?: string }) {
+  const nav = header.nav.filter((g) => g.label);
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -75,11 +79,11 @@ export function Header() {
             scrolled ? "bg-navy-900/88 shadow-[0_10px_40px_-12px_rgba(5,13,43,0.55)] backdrop-blur-xl" : "bg-transparent",
           )}
         >
-          <Logo variant="dark" priority className="h-10 sm:h-12" />
+          <Logo variant="dark" src={logo} priority className="h-10 sm:h-12" />
 
           <nav ref={navRef} aria-label="Main" className="hidden items-center gap-1 lg:flex">
             {nav.map((g) =>
-              g.items ? (
+              g.items.length ? (
                 <div key={g.label} className="relative">
                   <button
                     type="button"
@@ -120,10 +124,10 @@ export function Header() {
                     </ul>
                   </div>
                 </div>
-              ) : g.label === "Plans & Pricing" ? (
+              ) : g.highlight ? (
                 <Link
                   key={g.label}
-                  href={g.href!}
+                  href={g.href || "/"}
                   className={cx(
                     "ml-1 rounded-full px-4 py-2 text-[13.5px] font-semibold transition",
                     isActive(g.href) ? "bg-lime-500 text-navy-900" : "bg-white/85 text-navy-900 hover:bg-white",
@@ -134,7 +138,7 @@ export function Header() {
               ) : (
                 <Link
                   key={g.label}
-                  href={g.href!}
+                  href={g.href || "/"}
                   className={cx(
                     "rounded-full px-3.5 py-2 text-[13.5px] font-medium text-white/90 transition hover:text-white",
                     isActive(g.href) && "text-lime-400",
@@ -155,12 +159,14 @@ export function Header() {
             >
               <Icon name="search" size={19} />
             </button>
-            <Link
-              href="/arrange-a-visit"
-              className="hidden h-11 items-center rounded-full bg-lime-500 px-5 text-[13.5px] font-semibold text-navy-900 transition hover:bg-lime-400 sm:inline-flex"
-            >
-              Arrange a Visit
-            </Link>
+            {header.button.text ? (
+              <Link
+                href={header.button.href || "/"}
+                className="hidden h-11 items-center rounded-full bg-lime-500 px-5 text-[13.5px] font-semibold text-navy-900 transition hover:bg-lime-400 sm:inline-flex"
+              >
+                {header.button.text}
+              </Link>
+            ) : null}
             <button
               type="button"
               onClick={() => setMobile(true)}
@@ -193,7 +199,7 @@ export function Header() {
           )}
         >
           <div className="flex items-center justify-between">
-            <Logo variant="dark" className="h-9" />
+            <Logo variant="dark" src={logo} className="h-9" />
             <button
               type="button"
               onClick={() => setMobile(false)}
@@ -205,7 +211,7 @@ export function Header() {
           </div>
           <ul className="mt-8 space-y-1">
             {nav.map((g) =>
-              g.items ? (
+              g.items.length ? (
                 <li key={g.label}>
                   <button
                     type="button"
@@ -230,36 +236,45 @@ export function Header() {
                 </li>
               ) : (
                 <li key={g.label}>
-                  <Link href={g.href!} className="block rounded-2xl px-4 py-3.5 font-display text-[19px]">
+                  <Link href={g.href || "/"} className="block rounded-2xl px-4 py-3.5 font-display text-[19px]">
                     {g.label}
                   </Link>
                 </li>
               ),
             )}
-            <li>
-              <Link href="/contact" className="block rounded-2xl px-4 py-3.5 font-display text-[19px]">
-                Contact Us
-              </Link>
-            </li>
+            {header.mobileContact.text ? (
+              <li>
+                <Link href={header.mobileContact.href || "/contact"} className="block rounded-2xl px-4 py-3.5 font-display text-[19px]">
+                  {header.mobileContact.text}
+                </Link>
+              </li>
+            ) : null}
           </ul>
           <div className="mt-auto space-y-3 pt-8">
-            <Link href="/arrange-a-visit" className="flex h-13 items-center justify-center rounded-full bg-lime-500 py-3.5 font-semibold text-navy-900">
-              Arrange a Visit
-            </Link>
-            <Link href="/book" className="flex items-center justify-center rounded-full bg-white py-3.5 font-semibold text-navy-900">
-              Book & Pay Online
-            </Link>
-            <Link href="/welfare-checks#request" className="flex items-center justify-center rounded-full border border-white/20 py-3.5 font-semibold">
-              Request a Welfare Check
-            </Link>
-            <p className="px-2 pt-2 text-center text-[12.5px] text-white/55">
-              Not an emergency service. In an emergency, call <a href="tel:999" className="font-semibold text-lime-400">999</a>.
-            </p>
+            {[header.button, header.mobileSecondButton, header.mobileThirdButton].map((b, n) =>
+              b.text ? (
+                <Link
+                  key={n}
+                  href={b.href || "/"}
+                  className={cx(
+                    "flex items-center justify-center rounded-full py-3.5 font-semibold",
+                    n === 0 ? "bg-lime-500 text-navy-900" : n === 1 ? "bg-white text-navy-900" : "border border-white/20",
+                  )}
+                >
+                  {b.text}
+                </Link>
+              ) : null,
+            )}
+            {header.mobileNote ? (
+              <p className="px-2 pt-2 text-center text-[12.5px] text-white/55">
+                <Rich text={header.mobileNote} linkClassName="font-semibold text-lime-400" />
+              </p>
+            ) : null}
           </div>
         </div>
       </div>
 
-      <SearchOverlay key={search ? "open" : "closed"} open={search} onClose={() => setSearch(false)} />
+      <SearchOverlay key={search ? "open" : "closed"} open={search} onClose={() => setSearch(false)} index={searchIndex} areas={areas} placeholder={header.searchPlaceholder} suggestions={header.searchSuggestions} />
     </>
   );
 }
