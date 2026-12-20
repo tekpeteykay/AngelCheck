@@ -15,13 +15,40 @@ export function emailConfigured() {
 
 type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string };
 
+const isEmail = (s: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s);
+
+/**
+ * EMAIL_FROM may be just the address (hello@angelcheck.org) or a full sender
+ * ("AngelCheck <hello@angelcheck.org>", with or without quotes). Use the address only;
+ * the sender name comes from the CMS (settings.emails.fromName).
+ */
+function fromAddress(raw: string) {
+  const v = raw.trim().replace(/^["']+|["']+$/g, "");
+  const m = v.match(/<([^>]+)>/);
+  const addr = (m ? m[1] : v).trim();
+  return isEmail(addr) ? addr : "";
+}
+
 async function send(mail: Mail) {
   if (!emailConfigured()) {
     console.info(`[email] skipped (RESEND_API_KEY/EMAIL_FROM not set): ${mail.subject}`);
     return false;
   }
   const { settings } = await getContent();
-  const from = `${settings.emails.fromName || settings.brand.name} <${process.env.EMAIL_FROM}>`;
+  const address = fromAddress(process.env.EMAIL_FROM || "");
+  if (!address) {
+    console.error(`[email] EMAIL_FROM is not a valid email address: ${process.env.EMAIL_FROM}`);
+    return false;
+  }
+  const name = (settings.emails.fromName || settings.brand.name).replace(/["<>]/g, "").trim();
+  const from = name ? `${name} <${address}>` : address;
+  const to = mail.to.map((t) => t.trim()).filter(isEmail);
+  if (!to.length) {
+    console.error(`[email] no valid recipients for "${mail.subject}": ${mail.to.join(", ")}`);
+    return false;
+  }
+  const replyTo = mail.replyTo && isEmail(mail.replyTo.trim()) ? mail.replyTo.trim() : undefined;
+  mail = { ...mail, to, replyTo };
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
