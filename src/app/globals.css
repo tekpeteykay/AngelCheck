@@ -275,3 +275,96 @@ select.field {
 .text-balance {
   text-wrap: balance;
 }
+
+/* ---------- Liquid / silk motion on page-top shapes ---------- */
+.liquid-blob,
+.liquid-silk,
+.liquid-shade {
+  position: absolute;
+  display: block;
+  will-change: transform;
+}
+.liquid-a {
+  width: 95%;
+  height: 120%;
+  right: -30%;
+  top: -45%;
+  background: radial-gradient(closest-side, rgba(201, 239, 63, 0.5), rgba(181, 230, 24, 0.16) 55%, transparent 100%);
+  animation: liquid-a 22s ease-in-out infinite alternate;
+}
+.liquid-b {
+  width: 85%;
+  height: 110%;
+  left: -30%;
+  bottom: -55%;
+  background: radial-gradient(closest-side, rgba(35, 71, 196, 0.6), rgba(35, 71, 196, 0.2) 60%, transparent 100%);
+  animation: liquid-b 26s ease-in-out infinite alternate;
+}
+.liquid-c {
+  width: 60%;
+  height: 80%;
+  left: 35%;
+  top: 25%;
+  background: radial-gradient(closest-side, rgba(38, 34, 98, 0.75), rgba(38, 34, 98, 0.25) 60%, transparent 100%);
+  animation: liquid-c 30s ease-in-out infinite alternate;
+}
+/* a long soft lime ribbon that drifts like fabric */
+.liquid-silk {
+  width: 170%;
+  height: 46%;
+  left: -35%;
+  top: 30%;
+  background: linear-gradient(100deg, transparent 15%, rgba(181, 230, 24, 0.12) 38%, rgba(223, 245, 138, 0.26) 50%, rgba(181, 230, 24, 0.12) 62%, transparent 85%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 25%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 25%, transparent 100%);
+  animation: liquid-silk 18s ease-in-out infinite alternate;
+}
+/* keeps the left side (where the text sits) calm and readable */
+.liquid-shade {
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 21, 64, 0.55), rgba(8, 21, 64, 0.15) 60%, transparent);
+}
+@keyframes liquid-a {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  33% { transform: translate(-12%, 10%) rotate(25deg) scale(1.15, 0.9); }
+  66% { transform: translate(-4%, 22%) rotate(-15deg) scale(0.9, 1.2); }
+  100% { transform: translate(-18%, 6%) rotate(40deg) scale(1.1, 1); }
+}
+@keyframes liquid-b {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  50% { transform: translate(22%, -18%) rotate(-30deg) scale(1.2, 0.85); }
+  100% { transform: translate(8%, -30%) rotate(20deg) scale(0.9, 1.15); }
+}
+@keyframes liquid-c {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-20%, -15%) scale(1.25, 0.9); }
+  100% { transform: translate(10%, 10%) scale(0.85, 1.1); }
+}
+@keyframes liquid-silk {
+  0% { transform: translate(-6%, -8%) rotate(-14deg) scaleY(0.8); }
+  50% { transform: translate(6%, 10%) rotate(-4deg) scaleY(1.2); }
+  100% { transform: translate(-2%, -2%) rotate(-20deg) scaleY(0.9); }
+}
+
+/* ---------- Hero cards: push-swipe track on phones ---------- */
+.hero-track {
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero-track.is-dragging {
+  transition: none;
+}
+@media (min-width: 640px) {
+  .hero-track {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-blob,
+  .liquid-silk {
+    animation: none;
+  }
+  .hero-track {
+    transition: none;
+  }
+}

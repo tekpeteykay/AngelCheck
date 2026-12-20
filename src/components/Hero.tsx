@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type TouchEvent as RTouchEvent } from "react";
 import type { Content } from "@/lib/cms/defaults";
 import { Icon, type IconName } from "./Icon";
 import { Cta, cx } from "./ui";
@@ -18,11 +18,70 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
     setTick((t) => t + 1);
   }, [slides.length]);
 
+  // Phone: the cards sit on a track that slides so the active card is pushed into view.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [offset, setOffset] = useState(0);
+  const [drag, setDrag] = useState<number | null>(null);
+  const gesture = useRef<{ x: number; y: number; id: number; horizontal: boolean | null; moved: boolean; last: number } | null>(null);
+
   useEffect(() => {
-    if (paused || slides.length < 2) return;
+    const measure = () => {
+      const view = viewRef.current;
+      const track = trackRef.current;
+      const card = track?.children[i] as HTMLElement | undefined;
+      if (!view || !track || !card) return;
+      const max = Math.max(0, track.scrollWidth - view.clientWidth);
+      const first = track.children[0] as HTMLElement;
+      setOffset(Math.min(card.offsetLeft - first.offsetLeft, max));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [i, slides.length]);
+
+  const onDown = (e: RTouchEvent<HTMLDivElement>) => {
+    if (window.innerWidth >= 640 || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    gesture.current = { x: t.clientX, y: t.clientY, id: t.identifier, horizontal: null, moved: false, last: t.clientX };
+  };
+  const onMove = (e: RTouchEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    const t = g && Array.from(e.touches).find((x) => x.identifier === g.id);
+    if (!g || !t) return;
+    g.last = t.clientX;
+    const dx = t.clientX - g.x;
+    const dy = t.clientY - g.y;
+    if (g.horizontal === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) g.horizontal = Math.abs(dx) > Math.abs(dy);
+    if (!g.horizontal) return;
+    g.moved = true;
+    // a little resistance at the ends
+    const atEdge = (dx > 0 && i === 0) || (dx < 0 && i === slides.length - 1);
+    setDrag(atEdge ? dx * 0.3 : dx);
+  };
+  const onUp = () => {
+    const g = gesture.current;
+    if (!g) return;
+    const dx = g.last - g.x;
+    gesture.current = null;
+    setDrag(null);
+    if (!g.moved) return;
+    if (dx < -45 && i < slides.length - 1) goTo(i + 1);
+    else if (dx > 45 && i > 0) goTo(i - 1);
+    // stop the tap that ends a swipe from also selecting a card
+    const stop = (ev: Event) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    window.addEventListener("click", stop, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 50);
+  };
+
+  useEffect(() => {
+    if (paused || drag !== null || slides.length < 2) return;
     const t = setTimeout(() => goTo(i + 1), DURATION);
     return () => clearTimeout(t);
-  }, [i, paused, goTo, tick, DURATION, slides.length]);
+  }, [i, paused, goTo, tick, DURATION, slides.length, drag]);
 
   return (
     <section aria-roledescription="carousel" aria-label="AngelCheck introduction" className="p-2 sm:p-3">
@@ -87,7 +146,21 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
 
         {/* Three controls beneath: each tab switches the hero story */}
         <div className="px-4 pb-4 sm:px-12 sm:pb-7 lg:px-16">
-          <div role="tablist" aria-label="Choose a story" className="no-scrollbar -mx-1 flex snap-x gap-3 overflow-x-auto px-1 sm:grid sm:grid-cols-3">
+          <div
+            ref={viewRef}
+            onTouchStart={onDown}
+            onTouchMove={onMove}
+            onTouchEnd={onUp}
+            onTouchCancel={onUp}
+            className="-mx-1 touch-pan-y overflow-hidden px-1 sm:overflow-visible"
+          >
+          <div
+            ref={trackRef}
+            role="tablist"
+            aria-label="Choose a story"
+            className={cx("hero-track flex gap-3 sm:grid sm:grid-cols-3", drag !== null && "is-dragging")}
+            style={{ transform: `translate3d(${-offset + (drag ?? 0)}px,0,0)` }}
+          >
             {slides.map((s, n) => (
               <button
                 key={s.label + n}
@@ -95,8 +168,8 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
                 aria-selected={n === i}
                 onClick={() => goTo(n)}
                 className={cx(
-                  "group relative flex min-w-[250px] snap-start items-center gap-3 overflow-hidden rounded-[1.1rem] px-4 py-3.5 text-left backdrop-blur-md transition-all duration-500 sm:min-w-0",
-                  n === i ? "bg-white text-navy-900" : "bg-white/15 text-white hover:bg-white/25",
+                  "group relative flex w-[82%] shrink-0 items-center gap-3 overflow-hidden rounded-[1.1rem] px-4 py-3.5 text-left backdrop-blur-md transition-[background-color,color,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-auto sm:scale-100 sm:opacity-100",
+                  n === i ? "bg-white text-navy-900" : "scale-[0.94] bg-white/15 text-white opacity-80 hover:bg-white/25",
                 )}
               >
                 <span
@@ -117,6 +190,14 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
               </button>
             ))}
           </div>
+          </div>
+          {slides.length > 1 ? (
+            <div className="mt-3 flex justify-center gap-1.5 sm:hidden" aria-hidden>
+              {slides.map((_, n) => (
+                <span key={n} className={cx("h-1.5 rounded-full transition-all duration-500", n === i ? "w-5 bg-lime-500" : "w-1.5 bg-white/40")} />
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
       <style>{`@keyframes progressX{from{transform:scaleX(0)}to{transform:scaleX(1)}}`}</style>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { CountUp } from "@/components/CountUp";
 import { Hero } from "@/components/Hero";
 import { Icon, type IconName } from "@/components/Icon";
 import { Reveal } from "@/components/Reveal";
@@ -113,7 +114,7 @@ export default async function HomePage() {
                   {h.story.stats.map((s, n) => (
                     <div key={n} className="bg-navy-900 p-6 sm:p-8">
                       <span className="inline-flex rounded-xl bg-white px-3 py-1.5 font-display text-[26px] font-semibold text-navy-900">
-                        <span className="text-lime-600">{s.value}</span>
+                        <span className="text-lime-600"><CountUp value={s.value} /></span>
                       </span>
                       <p className="mt-4 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/60">{s.label}</p>
                     </div>

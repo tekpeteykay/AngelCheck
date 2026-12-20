@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { LiquidBackdrop } from "./LiquidBackdrop";
 import { Tag, cx } from "./ui";
 
 export function PageHero({
@@ -27,6 +28,7 @@ export function PageHero({
           tone === "navy" ? "bg-navy-900" : "bg-indigo-brand",
         )}
       >
+        <LiquidBackdrop />
         <div className="grid items-end gap-10 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="animate-fade-up">
             <Tag tone="dark">{tag}</Tag>
