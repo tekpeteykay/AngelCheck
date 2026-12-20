@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { GooFilter } from "@/components/LiquidButton";
 import { Wix_Madefor_Display, Wix_Madefor_Text } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
@@ -71,6 +72,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-GB" suppressHydrationWarning className={`${display.variable} ${text.variable} antialiased`}>
       <body className="flex min-h-svh flex-col">
+        <GooFilter />
         <script
           dangerouslySetInnerHTML={{
             // Hide reveal sections until they animate in. If the page's scripts don't start within

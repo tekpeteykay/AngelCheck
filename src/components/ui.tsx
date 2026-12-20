@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { LiquidButton } from "./LiquidButton";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -37,29 +37,8 @@ type CtaProps = {
 };
 
 /** Pill + separate circle arrow, matching the reference "Free Consultation" button. */
-export function CtaButton({ href, children, variant = "lime", size = "md", icon = "arrowUpRight", className }: CtaProps) {
-  const tone = {
-    lime: "bg-lime-500 text-navy-900 group-hover:bg-lime-400",
-    navy: "bg-navy-800 text-white group-hover:bg-navy-700",
-    white: "bg-white text-navy-900 group-hover:bg-lime-300",
-    ghost: "bg-white/10 text-white border border-white/25 backdrop-blur group-hover:bg-white/20",
-  }[variant];
-  const pad = size === "md" ? "h-12 px-6 text-[14.5px]" : "h-10 px-5 text-[13.5px]";
-  const dot = size === "md" ? "h-12 w-12" : "h-10 w-10";
-  return (
-    <Link href={href} className={cx("group inline-flex items-center gap-1", className)}>
-      <span className={cx("inline-flex items-center rounded-full font-semibold transition-colors", pad, tone)}>{children}</span>
-      <span
-        className={cx(
-          "inline-flex items-center justify-center rounded-full transition-all duration-300 group-hover:rotate-45",
-          dot,
-          tone,
-        )}
-      >
-        <Icon name={icon} size={size === "md" ? 20 : 18} />
-      </span>
-    </Link>
-  );
+export function CtaButton(props: CtaProps) {
+  return <LiquidButton {...props} />;
 }
 
 export function ArrowCircle({ tone = "white", className }: { tone?: "white" | "lime" | "navy"; className?: string }) {
