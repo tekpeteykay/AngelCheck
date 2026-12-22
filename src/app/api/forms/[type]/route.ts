@@ -35,6 +35,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
 
   const content = await getContent();
   const { services: enquiryServices, relationships } = content.forms.options;
+  // Only promise an email when customers are actually sent one.
+  const note = content.settings.emails.sendConfirmation ? content.forms.thanks.checkEmail : "";
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -44,7 +46,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
 
   if (looksLikeBot(body)) {
     // Pretend success so bots learn nothing.
-    return NextResponse.json({ ok: true, ref: "RECEIVED", message: thanks(type, content.forms.thanks) });
+    return NextResponse.json({ ok: true, ref: "RECEIVED", message: thanks(type, content.forms.thanks), note });
   }
   if (!(await humanCheck(body["cf-turnstile-response"], clientIp(req)))) {
     return NextResponse.json({ ok: false, error: "Please complete the security check and try again." }, { status: 400 });
@@ -137,7 +139,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
     };
     const { ref } = await insertEnquiry(record);
     after(() => Promise.all([sendSubmissionEmails({ ...record, ref }), pushToCrm(record)]));
-    return NextResponse.json({ ok: true, ref, message: thanks(type, content.forms.thanks) });
+    return NextResponse.json({ ok: true, ref, message: thanks(type, content.forms.thanks), note });
   } catch (e) {
     console.error("[forms]", e);
     return NextResponse.json(

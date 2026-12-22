@@ -533,6 +533,7 @@ export const defaults = {
       career: "Thank you for your interest in joining AngelCheck. We have received your details.",
       coverage: "Thank you. We have registered your interest and will let you know when AngelCheck reaches your area.",
       connect: "Thank you. We will let you know when AngelCheck Connect is available.",
+      checkEmail: "A confirmation email will be sent to you shortly. If it does not appear in your inbox, kindly check your spam or junk folder.",
     },
     enquiry: {
       planNote: "Enquiring about the **{plan}** plan. Payment is only requested after we confirm suitability.",
