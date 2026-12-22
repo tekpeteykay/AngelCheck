@@ -23,7 +23,7 @@ export const contacts = [
   { label: "General & support", email: "hello@angelcheck.co.uk" },
   { label: "Visits", email: "visits@angelcheck.co.uk" },
   { label: "Partnerships", email: "partnerships@angelcheck.co.uk" },
-  { label: "Careers", email: "careers@angelcheck.co.uk" },
+  { label: "Careers", email: "careers@angelcheck.org" },
 ];
 
 export type NavItem = { label: string; href: string; desc?: string };
