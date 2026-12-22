@@ -4,6 +4,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
 import { defaultPlans, type Plan } from "./pricing";
+import type { Signature } from "./signature";
 
 /**
  * Data layer. Uses Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
@@ -78,6 +79,8 @@ export type AdminUser = {
   last_login_at: string | null;
   totp_secret?: string | null;
   totp_enabled?: boolean;
+  /** Email signature details, edited by that person in Admin → My signature. */
+  signature?: Signature | null;
 };
 export type ActivityEntry = { id: number; at: string; actor: string; action: string; target: string | null; detail: Record<string, unknown> };
 export type MediaItem = { name: string; url: string; size: number; created_at: string };
