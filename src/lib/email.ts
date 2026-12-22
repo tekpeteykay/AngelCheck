@@ -2,6 +2,7 @@ import "server-only";
 import { getContent } from "./cms";
 import { fill } from "./cms/merge";
 import type { Enquiry, EnquiryType } from "./db";
+import { signatureHtml, signatureText, type Signature } from "./signature";
 
 /**
  * Email through Resend (https://resend.com). Needs RESEND_API_KEY and EMAIL_FROM
@@ -141,6 +142,12 @@ function fromCustomer(name: string, brand: string, words: string) {
   };
 }
 
+/** The sign-off without its last line when that is the name the signature shows right below it. */
+function withoutName(signoff: string, name: string) {
+  const lines = signoff.trimEnd().split("\n");
+  return lines.at(-1)!.trim().toLowerCase() === name.toLowerCase() ? lines.slice(0, -1).join("\n") : signoff;
+}
+
 /** Alert the team and confirm to the customer. Never throws. */
 export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "full_name" | "email" | "phone" | "country" | "service_area" | "service" | "relationship" | "plan_id" | "message" | "payload">) {
   try {
@@ -188,14 +195,22 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       const t = c.forms.thanks as Record<string, string>;
       const key = e.type === "coverage-interest" ? "coverage" : e.type === "connect-interest" ? "connect" : e.type;
       const message = t[key] || t.enquiry;
-      const parts = [fill(s.greeting, vars), message, fill(s.referenceLine, vars), s.signoff].filter(Boolean);
+      const replyTo = fromEmail ?? c.settings.contact.emails[0]?.email;
+      const teamName = s.teamSignatureName.trim();
+      // The footer already carries the emergency note, so the signature leaves it out.
+      const signature: Signature | null =
+        s.teamSignature && teamName ? { name: teamName, title: s.teamSignatureLine.trim(), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
+      const signoff = signature ? withoutName(s.signoff, teamName) : s.signoff;
+      const parts = [fill(s.greeting, vars), message, fill(s.referenceLine, vars), signoff].filter(Boolean);
+      // A smaller logo than in staff signatures, so it fits inside the email's card on phones.
+      const signed = signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, logoWidth: 104 })}</div>` : "";
       await send({
         to: [e.email],
         fromEmail,
         subject: fill(s.confirmationSubject, vars),
-        html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join(""), rich(s.footerNote, base)),
-        text: [...parts, s.footerNote].map(plain).join("\n\n"),
-        replyTo: fromEmail ?? c.settings.contact.emails[0]?.email,
+        html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + signed, rich(s.footerNote, base)),
+        text: [...parts.map(plain), signature ? signatureText(signature, base) : "", plain(s.footerNote)].filter(Boolean).join("\n\n"),
+        replyTo,
       });
     }
   } catch (err) {
