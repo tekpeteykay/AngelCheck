@@ -209,7 +209,6 @@ const fieldNames: Record<string, string> = {
   linksSubject: "Billing links email: subject",
   linksText: "Billing links email: message",
   teamPaymentSubject: "Team payment alert subject ({event} and {name} are filled in)",
-  inboxSubject: "Inbox alert subject, when a customer emails you directly ({name} and {subject} are filled in)",
   errorAlertsTo: "Send website error alerts to (email, leave empty to use the “All forms” address)",
   retentionMonths: "Delete closed and declined requests after this many months (0 = never)",
   noBilling: "Message when there is no billing page yet",
