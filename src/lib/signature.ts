@@ -12,7 +12,9 @@ const FONT = "font-family:Arial,Helvetica,sans-serif";
  * `base` is the public site address: the logo and link in a sent email must be absolute.
  * `dark` only drives the preview; mail apps recolour the copied (light) version themselves.
  */
-export function signatureHtml(s: Signature, { base, region, logo, dark = false }: { base: string; region: string; logo?: string; dark?: boolean }) {
+export function signatureHtml(s: Signature, { base, region, logo, logoWidth = 150, dark = false }: { base: string; region: string; logo?: string; logoWidth?: number; dark?: boolean }) {
+  const w = logoWidth;
+  const h = Math.round((w * 124) / 150);
   const ink = dark ? "#e9ecf5" : "#0a1638";
   const soft = dark ? "#b9bdc9" : "#4b5674";
   const row = (html: string, style: string) => `<tr><td style="${FONT};${style}">${html}</td></tr>`;
@@ -21,11 +23,11 @@ export function signatureHtml(s: Signature, { base, region, logo, dark = false }
   const table = `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tbody>`;
   return (
     `${table}<tr>` +
-    `<td valign="middle" style="padding:0 16px 0 0"><a href="${esc(base)}"><img src="${esc(logo ?? base + SIGNATURE_LOGO)}" width="150" height="124" alt="AngelCheck" style="display:block;border:0;width:150px;height:124px;max-width:none"></a></td>` +
+    `<td valign="middle" style="padding:0 16px 0 0"><a href="${esc(base)}"><img src="${esc(logo ?? base + SIGNATURE_LOGO)}" width="${w}" height="${h}" alt="AngelCheck" style="display:block;border:0;width:${w}px;height:${h}px;max-width:none"></a></td>` +
     `<td valign="middle" style="padding:0">${table}` +
     row(`<b>${esc(s.name)}</b>`, `font-size:18px;line-height:22px;color:${ink}`) +
-    row(esc(s.title), `font-size:13px;line-height:18px;color:${soft};padding-bottom:8px`) +
-    `<tr><td style="padding-bottom:8px">${table}<tr><td width="32" height="3" bgcolor="#b3d334" style="width:32px;height:3px;line-height:3px;font-size:1px;background-color:#b3d334">&nbsp;</td></tr></tbody></table></td></tr>` +
+    (s.title ? row(esc(s.title), `font-size:13px;line-height:18px;color:${soft}`) : "") +
+    `<tr><td style="padding:8px 0">${table}<tr><td width="32" height="3" bgcolor="#b3d334" style="width:32px;height:3px;line-height:3px;font-size:1px;background-color:#b3d334">&nbsp;</td></tr></tbody></table></td></tr>` +
     (s.phone ? row(link(`tel:${s.phone.replace(/[^+\d]/g, "")}`, s.phone), line) : "") +
     row(link(`mailto:${s.email}`, s.email), line) +
     row(link(base, "Visit our website"), line) +
@@ -37,5 +39,5 @@ export function signatureHtml(s: Signature, { base, region, logo, dark = false }
 }
 
 export function signatureText(s: Signature, base: string) {
-  return [s.name, s.title, "AngelCheck", s.phone, s.email, base, s.emergency ? "AngelCheck is not an emergency service. In an emergency, call 999." : ""].filter(Boolean).join("\n");
+  return [s.name, s.title, /angelcheck/i.test(s.name) ? "" : "AngelCheck", s.phone, s.email, base, s.emergency ? "AngelCheck is not an emergency service. In an emergency, call 999." : ""].filter(Boolean).join("\n");
 }
