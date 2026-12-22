@@ -27,17 +27,9 @@ export default async function CareersPage() {
 
       <section className="py-20 sm:py-28">
         <Container>
-          <div className="grid gap-4 lg:grid-cols-3">
-            {on("pay") ? (
-              <Reveal className="rounded-[1.75rem] bg-lime-500 p-8 lg:row-span-2">
-                <Tag tone="lime">{k.pay.tag}</Tag>
-                <p className="mt-8 font-display text-[64px] font-semibold leading-none text-navy-900">{k.pay.amount}</p>
-                <p className="mt-2 text-navy-900/75">{k.pay.unit}</p>
-                <p className="mt-6 text-[15px] leading-relaxed text-navy-900/80"><Rich text={k.pay.text} /></p>
-              </Reveal>
-            ) : null}
+          <div className="grid gap-4 lg:grid-cols-5">
             {on("offer") ? (
-              <Reveal delay={120} className="rounded-[1.75rem] bg-white p-8 lg:col-span-2">
+              <Reveal className={`rounded-[1.75rem] bg-white p-8 ${on("seek") ? "lg:col-span-3" : "lg:col-span-5"}`}>
                 <Tag>{k.offer.tag}</Tag>
                 <ul className="mt-6 grid gap-3 sm:grid-cols-2">
                   {k.offer.items.map((b, n) => (
@@ -49,7 +41,7 @@ export default async function CareersPage() {
               </Reveal>
             ) : null}
             {on("seek") ? (
-              <Reveal delay={240} className="rounded-[1.75rem] bg-navy-800 p-8 text-white lg:col-span-2">
+              <Reveal delay={120} className={`rounded-[1.75rem] bg-navy-800 p-8 text-white ${on("offer") ? "lg:col-span-2" : "lg:col-span-5"}`}>
                 <Tag tone="dark">{k.seek.tag}</Tag>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {k.seek.items.map((s, n) => (

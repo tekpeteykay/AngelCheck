@@ -22,7 +22,7 @@ export function buildSearchIndex(c: Content): SearchEntry[] {
     { title: "Organisations & Partnerships", href: "/organisations", excerpt: c.organisations.hero.title, group: "Pages", keywords: c.organisations.partners.items.map((x) => x.title).join(" ") },
     { title: "Our Technology — AngelCheck Connect", href: "/technology", excerpt: c.technology.hero.title, group: "Pages", keywords: "app connect family portal visitor app summaries " + c.technology.apps.family.join(" ") },
     { title: "Trust & Safeguarding", href: "/trust-and-safeguarding", excerpt: c.trust.hero.title, group: "Pages", keywords: "dbs vetted training uniform photo id verified visit body-worn camera privacy " + c.shared.training.join(" ") },
-    { title: "Careers", href: "/careers", excerpt: c.careers.hero.title, group: "Pages", keywords: `jobs work visitor pay ${c.careers.pay.amount} apply recruitment` },
+    { title: "Careers", href: "/careers", excerpt: c.careers.hero.title, group: "Pages", keywords: "jobs work visitor apply recruitment" },
     { title: "FAQs", href: "/faqs", excerpt: c.faqs.hero.title, group: "Pages" },
     { title: "Contact Us", href: "/contact", excerpt: c.contact.hero.title, group: "Pages", keywords: "email phone enquiry hello" },
     { title: "Book & pay online", href: "/book", excerpt: c.book.hero.lead, group: "Pages", keywords: "buy purchase book pay card stripe checkout subscribe" },
