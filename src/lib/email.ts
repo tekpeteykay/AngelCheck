@@ -13,7 +13,9 @@ export function emailConfigured() {
   return !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 }
 
-type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string; idempotencyKey?: string };
+/** content is base64. */
+export type MailFile = { filename: string; content: string };
+type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string; idempotencyKey?: string; attachments?: MailFile[] };
 
 const isEmail = (s: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s);
 
@@ -62,7 +64,7 @@ async function send(mail: Mail) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...(mail.idempotencyKey ? { "Idempotency-Key": mail.idempotencyKey } : {}) },
-      body: JSON.stringify({ from, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text, reply_to: mail.replyTo }),
+      body: JSON.stringify({ from, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text, reply_to: mail.replyTo, attachments: mail.attachments?.length ? mail.attachments : undefined }),
     });
     if (res.status === 409 && mail.idempotencyKey) return true; // this exact alert was already sent
     if (!res.ok) console.error("[email] Resend error", res.status, await res.text());
@@ -289,7 +291,7 @@ export async function sendErrorAlert(summary: string, rows: [string, string][]) 
   }
 }
 
-export type InboxMail = { id: string; from: string; to: string[]; replyTo?: string; subject: string; body: string | null; attachments: string[] };
+export type InboxMail = { id: string; from: string; to: string[]; replyTo?: string; subject: string; body: string | null; files: MailFile[]; notAttached: string[] };
 
 /** "Jane <jane@x.com>" or "jane@x.com" to its parts. */
 function parseSender(raw: string) {
@@ -318,20 +320,25 @@ export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
   const long = (m.body?.length ?? 0) > 5000;
   const body = m.body ? m.body.slice(0, 5000) + (long ? "…" : "") : "Open the inbox to read this message.";
   const rows: [string, string][] = [["From", m.from], ["Subject", m.subject || "(no subject)"]];
-  if (m.attachments.length) rows.push(["Attachments", `${m.attachments.join(", ")} (open the inbox to download)`]);
-  const html = layout(
+  const attachedRows: [string, string][] = [];
+  if (m.files.length) attachedRows.push(["Attached", m.files.map((f) => f.filename).join(", ")]);
+  if (m.notAttached.length) attachedRows.push(["Not attached", `${m.notAttached.join(", ")} (open the inbox to download)`]);
+  const mail = (rows: [string, string][]) => ({
+    to,
+    subject,
+    replyTo: m.replyTo ? parseSender(m.replyTo).address : sender.address,
+    html: layout(
     `<p style="margin:0 0 16px;font-size:18px;font-weight:bold">${esc(subject)}</p>
 <table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map(([k, v]) => `<tr><td style="padding:6px 10px 6px 0;color:#5b6480;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0;word-break:break-word">${esc(v)}</td></tr>`).join("")}</table>
 <div style="margin:16px 0 0;padding:16px;background:#eef1f8;border-radius:12px;word-break:break-word">${esc(body).replace(/\r?\n/g, "<br>")}</div>
 ${button("https://resend.com/inboxes", "Open inbox to reply")}`,
     "Sent by the AngelCheck website because someone emailed your inbox.",
-  );
-  return send({
-    to,
-    subject,
-    html,
+    ),
     text: [...rows.map(([k, v]) => `${k}: ${v}`), "", body, "", "Reply from the inbox: https://resend.com/inboxes"].join("\n"),
-    replyTo: m.replyTo ? parseSender(m.replyTo).address : sender.address,
-    idempotencyKey: `inbox-alert/${m.id}`,
   });
+  if (await send({ ...mail([...rows, ...attachedRows]), attachments: m.files, idempotencyKey: `inbox-alert/${m.id}` })) return true;
+  if (!m.files.length) return false;
+  // A file may be the reason it was refused, so send the alert without the files rather than lose it.
+  const names = [...m.files.map((f) => f.filename), ...m.notAttached].join(", ");
+  return send({ ...mail([...rows, ["Not attached", `${names} (open the inbox to download)`]]), idempotencyKey: `inbox-alert-no-files/${m.id}` });
 }

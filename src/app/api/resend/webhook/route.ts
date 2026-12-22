@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { sendInboxAlert } from "@/lib/email";
+import { sendInboxAlert, type MailFile } from "@/lib/email";
 
 /*
  * Resend webhook: emails the team when a customer writes to the Resend inbox.
@@ -18,6 +18,19 @@ type InboxEvent = {
     email?: { from: string; to?: string[]; reply_to?: string[]; subject?: string | null; attachments?: { filename?: string | null }[] };
   };
 };
+
+// Reading the message and downloading its files takes longer than a normal request.
+export const maxDuration = 60;
+
+// Most mail services refuse emails over 25 MB, and files grow by a third when emailed.
+const MAX_FILES_BYTES = 17 * 1024 * 1024;
+
+// Types that Resend won't send or Gmail won't accept. One of these would stop the whole alert arriving.
+const BLOCKED = new Set(
+  ("ade adp apk app appx asp bas bat cab cer chm cmd com cpl crt csh der diagcab dll dmg exe fxp gadget hlp hta img inf ins iso isp its jar js jse ksh lib lnk " +
+    "mad maf mag mam maq mar mas mat mau mav maw mda mdb mde mdt mdw mdz msc msh msh1 msh2 mshxml msh1xml msh2xml msi msix msp mst nsh ops pcd pif plg prf prg " +
+    "ps1 ps1xml ps2 ps2xml psc1 psc2 reg scf scr sct shb shs sys tmp url vb vbe vbs vhd vps vsmacros vss vst vsw vxd ws wsc wsf wsh xll xnk").split(" "),
+);
 
 /** Resend signs with Svix: HMAC-SHA256 over "id.timestamp.body". */
 function verified(req: Request, raw: string, secret: string) {
@@ -64,6 +77,48 @@ async function messageText(d: NonNullable<InboxEvent["data"]>) {
   }
 }
 
+type Listed = { id: string; filename?: string | null; size?: number | null; download_url: string };
+
+/** Downloads the customer's files. Any that are too big, blocked or unavailable come back by name only. */
+async function getFiles(emailId: string, names: string[]): Promise<{ files: MailFile[]; notAttached: string[] }> {
+  if (!names.length) return { files: [], notAttached: [] };
+  try {
+    const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}/attachments`, {
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      console.warn("[inbox] could not list the attachments", res.status);
+      return { files: [], notAttached: names };
+    }
+    const { data } = (await res.json()) as { data: Listed[] };
+    let room = MAX_FILES_BYTES;
+    const results = await Promise.all(
+      data.map(async (a) => {
+        const filename = a.filename || "unnamed file";
+        const size = a.size ?? Infinity;
+        if (BLOCKED.has(filename.split(".").pop()!.trim().toLowerCase()) || size > room) return { filename };
+        room -= size;
+        try {
+          const file = await fetch(a.download_url, { signal: AbortSignal.timeout(10000) });
+          if (!file.ok) throw new Error(`HTTP ${file.status}`);
+          return { filename, content: Buffer.from(await file.arrayBuffer()).toString("base64") };
+        } catch (e) {
+          console.warn("[inbox] could not download an attachment", e);
+          return { filename };
+        }
+      }),
+    );
+    return {
+      files: results.flatMap((r) => (r.content ? [{ filename: r.filename, content: r.content }] : [])),
+      notAttached: results.filter((r) => !r.content).map((r) => r.filename),
+    };
+  } catch (e) {
+    console.warn("[inbox] could not list the attachments", e);
+    return { files: [], notAttached: names };
+  }
+}
+
 export async function POST(req: Request) {
   const secret = process.env.RESEND_WEBHOOK_SECRET?.trim();
   if (!secret) return NextResponse.json({ error: "Resend webhook not configured" }, { status: 501 });
@@ -79,14 +134,15 @@ export async function POST(req: Request) {
   }
 
   const e = d.email;
+  const [body, attachments] = await Promise.all([messageText(d), getFiles(d.email_id, (e.attachments ?? []).map((a) => a.filename || "unnamed file"))]);
   const ok = await sendInboxAlert({
     id: d.email_id,
     from: e.from,
     to: e.to ?? [],
     replyTo: e.reply_to?.[0],
     subject: e.subject ?? "",
-    body: await messageText(d),
-    attachments: (e.attachments ?? []).map((a) => a.filename || "unnamed file"),
+    body,
+    ...attachments,
   });
   // An error makes Resend send the event again later; the email id stops a repeat alert.
   return ok ? NextResponse.json({ received: true }) : NextResponse.json({ error: "Alert not sent" }, { status: 500 });
