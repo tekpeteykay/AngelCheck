@@ -209,6 +209,7 @@ const fieldNames: Record<string, string> = {
   linksSubject: "Billing links email: subject",
   linksText: "Billing links email: message",
   teamPaymentSubject: "Team payment alert subject ({event} and {name} are filled in)",
+  inboxSubject: "Inbox alert subject, when a customer emails you directly ({name} and {subject} are filled in)",
   errorAlertsTo: "Send website error alerts to (email, leave empty to use the “All forms” address)",
   retentionMonths: "Delete closed and declined requests after this many months (0 = never)",
   noBilling: "Message when there is no billing page yet",
@@ -235,7 +236,7 @@ export type FieldKind = "text" | "textarea" | "image" | "video" | "captions" | "
 export const choices: Record<string, string[]> = {
   network: ["Facebook", "Instagram", "LinkedIn", "YouTube", "TikTok", "X", "WhatsApp", "Threads", "Pinterest", "Email", "Phone", "Website"],
   style: ["White", "Lime (heart photo)"],
-  form: ["All forms", "Enquiry", "Online booking", "Welfare check", "Partnership", "Careers", "Coverage interest", "Connect interest"],
+  form: ["All forms", "Enquiry", "Online booking", "Welfare check", "Partnership", "Careers", "Coverage interest", "Connect interest", "Emails to your inbox"],
 };
 
 const LONG_KEYS = /^(text|copy|lead|paragraphs|desc|description|intro|answer|a|close|full|short|note|body|summary|message|mobileNote|emergency|companyDetails|keywords|caption|smallPrint|belief)$/i;

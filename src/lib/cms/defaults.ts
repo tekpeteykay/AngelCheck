@@ -111,6 +111,7 @@ export const defaults = {
       linksSubject: "Your AngelCheck billing links",
       linksText: "Here are the billing pages for your AngelCheck plans. Each link opens Stripe, our secure payment provider, where you can update your card, see invoices or cancel.",
       teamPaymentSubject: "Payment update: {event} ({name})",
+      inboxSubject: "New email from {name}: {subject}",
       errorAlertsTo: "",
     },
     privacy: {

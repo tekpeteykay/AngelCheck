@@ -13,7 +13,7 @@ export function emailConfigured() {
   return !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 }
 
-type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string };
+type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string; idempotencyKey?: string };
 
 const isEmail = (s: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s);
 
@@ -61,9 +61,10 @@ async function send(mail: Mail) {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...(mail.idempotencyKey ? { "Idempotency-Key": mail.idempotencyKey } : {}) },
       body: JSON.stringify({ from, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text, reply_to: mail.replyTo }),
     });
+    if (res.status === 409 && mail.idempotencyKey) return true; // this exact alert was already sent
     if (!res.ok) console.error("[email] Resend error", res.status, await res.text());
     return res.ok;
   } catch (e) {
@@ -286,4 +287,51 @@ export async function sendErrorAlert(summary: string, rows: [string, string][]) 
   } catch (e) {
     console.error("[email] error alert failed", e);
   }
+}
+
+export type InboxMail = { id: string; from: string; to: string[]; replyTo?: string; subject: string; body: string | null; attachments: string[] };
+
+/** "Jane <jane@x.com>" or "jane@x.com" to its parts. */
+function parseSender(raw: string) {
+  const address = (raw.match(/<([^<>]+)>\s*$/)?.[1] ?? raw).trim();
+  const name = raw.replace(/<[^<>]*>\s*$/, "").trim().replace(/^"|"$/g, "");
+  return { address, name: name || address };
+}
+
+/**
+ * Tells the team that a customer emailed the inbox directly (hello@…).
+ * Returns false only when the alert should be tried again.
+ */
+export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
+  const own = fromAddress(process.env.EMAIL_FROM || "").toLowerCase();
+  const sender = parseSender(m.from);
+  // Never alert about our own mail, and never send an alert into the inbox itself: either would loop.
+  if (sender.address.toLowerCase() === own) return true;
+  const inboxes = new Set([own, ...m.to.map((t) => parseSender(t).address.toLowerCase())]);
+  const to = (await teamAddresses("Emails to your inbox")).filter((t) => !inboxes.has(t.toLowerCase()));
+  if (!to.length) {
+    console.error("[email] inbox alert has nobody to go to: set an address outside the inbox in Settings › Emails");
+    return true;
+  }
+  const s = (await getContent()).settings.emails;
+  const subject = fill(s.inboxSubject, { name: sender.name, subject: m.subject || "(no subject)" }).replace(/\s+/g, " ").slice(0, 200);
+  const long = (m.body?.length ?? 0) > 5000;
+  const body = m.body ? m.body.slice(0, 5000) + (long ? "…" : "") : "Open the inbox to read this message.";
+  const rows: [string, string][] = [["From", m.from], ["Subject", m.subject || "(no subject)"]];
+  if (m.attachments.length) rows.push(["Attachments", `${m.attachments.join(", ")} (open the inbox to download)`]);
+  const html = layout(
+    `<p style="margin:0 0 16px;font-size:18px;font-weight:bold">${esc(subject)}</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map(([k, v]) => `<tr><td style="padding:6px 10px 6px 0;color:#5b6480;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0;word-break:break-word">${esc(v)}</td></tr>`).join("")}</table>
+<div style="margin:16px 0 0;padding:16px;background:#eef1f8;border-radius:12px;word-break:break-word">${esc(body).replace(/\r?\n/g, "<br>")}</div>
+${button("https://resend.com/inboxes", "Open inbox to reply")}`,
+    "Sent by the AngelCheck website because someone emailed your inbox.",
+  );
+  return send({
+    to,
+    subject,
+    html,
+    text: [...rows.map(([k, v]) => `${k}: ${v}`), "", body, "", "Reply from the inbox: https://resend.com/inboxes"].join("\n"),
+    replyTo: m.replyTo ? parseSender(m.replyTo).address : sender.address,
+    idempotencyKey: `inbox-alert/${m.id}`,
+  });
 }
