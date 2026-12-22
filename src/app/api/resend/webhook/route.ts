@@ -15,7 +15,7 @@ type InboxEvent = {
     thread_id: string;
     email_id: string;
     thread?: { folder?: string };
-    email?: { from: string; to?: string[]; reply_to?: string[]; subject?: string | null; attachments?: { filename?: string | null }[] };
+    email?: { from: string; to?: string[]; reply_to?: string[]; subject?: string | null; message_id?: string | null; attachments?: { filename?: string | null }[] };
   };
 };
 
@@ -70,7 +70,7 @@ async function messageText(d: NonNullable<InboxEvent["data"]>) {
       return null;
     }
     const m = (await res.json()) as { text?: string | null; html?: string | null };
-    return m.text?.trim() || (m.html ? htmlToText(m.html) : "") || null;
+    return m.text?.trim() || (m.html ? htmlToText(m.html) : "");
   } catch (e) {
     console.warn("[inbox] could not read the message text", e);
     return null;
@@ -142,6 +142,7 @@ export async function POST(req: Request) {
     replyTo: e.reply_to?.[0],
     subject: e.subject ?? "",
     body,
+    messageId: e.message_id,
     ...attachments,
   });
   // An error makes Resend send the event again later; the email id stops a repeat alert.
