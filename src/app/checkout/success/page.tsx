@@ -41,7 +41,9 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
       console.error("[success]", e);
     }
   }
-  const t = (await getContent()).checkout.success;
+  const content = await getContent();
+  const t = content.checkout.success;
+  const note = content.forms.thanks.checkEmail;
   return (
     <>
       <PageHero tag={t.tag} title={ok ? t.title : t.pendingTitle} lead={ok ? (demo ? `Test payment recorded for ${email}. With a live Stripe key, the customer pays on Stripe and gets a receipt by email.` : `${t.text}${email ? ` A receipt has been sent to ${email}.` : ""}`) : "If you completed checkout, you’ll receive a confirmation email from Stripe shortly."} />
@@ -49,6 +51,7 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
         <Container className="max-w-2xl text-center">
           <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-lime-500 text-navy-900"><Icon name="heartCheck" size={30} /></span>
           <p className="mt-6 font-display text-[24px] text-navy-900">{t.closing}</p>
+          {ok && note ? <p className="mx-auto mt-4 max-w-xl text-[14px] leading-relaxed text-navy-900/65">{note}</p> : null}
           <div className="mt-8 flex justify-center gap-3">
             <Cta c={t.button} variant="navy" />
             {billing ? (

@@ -15,7 +15,7 @@ const PAGE_LOADED = typeof window === "undefined" ? 0 : Date.now();
 export type SubmitState =
   | { status: "idle" }
   | { status: "sending" }
-  | { status: "done"; ref: string; message: string }
+  | { status: "done"; ref: string; message: string; note?: string }
   | { status: "error"; message: string };
 
 export function useFormSubmit(endpoint: string) {
@@ -54,7 +54,7 @@ export function useFormSubmit(endpoint: string) {
         if (first) form.querySelector<HTMLElement>(`#${first}, [name="${first}"]:not([type="hidden"])`)?.focus();
         return;
       }
-      setState({ status: "done", ref: json.ref, message: json.message });
+      setState({ status: "done", ref: json.ref, message: json.message, note: json.note });
     } catch {
       setState({ status: "error", message: t.common.networkError });
     }
@@ -213,6 +213,7 @@ export function Success({ state, onReset, dark, children }: { state: Extract<Sub
       </span>
       <h3 className="mt-5 text-[26px] font-medium">{t.common.successTitle}</h3>
       <p className={cx("mt-3 max-w-xl leading-relaxed", dark ? "text-white/75" : "text-navy-900/70")}>{state.message}</p>
+      {state.note ? <p className={cx("mt-3 max-w-xl text-[14px] leading-relaxed", dark ? "text-white/70" : "text-navy-900/65")}>{state.note}</p> : null}
       <p className={cx("mt-4 text-[14px]", dark ? "text-white/60" : "text-navy-900/65")}>
         {t.common.referenceLabel} <strong className={dark ? "text-lime-400" : "text-navy-800"}>{state.ref}</strong>
       </p>

@@ -29,6 +29,7 @@ export function InterestForm({
         </span>
         <div className="text-[14.5px]">
           <p>{state.message}</p>
+          {state.note ? <p className={cx("mt-1.5 text-[13px] leading-relaxed", dark ? "text-white/70" : "text-navy-900/65")}>{state.note}</p> : null}
           <button type="button" onClick={reset} className={cx("mt-1 text-[13px] font-semibold underline", dark ? "text-lime-400" : "text-navy-800")}>
             {t.another}
           </button>
