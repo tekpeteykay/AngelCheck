@@ -2,6 +2,7 @@
 
 import { fill } from "@/lib/cms/merge";
 import { Rich } from "../Rich";
+import { SelectField } from "./SelectField";
 import { useFormText } from "./FormText";
 import { cx } from "../ui";
 import { Check, CountrySelect, Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
@@ -66,16 +67,7 @@ export function EnquiryForm({
           <input id="service_area" name="service_area" defaultValue={defaultArea} placeholder={e2.areaPlaceholder} aria-invalid={!!errors.service_area} className={cx("field", dark && "field-dark")} />
         </Field>
         <Field label={e2.service} name="service" required error={errors.service} dark={dark}>
-          <select id="service" name="service" defaultValue={service} aria-invalid={!!errors.service} className={cx("field", dark && "field-dark")}>
-            <option value="" disabled>
-              {e2.servicePlaceholder}
-            </option>
-            {t.options.services.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          <SelectField name="service" options={t.options.services} defaultValue={service} placeholder={e2.servicePlaceholder} invalid={!!errors.service} dark={dark} />
         </Field>
         <Field label={e2.who} name="relationship" required error={errors.relationship} dark={dark} className="sm:col-span-2">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={e2.who}>

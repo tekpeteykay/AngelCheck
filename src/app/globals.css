@@ -254,6 +254,55 @@ select.field {
   border-color: var(--color-lime-500);
 }
 
+/* Open list of a dropdown (SelectField, PhoneField): same look as the box it belongs to */
+.field-menu {
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1.5px solid var(--color-mist-200);
+  background: #fff;
+  color: var(--color-ink);
+  box-shadow: 0 24px 60px -20px rgba(5, 13, 43, 0.45);
+}
+.field-option {
+  cursor: pointer;
+  border-radius: 0.7rem;
+  padding: 0.65rem 0.85rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.field-option:hover,
+.field-option:focus-visible,
+.field-option[data-active] {
+  background: var(--color-mist);
+}
+.field-option[aria-selected="true"],
+.field-option[data-selected] {
+  background: rgba(181, 230, 24, 0.3);
+  font-weight: 600;
+}
+.field-option[aria-selected="true"][data-active],
+.field-option[data-selected]:hover {
+  background: rgba(181, 230, 24, 0.45);
+}
+/* Solid version of .field-dark's see-through fill, so the page doesn't show through the list */
+.field-menu-dark {
+  color-scheme: dark;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: #263159;
+  color: #fff;
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.7);
+}
+.field-menu-dark .field-option:hover,
+.field-menu-dark .field-option:focus-visible,
+.field-menu-dark .field-option[data-active] {
+  background: rgba(255, 255, 255, 0.12);
+}
+.field-menu-dark .field-option[aria-selected="true"],
+.field-menu-dark .field-option[data-selected] {
+  background: var(--color-lime-500);
+  color: var(--color-navy-900);
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

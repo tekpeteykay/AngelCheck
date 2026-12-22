@@ -2,6 +2,7 @@
 
 import { Check, Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
 import { Rich } from "../Rich";
+import { asOptions, SelectField } from "./SelectField";
 import { useFormText } from "./FormText";
 
 export function CareersForm() {
@@ -26,25 +27,13 @@ export function CareersForm() {
           <input id="service_area" name="service_area" aria-invalid={!!errors.service_area} className="field" />
         </Field>
         <Field label={c.availability} name="availability">
-          <select id="availability" name="availability" defaultValue={t.options.availability.at(-1)} className="field">
-            {t.options.availability.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
+          <SelectField name="availability" options={asOptions(t.options.availability)} defaultValue={t.options.availability.at(-1)} />
         </Field>
         <Field label={c.experience} name="experience">
-          <select id="experience" name="experience" defaultValue={t.options.experience[1] ?? t.options.experience[0]} className="field">
-            {t.options.experience.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
+          <SelectField name="experience" options={asOptions(t.options.experience)} defaultValue={t.options.experience[1] ?? t.options.experience[0]} />
         </Field>
         <Field label={c.driving} name="driver" className="sm:col-span-2">
-          <select id="driver" name="driver" defaultValue={t.options.driving[0]} className="field">
-            {t.options.driving.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
+          <SelectField name="driver" options={asOptions(t.options.driving)} defaultValue={t.options.driving[0]} />
         </Field>
         <Field label={c.message} name="message" className="sm:col-span-2">
           <textarea id="message" name="message" rows={4} className="field resize-y" />

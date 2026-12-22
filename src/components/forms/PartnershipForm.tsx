@@ -2,6 +2,7 @@
 
 import { cx } from "../ui";
 import { Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
+import { asOptions, SelectField } from "./SelectField";
 import { useFormText } from "./FormText";
 
 export function PartnershipForm({ dark = true }: { dark?: boolean }) {
@@ -28,9 +29,7 @@ export function PartnershipForm({ dark = true }: { dark?: boolean }) {
           <input id="role" name="role" autoComplete="organization-title" className={f} />
         </Field>
         <Field label={pt.type} name="org_type" required dark={dark}>
-          <select id="org_type" name="org_type" defaultValue={orgTypes[0]} className={f}>
-            {orgTypes.map((o) => <option key={o}>{o}</option>)}
-          </select>
+          <SelectField name="org_type" options={asOptions(orgTypes)} defaultValue={orgTypes[0]} dark={dark} />
         </Field>
         <Field label={t.common.phone} name="phone" error={errors.phone} dark={dark}>
           <PhoneInput error={errors.phone} dark={dark} />

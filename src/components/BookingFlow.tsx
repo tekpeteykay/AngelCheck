@@ -17,7 +17,7 @@ import { fill } from "@/lib/cms/merge";
 import type { CoverageArea } from "@/lib/coverage";
 import { Rich } from "./Rich";
 import { checkCoverage } from "@/lib/coverage";
-import { countries } from "@/lib/countries";
+import { CountrySelect } from "./forms/FormKit";
 import { Icon } from "./Icon";
 import { cx } from "./ui";
 
@@ -258,7 +258,7 @@ export function BookingFlow({
               {label("Phone")}
               <PhoneField error={errors.phone} required />
             </div>
-            <label className="block">{label("Your country")}<select name="country" defaultValue="United Kingdom" className="field">{countries.map((c) => <option key={c.code}>{c.name}</option>)}</select></label>
+            <div><label htmlFor="country">{label("Your country")}</label><CountrySelect /></div>
           </div>
 
           <div>
