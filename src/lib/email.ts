@@ -15,7 +15,7 @@ export function emailConfigured() {
 
 /** content is base64. */
 export type MailFile = { filename: string; content: string };
-type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string; idempotencyKey?: string; attachments?: MailFile[]; fromName?: string; headers?: Record<string, string> };
+type Mail = { to: string[]; subject: string; html: string; text: string; replyTo?: string; idempotencyKey?: string; attachments?: MailFile[]; fromName?: string; /** One of our own addresses; EMAIL_FROM when left out. */ fromEmail?: string; headers?: Record<string, string> };
 
 const isEmail = (s: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s);
 
@@ -31,13 +31,26 @@ function fromAddress(raw: string) {
   return isEmail(addr) ? addr : "";
 }
 
+type Senders = { senderForm: string; from: string }[];
+
+/** Forms can send from their own address (settings.emails.senders). Resend only accepts addresses on our verified domain. */
+function formSenders(senders: Senders) {
+  const domain = fromAddress(process.env.EMAIL_FROM || "").split("@")[1]?.toLowerCase();
+  return senders.map((s) => ({ form: s.senderForm, email: s.from.trim().toLowerCase() })).filter((s) => {
+    if (!s.email) return false;
+    const ok = isEmail(s.email) && s.email.split("@")[1] === domain;
+    if (!ok) console.warn(`[email] ${s.form} sender address ignored, it must be on the same domain as EMAIL_FROM: ${s.email}`);
+    return ok;
+  });
+}
+
 async function send(mail: Mail) {
   if (!emailConfigured()) {
     console.info(`[email] skipped (RESEND_API_KEY/EMAIL_FROM not set): ${mail.subject}`);
     return false;
   }
   const { settings } = await getContent();
-  const address = fromAddress(process.env.EMAIL_FROM || "");
+  const address = mail.fromEmail || fromAddress(process.env.EMAIL_FROM || "");
   if (!address) {
     console.error(`[email] EMAIL_FROM is not a valid email address: ${process.env.EMAIL_FROM}`);
     return false;
@@ -136,6 +149,7 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
     const form = formNames[e.type] ?? e.type;
     const vars = { name: e.full_name || e.email, form: form.toLowerCase(), ref: e.ref };
     const base = siteBase();
+    const fromEmail = formSenders(s.senders).find((x) => x.form === form)?.email;
 
     // 1. Team alert
     const to = [...new Set(s.alerts.filter((a) => a.to && (a.form === "All forms" || a.form === form)).map((a) => a.to.trim()))].filter((x) => /@/.test(x));
@@ -160,6 +174,7 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       const urgent = e.payload?.priority === "priority" ? "PRIORITY - " : "";
       await send({
         to,
+        fromEmail,
         ...fromCustomer(name, c.settings.brand.name, e.message || `${form} form sent from the ${c.settings.brand.name} website.`),
         subject: fill(s.alertSubject, { ...vars, form }),
         // The byte order mark makes phones show accented names correctly.
@@ -176,10 +191,11 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       const parts = [fill(s.greeting, vars), message, fill(s.referenceLine, vars), s.signoff].filter(Boolean);
       await send({
         to: [e.email],
+        fromEmail,
         subject: fill(s.confirmationSubject, vars),
         html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join(""), rich(s.footerNote, base)),
         text: [...parts, s.footerNote].map(plain).join("\n\n"),
-        replyTo: c.settings.contact.emails[0]?.email,
+        replyTo: fromEmail ?? c.settings.contact.emails[0]?.email,
       });
     }
   } catch (err) {
@@ -318,27 +334,32 @@ function parseSender(raw: string) {
 }
 
 /**
- * Passes on an email a customer sent straight to the inbox (hello@…), under their own subject.
+ * Passes on an email a customer sent straight to one of our inboxes (hello@…, careers@…), under their own subject.
  * Returns false only when it should be tried again.
  */
 export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
-  const own = fromAddress(process.env.EMAIL_FROM || "").toLowerCase();
+  const { settings } = await getContent();
+  const senders = formSenders(settings.emails.senders).map((s) => s.email);
+  const own = new Set([fromAddress(process.env.EMAIL_FROM || "").toLowerCase(), ...senders]);
   const sender = parseSender(m.from);
   // Never alert about our own mail, and never send an alert into the inbox itself: either would loop.
-  if (sender.address.toLowerCase() === own) return true;
-  const inboxes = new Set([own, ...m.to.map((t) => parseSender(t).address.toLowerCase())]);
+  if (own.has(sender.address.toLowerCase())) return true;
+  const writtenTo = m.to.map((t) => parseSender(t).address.toLowerCase());
+  const inboxes = new Set([...own, ...writtenTo]);
+  // The alert comes from the address the customer wrote to, so the team can tell careers@ mail from hello@ mail.
+  const fromEmail = writtenTo.find((t) => senders.includes(t));
   const to = (await teamAddresses("Emails to your inbox")).filter((t) => !inboxes.has(t.toLowerCase()));
   if (!to.length) {
     console.error("[email] inbox alert has nobody to go to: set an address outside the inbox in Settings › Emails");
     return true;
   }
-  const { settings } = await getContent();
   const text = m.body ?? "[The message text could not be shown here]";
   const body = text.length > 50000 ? text.slice(0, 50000) + "…" : text;
   const mail = (missing: string[]) => {
     const parts = [body, missing.length ? `[Not included here: ${missing.join(", ")}]` : ""].filter(Boolean).join("\n\n") || "[No message]";
     return {
       to,
+      fromEmail,
       ...fromCustomer(sender.name, settings.brand.name, parts),
       subject: m.subject.replace(/\s+/g, " ").trim().slice(0, 200) || "(no subject)",
       replyTo: m.replyTo ? parseSender(m.replyTo).address : sender.address,

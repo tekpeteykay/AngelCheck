@@ -33,7 +33,7 @@ export const defaults = {
       phoneLabel: "Phone · office · hours",
       phoneText: "To be confirmed before launch.",
       partnershipsEmail: "partnerships@angelcheck.co.uk",
-      careersEmail: "careers@angelcheck.co.uk",
+      careersEmail: "careers@angelcheck.org",
     },
     social: {
       links: [
@@ -90,6 +90,7 @@ export const defaults = {
         { form: "Partnership", to: "partnerships@angelcheck.co.uk" },
         { form: "Careers", to: "careers@angelcheck.co.uk" },
       ],
+      senders: [{ senderForm: "Careers", from: "careers@angelcheck.org" }],
       fromName: "AngelCheck",
       logoForEmails: "",
       alertSubject: "{form} ({ref})",

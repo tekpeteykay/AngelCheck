@@ -162,6 +162,9 @@ const fieldNames: Record<string, string> = {
   highlight: "Highlight this menu item",
   network: "Network",
   alerts: "Send alerts to",
+  senders: "Send a form’s emails from its own address (forms not listed use the main address)",
+  senderForm: "Form",
+  from: "Send from (must end the same as your main address, e.g. @angelcheck.org)",
   form: "Form",
   to: "Email address",
   sendConfirmation: "Email customers a confirmation",
@@ -238,6 +241,7 @@ export const choices: Record<string, string[]> = {
   network: ["Facebook", "Instagram", "LinkedIn", "YouTube", "TikTok", "X", "WhatsApp", "Threads", "Pinterest", "Email", "Phone", "Website"],
   style: ["White", "Lime (heart photo)"],
   form: ["All forms", "Enquiry", "Online booking", "Welfare check", "Partnership", "Careers", "Coverage interest", "Connect interest", "Emails to your inbox"],
+  senderForm: ["Enquiry", "Welfare check", "Partnership", "Careers", "Coverage interest", "Connect interest"],
 };
 
 const LONG_KEYS = /^(text|copy|lead|paragraphs|desc|description|intro|answer|a|close|full|short|note|body|summary|message|mobileNote|emergency|companyDetails|keywords|caption|smallPrint|belief)$/i;
