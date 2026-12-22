@@ -107,6 +107,7 @@ On the live site the "Test payment" button never appears. Until a Stripe key is 
 - **Founding places** are claimed one at a time in the database and held for 35 minutes while the customer pays, so the last place can't be sold twice.
 - **Roles:** only owners can change prices, send payment links, manage logins and use Privacy & backups.
 - **My signature:** each login has its own email signature page (name, job title, address, phone), with a preview and a copy button for Gmail. Needs migration `supabase/migrations/0009_signatures.sql`. The animated logo is `public/brand/ac-signature-logo-v2.gif`. Keep it and the older `ac-signature-logo.gif`, because pasted signatures and sent emails load them from the site; if the picture changes, use a new file name.
+- **Moving nav bar logo:** `src/components/AnimatedLogo.tsx` draws the built-in logo as shapes, so the checkmark and halo can move (timing in `globals.css`, `.ac-logo`). If a different logo is uploaded in the CMS, the nav bar shows that picture without movement.
 - **Two-step login:** each person can turn it on under My account. Once a named owner uses it, the shared master password stops working (set `ADMIN_ALLOW_MASTER=1` to get back in if needed).
 - **Privacy & backups** (owners): find, download or erase a person's data; download a full backup; see the activity log.
 - **Weekly encrypted backup:** `.github/workflows/backup.yml`. Add the GitHub secrets `SUPABASE_DB_URL` (Supabase → Connect → Session pooler string) and `BACKUP_PASSPHRASE`.

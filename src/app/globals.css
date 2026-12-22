@@ -433,3 +433,97 @@ select.field {
     transform: none !important;
   }
 }
+
+/* ---------- Nav bar logo: the heart fills, the checkmark is drawn, the halo lights up ----------
+   Same movement as the email signature logo. Plays 7 times per page, then rests with a soft glow.
+   The negative delay skips most of the first pause. */
+.ac-logo {
+  overflow: visible;
+  --ac-logo-run: 5s linear -1.8s 7;
+}
+.ac-logo-mark {
+  transform-origin: 245px 300px;
+  animation: ac-logo-beat var(--ac-logo-run);
+}
+.ac-logo-glow {
+  fill: var(--color-lime-300);
+  opacity: 0.7;
+  animation: ac-logo-glow var(--ac-logo-run);
+}
+.ac-logo-fill {
+  opacity: 0;
+  animation: ac-logo-fill var(--ac-logo-run);
+}
+.ac-logo-sweep {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.02;
+  animation: ac-logo-sweep var(--ac-logo-run);
+}
+@keyframes ac-logo-fill {
+  0%,
+  56% {
+    opacity: 0;
+  }
+  59%,
+  73% {
+    opacity: 1;
+  }
+  73.01%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ac-logo-sweep {
+  0%,
+  62% {
+    stroke-dashoffset: 1.02;
+    animation-timing-function: ease-in-out;
+  }
+  73%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ac-logo-beat {
+  0%,
+  72% {
+    transform: scale(1);
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: scale(1.07);
+    animation-timing-function: ease-in-out;
+  }
+  84%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes ac-logo-glow {
+  0%,
+  54% {
+    opacity: 0.7;
+    animation-timing-function: ease-in-out;
+  }
+  60%,
+  70% {
+    opacity: 0.15;
+    animation-timing-function: ease-out;
+  }
+  77%,
+  82% {
+    opacity: 1;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-logo-mark,
+  .ac-logo-glow,
+  .ac-logo-fill,
+  .ac-logo-sweep {
+    animation: none !important;
+  }
+}

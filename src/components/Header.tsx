@@ -79,7 +79,7 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
             scrolled ? "bg-navy-900/88 shadow-[0_10px_40px_-12px_rgba(5,13,43,0.55)] backdrop-blur-xl" : "bg-transparent",
           )}
         >
-          <Logo variant="dark" src={logo} priority className="h-10 shrink-0 sm:h-12 lg:h-10 xl:h-12" />
+          <Logo variant="dark" animated src={logo} priority className="h-10 shrink-0 sm:h-12 lg:h-10 xl:h-12" />
 
           <nav ref={navRef} aria-label="Main" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
             {nav.map((g) =>
@@ -199,7 +199,7 @@ export function Header({ header, searchIndex, areas, logo }: { header: Content["
           )}
         >
           <div className="flex items-center justify-between">
-            <Logo variant="dark" src={logo} className="h-9" />
+            <Logo variant="dark" animated src={logo} className="h-9" />
             <button
               type="button"
               onClick={() => setMobile(false)}
