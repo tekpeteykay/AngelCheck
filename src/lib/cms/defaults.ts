@@ -25,7 +25,7 @@ export const defaults = {
         "Professional wellbeing visits, companionship, welfare checks and family reassurance in the West Midlands. Discover personalised support with AngelCheck.",
       keywords:
         "welfare checks Birmingham, welfare check service UK, wellbeing visits West Midlands, elderly companionship Birmingham, companionship services Dudley, someone to check on my elderly parents",
-      shareImage: "/images/hero-1.jpg",
+      shareImage: "/images/you-cant-always-be-there-we-can.jpg",
       googleVerification: "",
     },
     contact: {
@@ -128,7 +128,7 @@ export const defaults = {
   },
 
   shared: {
-    services: k.services.map((s) => ({ ...s, imageAlt: "", points: s.points ? [...s.points] : [] })),
+    services: k.services.map((s) => ({ ...s, points: s.points ? [...s.points] : [] })),
     steps: k.steps.map((s) => ({ ...s })),
     faqs: k.faqs.map((f) => ({ ...f })),
     audiences: k.audiences.map((a) => ({ ...a })),
@@ -146,16 +146,16 @@ export const defaults = {
       secondary: cta("Explore Our Services", "/services"),
       slideSeconds: 6.5,
       slides: [
-        { image: "/images/hero-1.jpg", imageAlt: "A friendly AngelCheck visitor sharing a conversation with an older woman in her bright living room", label: "A friendly face", caption: "Wellbeing visits & companionship", icon: "teacup" },
-        { image: "/images/hero-2.jpg", imageAlt: "A visitor wearing photo ID chatting with an older woman on her sofa", label: "Peace of mind, close by", caption: "Assessed non-emergency welfare checks", icon: "doorbell" },
-        { image: "/images/hero-3.jpg", imageAlt: "A woman waving to family on a video call from overseas", label: "Across every border", caption: "International family reassurance", icon: "globe" },
+        { image: "/images/you-cant-always-be-there-we-can.jpg", imageAlt: "An AngelCheck visitor in uniform smiling with an older man on the sofa in his living room", label: "A friendly face", caption: "Wellbeing visits & companionship", icon: "teacup" },
+        { image: "/images/you-cant-always-be-there-we-can-doorstep.jpg", imageAlt: "An AngelCheck visitor with a tablet greeting an older man at his front door", label: "Peace of mind, close by", caption: "Assessed non-emergency welfare checks", icon: "doorbell" },
+        { image: "/images/international-family-reassurance.jpg", imageAlt: "An AngelCheck visitor helping an older woman use a tablet at home", label: "Across every border", caption: "International family reassurance", icon: "globe" },
       ],
     },
     cards: {
       items: [
-        { style: "White", tag: "Who we are", title: k.about.headline, image: "/images/card-about.jpg", imageAlt: "An AngelCheck visitor laughing with an older man over a cup of tea", href: "/about", showFoundingPlaces: false, placesText: "", fullText: "" },
-        { style: "Lime (heart photo)", tag: "Founding customer offer", title: "Exceptional support. Special introductory prices.", image: "/images/card-offer.jpg", imageAlt: "Two friends smiling together at home", href: "/plans#founding", showFoundingPlaces: true, placesText: "{remaining} of {limit} founding places remaining.", fullText: "Founding places are now full." },
-        { style: "White", tag: "Welfare checks", title: k.welfare.headline, image: "/images/card-welfare.jpg", imageAlt: "A friendly visitor at a front door", href: "/welfare-checks", showFoundingPlaces: false, placesText: "", fullText: "" },
+        { style: "White", tag: "Who we are", title: k.about.headline, image: "/images/compassionate-home-care-visit.jpg", imageAlt: "An AngelCheck visitor smiling with an older woman at home", href: "/about", showFoundingPlaces: false, placesText: "", fullText: "" },
+        { style: "Lime (heart photo)", tag: "Founding customer offer", title: "Exceptional support. Special introductory prices.", image: "/images/community-wellbeing.jpg", imageAlt: "AngelCheck team members laughing with older people at a community centre", href: "/plans#founding", showFoundingPlaces: true, placesText: "{remaining} of {limit} founding places remaining.", fullText: "Founding places are now full." },
+        { style: "White", tag: "Welfare checks", title: k.welfare.headline, image: "/images/one-off-wellbeing-check.jpg", imageAlt: "An AngelCheck visitor checking in on an older man at his front door", href: "/welfare-checks", showFoundingPlaces: false, placesText: "", fullText: "" },
       ],
     },
     story: {
@@ -200,8 +200,8 @@ export const defaults = {
       button: cta("See All Plans & One-off Visits", "/plans"),
     },
     welfare: {
-      image: "/images/service-welfare.jpg",
-      imageAlt: "An AngelCheck visitor waiting respectfully at a front door",
+      image: "/images/you-cant-always-be-there-we-can-doorstep.jpg",
+      imageAlt: "An AngelCheck visitor with a tablet greeting an older man at his front door",
       captionLabel: "When might you need us?",
       caption: k.welfare.when[0],
       tag: "One-off welfare checks",
@@ -216,8 +216,8 @@ export const defaults = {
       points: [...k.international.includes],
       close: k.international.close,
       button: cta("Explore International Plans", "/international-families"),
-      image: "/images/service-international.jpg",
-      imageAlt: "A young woman video-calling her family from abroad",
+      image: "/images/international-family-reassurance.jpg",
+      imageAlt: "An AngelCheck visitor helping an older woman use a tablet at home",
       badgeLabel: "Across time zones",
       badgeText: "Authorised visit summaries",
     },
@@ -279,35 +279,35 @@ export const defaults = {
 
   about: {
     meta: { title: "About Us", description: "AngelCheck was founded on a simple belief: no one should feel forgotten because the people who love them cannot always be there." , shareImage: "" },
-    hero: { tag: "About AngelCheck", title: k.about.headline, lead: k.about.paragraphs[0], image: "/images/about.jpg", imageAlt: "An AngelCheck visitor and an older woman looking at a photo album together", button: cta("Let’s Get Started", "/how-it-works") },
+    hero: { tag: "About AngelCheck", title: k.about.headline, lead: k.about.paragraphs[0], image: "/images/community-wellbeing.jpg", imageAlt: "AngelCheck team members laughing with older people at a community centre", button: cta("Let’s Get Started", "/how-it-works") },
     story: { tag: "Our story", title: "Modern life has changed the way families live.", status: k.about.status, paragraphs: k.about.paragraphs.slice(1) },
     vision: { tag: "Vision", text: k.about.vision },
     mission: { tag: "Mission", text: k.about.mission },
-    values: { tag: "Our values", title: "What guides every visit.", image: "/images/card-about.jpg", imageAlt: "" },
+    values: { tag: "Our values", title: "What guides every visit.", image: "/images/neighbourhood-walk.jpg", imageAlt: "An AngelCheck visitor walking arm in arm with an older man through his neighbourhood" },
     scope: { show: true },
     closing: { text: k.brand.positioning.join(" "), small: k.brand.closing, primary: cta("Arrange a Visit", "/arrange-a-visit"), secondary: cta("Join the AngelCheck Team", "/careers") },
   },
 
   howItWorks: {
     meta: { title: "How It Works", description: "Reassurance made simple: tell us your needs, we personalise your service, meet your AngelCheck visitor and receive authorised updates." , shareImage: "" },
-    hero: { tag: "How it works", title: "Reassurance made simple.", lead: "From your first conversation to ongoing peace of mind, here is how AngelCheck works.", image: "/images/hero-2.jpg", imageAlt: "An AngelCheck visitor chatting with an older man at home", button: cta("Let’s Get Started", "/arrange-a-visit") },
+    hero: { tag: "How it works", title: "Reassurance made simple.", lead: "From your first conversation to ongoing peace of mind, here is how AngelCheck works.", image: "/images/regular-wellbeing-check.jpg", imageAlt: "An AngelCheck visitor sitting with an older man in his living room", button: cta("Let’s Get Started", "/arrange-a-visit") },
     steps: { firstStepButton: cta("Start here", "/arrange-a-visit") },
     beforeVisit: {
       tag: "Before your first visit",
       title: "Suitability first. Payment second.",
       text: "We assess suitability, agree support with the adult receiving it and confirm availability in your area before anything is booked. Only then do we send a secure Stripe payment link for your chosen plan or visit.",
-      image: "/images/card-about.jpg",
-      imageAlt: "A visitor and client sharing a cup of tea",
+      image: "/images/compassionate-home-care-visit.jpg",
+      imageAlt: "An AngelCheck visitor smiling with an older woman at home",
     },
     emergency: { show: true },
   },
 
   trust: {
     meta: { title: "Trust & Safeguarding", description: "Safeguarding, vetting, training and Verified Visit Assurance at the heart of every AngelCheck visit." , shareImage: "" },
-    hero: { tag: "Trust & safeguarding", title: k.trust.headline, lead: "Safeguarding and risk assessment sit at the heart of everything we do.", image: "/images/trust.jpg", imageAlt: "A professional AngelCheck visitor in a navy uniform with photo identification", button: cta("Arrange a Visit", "/arrange-a-visit") },
+    hero: { tag: "Trust & safeguarding", title: k.trust.headline, lead: "Safeguarding and risk assessment sit at the heart of everything we do.", image: "/images/trust-and-safeguarding.jpg", imageAlt: "An AngelCheck visitor wearing photo ID with a reassuring hand on an older woman’s shoulder", button: cta("Arrange a Visit", "/arrange-a-visit") },
     commitments: { show: true },
     people: { tag: "Our people", title: k.trust.peopleHeadline, paragraphs: [...k.trust.people], frameworkTitle: "Development framework" },
-    verified: { tag: "Verified Visit Assurance", title: "Accountability you can rely on.", paragraphs: [...k.trust.verified], image: "/images/service-welfare.jpg", imageAlt: "A visitor arriving at a client’s front door" },
+    verified: { tag: "Verified Visit Assurance", title: "Accountability you can rely on.", paragraphs: [...k.trust.verified], image: "/images/you-cant-always-be-there-we-can-doorstep.jpg", imageAlt: "An AngelCheck visitor with a tablet greeting an older man at his front door" },
   },
 
   technology: {
@@ -354,33 +354,33 @@ export const defaults = {
 
   welfare: {
     meta: { title: "One-off Welfare Checks", description: "Haven’t heard from someone you love? Request an assessed, non-emergency welfare visit in the West Midlands with AngelCheck." , shareImage: "" },
-    hero: { tag: "One-off welfare checks", title: k.welfare.headline, lead: k.welfare.lead, image: "/images/card-welfare.jpg", imageAlt: "A visitor standing respectfully at a front door", button: cta("Request a Welfare Check", "#request") },
+    hero: { tag: "One-off welfare checks", title: k.welfare.headline, lead: k.welfare.lead, image: "/images/one-off-wellbeing-check.jpg", imageAlt: "An AngelCheck visitor checking in on an older man at his front door", button: cta("Request a Welfare Check", "#request") },
     emergency: { show: true },
     when: { tag: "When might you need us?", text: k.welfare.body, points: [...k.welfare.when] },
     during: { tag: "What happens during a welfare check?", paragraphs: [...k.welfare.during] },
     prices: { label: "Provisional prices · after screening only", note: "We never take payment for an unscreened request. Priority visits are subject to screening and availability, not emergencies." },
-    request: { tag: "Request a welfare check", title: "Tell us about your concern.", text: "Our team will assess the request and verify your identity before arranging any visit or asking for an exact address.", image: "/images/hero-3.jpg", imageAlt: "A family member checking messages from overseas" },
+    request: { tag: "Request a welfare check", title: "Tell us about your concern.", text: "Our team will assess the request and verify your identity before arranging any visit or asking for an exact address.", image: "/images/you-cant-always-be-there-we-can-doorstep.jpg", imageAlt: "An AngelCheck visitor with a tablet greeting an older man at his front door" },
   },
 
   international: {
     meta: { title: "International Family Reassurance", description: "Distance should never mean disconnection. Agreed professional visits and authorised updates for families overseas with loved ones in the UK." , shareImage: "" },
-    hero: { tag: "International families", title: k.international.headline, lead: k.international.lead, image: "/images/service-international.jpg", imageAlt: "A young woman on a video call with family", button: cta("Explore International Plans", "#register") },
+    hero: { tag: "International families", title: k.international.headline, lead: k.international.lead, image: "/images/international-family-reassurance.jpg", imageAlt: "An AngelCheck visitor helping an older woman use a tablet at home", button: cta("Explore International Plans", "#register") },
     help: { tag: "How AngelCheck can help", text: k.international.body, groups: k.international.groups.map((g) => ({ ...g })) },
-    includes: { tag: "What your subscription can include", points: [...k.international.includes], close: k.international.close, image: "/images/hero-3.jpg", imageAlt: "" },
+    includes: { tag: "What your subscription can include", points: [...k.international.includes], close: k.international.close, image: "/images/compassionate-home-care-visit.jpg", imageAlt: "An AngelCheck visitor smiling with an older woman at home" },
     plans: { tag: "International subscription plans", title: "Planned after our initial pilot.", text: k.international.phase },
     register: { tag: "Register interest", title: "Stay Connected from Abroad", text: "You can enquire from overseas about loved ones in our UK service areas. Adult consent, identity verification, lawful disclosure and safeguarding screening are essential. No ongoing covert monitoring.", newsTitle: "Just want launch news?", newsButton: "Notify Me" },
   },
 
   organisations: {
     meta: { title: "Organisations & Partnerships", description: "Flexible, person-centred wellbeing programmes for local authorities, housing associations, universities, charities and employers." , shareImage: "" },
-    hero: { tag: "Organisations", title: k.organisations.headline, lead: k.organisations.lead, image: "/images/service-organisations.jpg", imageAlt: "A professional meeting around a table", button: cta("Discuss a Partnership", "#partner") },
+    hero: { tag: "Organisations", title: k.organisations.headline, lead: k.organisations.lead, image: "/images/corporate-and-institutional-wellbeing.jpg", imageAlt: "An AngelCheck team member talking with partners around a meeting table", button: cta("Discuss a Partnership", "#partner") },
     partners: { tag: "Potential partners", title: "Proposed service opportunities.", items: k.organisations.partners.map((p) => ({ ...p })) },
-    partner: { tag: "Partnerships", title: "Let’s build something meaningful together.", text: k.organisations.offer, emailPrompt: "Prefer email?", image: "/images/card-about.jpg", imageAlt: "" },
+    partner: { tag: "Partnerships", title: "Let’s build something meaningful together.", text: k.organisations.offer, emailPrompt: "Prefer email?", image: "/images/community-wellbeing.jpg", imageAlt: "AngelCheck team members laughing with older people at a community centre" },
   },
 
   careers: {
     meta: { title: "Careers", description: "Don’t just find a job. Make a difference. Join AngelCheck as a wellbeing visitor in the West Midlands." , shareImage: "" },
-    hero: { tag: "Careers", title: k.careers.headline, lead: k.careers.lead, image: "/images/careers.jpg", imageAlt: "A smiling AngelCheck team member", button: cta("Join the AngelCheck Team", "#apply") },
+    hero: { tag: "Careers", title: k.careers.headline, lead: k.careers.lead, image: "/images/staff-careers.jpg", imageAlt: "Two smiling AngelCheck team members in uniform wearing photo ID", button: cta("Join the AngelCheck Team", "#apply") },
     offer: { tag: "What we offer", items: [...k.careers.benefits] },
     seek: { tag: "What we look for", items: [...k.careers.seek], note: `${k.careers.seekNote} Staff complete applicable vetting, training and sign-off before lone deployment.` },
     training: { title: "Training you’ll receive" },
@@ -405,7 +405,7 @@ export const defaults = {
   arrange: {
     meta: { title: "Arrange a Visit", description: "Tell us who needs support and what you hope to achieve. AngelCheck will personalise a service and confirm suitability before any payment." , shareImage: "" },
     hero: { tag: "Arrange a visit", title: "Let’s get started.", lead: "Tell us about your needs. We’ll personalise your service, confirm suitability and availability, and only then send a secure payment link." },
-    aside: { image: "/images/hero-1.jpg", imageAlt: "", nextTag: "What happens next", stepsShown: 4 },
+    aside: { image: "/images/regular-wellbeing-check.jpg", imageAlt: "An AngelCheck visitor sitting with an older man in his living room", nextTag: "What happens next", stepsShown: 4 },
   },
 
   plans: {

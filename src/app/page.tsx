@@ -76,7 +76,7 @@ export default async function HomePage() {
                         {places ? <p className="mt-2 text-[13.5px] text-navy-900/65">{places}</p> : null}
                         {card.image ? (
                           <div className="relative mt-6 aspect-[4/3] flex-1 overflow-hidden rounded-[1.25rem]">
-                            <Media src={card.image} alt={card.imageAlt} sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
+                            <Media tall="desktop" src={card.image} alt={card.imageAlt} sizes="(min-width: 768px) 30vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" />
                           </div>
                         ) : null}
                       </Link>
@@ -161,7 +161,7 @@ export default async function HomePage() {
               {c.shared.services.map((s, n) => (
                 <Reveal key={s.slug + n} delay={(n % 3) * 120}>
                   <Link href={s.href || "/services"} className="group relative block aspect-[4/5] overflow-hidden rounded-[1.6rem] bg-navy-800">
-                    {s.image ? <Media src={s.image} alt={s.imageAlt} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
+                    {s.image ? <Media tall src={s.image} alt={s.imageAlt} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent" />
                     <span className="absolute left-5 top-5">
                       <IconBadge name={s.icon as IconName} />
@@ -279,7 +279,7 @@ export default async function HomePage() {
           <Container>
             <div className="grid items-stretch gap-4 lg:grid-cols-2">
               <Reveal className="relative min-h-[420px] overflow-hidden rounded-[1.75rem] bg-navy-800">
-                {h.welfare.image ? <Media src={h.welfare.image} alt={h.welfare.imageAlt} sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" /> : null}
+                {h.welfare.image ? <Media tall src={h.welfare.image} alt={h.welfare.imageAlt} sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" /> : null}
                 {h.welfare.caption ? (
                   <div className="absolute bottom-4 left-4 right-4 rounded-[1.2rem] bg-white/90 p-5 backdrop-blur">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy-700">{h.welfare.captionLabel}</p>
@@ -331,7 +331,7 @@ export default async function HomePage() {
                 </Reveal>
                 <Reveal delay={120} className="relative">
                   <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-white/10">
-                    {h.international.image ? <Media src={h.international.image} alt={h.international.imageAlt} sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" /> : null}
+                    {h.international.image ? <Media tall src={h.international.image} alt={h.international.imageAlt} sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" /> : null}
                   </div>
                   {h.international.badgeText ? (
                     <div className="absolute -bottom-6 left-6 right-6 rounded-[1.3rem] bg-white p-5 text-navy-900 shadow-xl sm:left-auto sm:right-[-12px] sm:w-72">
