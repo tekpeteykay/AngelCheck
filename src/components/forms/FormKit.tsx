@@ -5,6 +5,7 @@ import { LiquidButton } from "../LiquidButton";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
 import { countries } from "@/lib/countries";
+import { asOptions, SelectField } from "./SelectField";
 import { PhoneField } from "./PhoneField";
 import { Rich } from "../Rich";
 import { useFormText } from "./FormText";
@@ -118,16 +119,10 @@ export function PhoneInput({ error, dark, required }: { error?: string; dark?: b
   return <PhoneField error={error} dark={dark} required={required} insideField />;
 }
 
+const countryOptions = asOptions(countries.map((c) => c.name));
+
 export function CountrySelect({ dark, defaultValue = "United Kingdom" }: { dark?: boolean; defaultValue?: string }) {
-  return (
-    <select id="country" name="country" defaultValue={defaultValue} className={cx("field", dark && "field-dark")}>
-      {countries.map((c) => (
-        <option key={c.code} value={c.name}>
-          {c.name}
-        </option>
-      ))}
-    </select>
-  );
+  return <SelectField name="country" options={countryOptions} defaultValue={defaultValue} dark={dark} />;
 }
 
 export function Check({

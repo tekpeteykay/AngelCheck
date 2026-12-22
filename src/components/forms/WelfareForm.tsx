@@ -1,6 +1,7 @@
 "use client";
 
 import { Rich } from "../Rich";
+import { asOptions, SelectField } from "./SelectField";
 import { useFormText } from "./FormText";
 import { cx } from "../ui";
 import { Check, CountrySelect, Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
@@ -54,27 +55,13 @@ export function WelfareForm() {
             <input id="person_first_name" name="person_first_name" className="field" />
           </Field>
           <Field label={w.relationship} name="relationship" required error={errors.relationship}>
-            <select id="relationship" name="relationship" defaultValue="" aria-invalid={!!errors.relationship} className="field">
-              <option value="" disabled>
-                {w.relationshipPlaceholder}
-              </option>
-              {t.options.relationships.filter((r) => r.value !== "myself").map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+            <SelectField name="relationship" options={t.options.relationships.filter((r) => r.value !== "myself")} placeholder={w.relationshipPlaceholder} invalid={!!errors.relationship} />
           </Field>
           <Field label={w.area} name="service_area" required error={errors.service_area} hint={w.areaHint}>
             <input id="service_area" name="service_area" placeholder={w.areaPlaceholder} aria-invalid={!!errors.service_area} className="field" />
           </Field>
           <Field label={w.lastContact} name="last_contact">
-            <select id="last_contact" name="last_contact" defaultValue="" className="field">
-              <option value="">{w.lastContactNone}</option>
-              {t.options.lastContact.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </select>
+            <SelectField name="last_contact" options={[{ value: "", label: w.lastContactNone }, ...asOptions(t.options.lastContact)]} />
           </Field>
           <Field label={w.tried} name="tried" className="sm:col-span-2">
             <input id="tried" name="tried" placeholder={w.triedPlaceholder} className="field" />

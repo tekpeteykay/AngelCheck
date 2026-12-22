@@ -137,15 +137,15 @@ export function PhoneField({
       ) : null}
 
       {open ? (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-40 w-[min(100%,340px)] overflow-hidden rounded-2xl border border-mist-200 bg-white text-navy-900 shadow-[0_24px_60px_-20px_rgba(5,13,43,0.45)]">
-          <div className="border-b border-mist-200 p-2">
+        <div className={cx("field-menu absolute left-0 top-[calc(100%+8px)] z-40 w-[min(100%,340px)]", dark && "field-menu-dark")}>
+          <div className={cx("border-b p-2", dark ? "border-white/15" : "border-mist-200")}>
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search country or code"
               aria-label="Search country or code"
-              className="field !rounded-xl !py-2.5"
+              className={cx("field !rounded-xl !py-2.5", dark && "field-dark")}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -154,21 +154,22 @@ export function PhoneField({
               }}
             />
           </div>
-          <ul id={listId} role="listbox" aria-label="Country codes" className="max-h-64 overflow-y-auto py-1">
+          <ul id={listId} role="listbox" aria-label="Country codes" className="max-h-64 overflow-y-auto p-1.5">
             {filtered.map((c) => (
               <li key={c.code} role="option" aria-selected={c.code === code}>
                 <button
                   type="button"
+                  data-selected={c.code === code || undefined}
                   onClick={() => pick(c.code)}
-                  className={cx("flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-[15px] hover:bg-mist", c.code === code && "bg-lime-300/40 font-semibold")}
+                  className="field-option flex w-full items-center gap-3 text-left"
                 >
                   <Flag code={c.code} className="h-[15px] w-[22px] shrink-0" />
                   <span className="flex-1 truncate">{c.name}</span>
-                  <span className="tabular-nums text-navy-900/65">{c.dial}</span>
+                  <span className="tabular-nums opacity-75">{c.dial}</span>
                 </button>
               </li>
             ))}
-            {filtered.length === 0 ? <li className="px-4 py-3 text-[14px] text-navy-900/65">No match</li> : null}
+            {filtered.length === 0 ? <li className="px-4 py-3 text-[14px] opacity-75">No match</li> : null}
           </ul>
         </div>
       ) : null}
