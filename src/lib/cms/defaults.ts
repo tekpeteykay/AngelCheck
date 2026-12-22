@@ -381,7 +381,6 @@ export const defaults = {
   careers: {
     meta: { title: "Careers", description: "Don’t just find a job. Make a difference. Join AngelCheck as a wellbeing visitor in the West Midlands." , shareImage: "" },
     hero: { tag: "Careers", title: k.careers.headline, lead: k.careers.lead, image: "/images/careers.jpg", imageAlt: "A smiling AngelCheck team member", button: cta("Join the AngelCheck Team", "#apply") },
-    pay: { tag: "Pay", amount: "£15.50", unit: "per hour, proposed basic pay for competent visitors", text: k.careers.pay },
     offer: { tag: "What we offer", items: [...k.careers.benefits] },
     seek: { tag: "What we look for", items: [...k.careers.seek], note: `${k.careers.seekNote} Staff complete applicable vetting, training and sign-off before lone deployment.` },
     training: { title: "Training you’ll receive" },

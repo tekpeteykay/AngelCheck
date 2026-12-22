@@ -400,7 +400,6 @@ export const organisations = {
 export const careers = {
   headline: "Don’t just find a job. Make a difference.",
   lead: "Are you compassionate, dependable and passionate about making a difference? We are building a professional team that shares our commitment to dignity and excellence.",
-  pay: "Proposed basic pay from £15.50/hour for competent visitors; paid eligible inter-client travel time and approved travel expenses.",
   benefits: [
     "Structured induction",
     "Professional uniforms",
