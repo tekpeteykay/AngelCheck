@@ -32,7 +32,7 @@ export const defaults = {
       emails: k.contacts.map((c) => ({ ...c })),
       phoneLabel: "Phone · office · hours",
       phoneText: "To be confirmed before launch.",
-      partnershipsEmail: "partnerships@angelcheck.co.uk",
+      partnershipsEmail: "hello@angelcheck.org",
       careersEmail: "careers@angelcheck.org",
     },
     social: {
@@ -85,10 +85,7 @@ export const defaults = {
     },
     emails: {
       alerts: [
-        { form: "All forms", to: "hello@angelcheck.co.uk" },
-        { form: "Online booking", to: "visits@angelcheck.co.uk" },
-        { form: "Partnership", to: "partnerships@angelcheck.co.uk" },
-        { form: "Careers", to: "careers@angelcheck.co.uk" },
+        { form: "All forms", to: "hello@angelcheck.org" },
       ],
       senders: [{ senderForm: "Careers", from: "careers@angelcheck.org" }],
       fromName: "AngelCheck",
@@ -612,7 +609,7 @@ export const defaults = {
   },
 
   notFound: {
-    error: { title: "Something went wrong.", text: "Sorry, this page didn’t load properly. Please try again. If it keeps happening, email [hello@angelcheck.co.uk](mailto:hello@angelcheck.co.uk).", retry: "Try again", home: cta("Back to Home", "/") },
+    error: { title: "Something went wrong.", text: "Sorry, this page didn’t load properly. Please try again. If it keeps happening, email [hello@angelcheck.org](mailto:hello@angelcheck.org).", retry: "Try again", home: cta("Back to Home", "/") },
     page: { tag: "404", title: "We couldn’t find that page.", text: "It may have moved. Try the search, or head back home.", primary: cta("Back to Home", "/"), secondary: cta("Contact Us", "/contact") },
   },
 };

@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
           <form action={login} className="mt-6 space-y-4">
             <div>
               <label htmlFor="email" className="block text-[13.5px] font-semibold text-navy-900">Email</label>
-              <input id="email" name="email" autoComplete="username" required className="field mt-2" placeholder="you@angelcheck.co.uk" />
+              <input id="email" name="email" autoComplete="username" required className="field mt-2" placeholder="you@angelcheck.org" />
             </div>
             <div>
               <label htmlFor="password" className="block text-[13.5px] font-semibold text-navy-900">Password</label>

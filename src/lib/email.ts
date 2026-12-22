@@ -5,7 +5,7 @@ import type { Enquiry, EnquiryType } from "./db";
 
 /**
  * Email through Resend (https://resend.com). Needs RESEND_API_KEY and EMAIL_FROM
- * (an address on a domain verified in Resend, e.g. hello@angelcheck.co.uk).
+ * (an address on a domain verified in Resend, e.g. hello@angelcheck.org).
  * Without them, emails are skipped and a note is logged; the site keeps working.
  */
 

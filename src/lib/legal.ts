@@ -13,7 +13,7 @@ export const legalPages: LegalPage[] = [
       { h: "How we use it", p: "We use your information to respond to your enquiry, assess suitability, screen welfare check requests, arrange services you ask for and manage payments. We only send marketing if you separately opt in." },
       { h: "Sharing and authorised updates", p: "Visit updates are shared only with authorised individuals, according to agreed permissions and lawful sharing arrangements. Payment does not automatically confer access to private records." },
       { h: "Payments", p: "Card and subscription payments are processed securely by Stripe. AngelCheck does not store full card details." },
-      { h: "Your rights", p: "You can ask to access, correct or delete your information, or object to its use, by emailing hello@angelcheck.co.uk." },
+      { h: "Your rights", p: "You can ask to access, correct or delete your information, or object to its use, by emailing hello@angelcheck.org." },
     ],
   },
   {
@@ -52,7 +52,7 @@ export const legalPages: LegalPage[] = [
     title: "Complaints Procedure",
     intro: "We want to hear when something has not gone as it should, so we can put it right.",
     sections: [
-      { h: "How to complain", p: "Email hello@angelcheck.co.uk with your name, contact details and what happened. We will acknowledge your complaint and explain the next steps." },
+      { h: "How to complain", p: "Email hello@angelcheck.org with your name, contact details and what happened. We will acknowledge your complaint and explain the next steps." },
       { h: "How we respond", p: "We will investigate fairly, keep you informed and explain the outcome and any action we are taking." },
     ],
   },
@@ -62,7 +62,7 @@ export const legalPages: LegalPage[] = [
     intro: "We want everyone to be able to use the AngelCheck website.",
     sections: [
       { h: "What we do", p: "The site is designed mobile-first with readable type, strong colour contrast, visible focus states, keyboard navigation, descriptive image text and reduced-motion support." },
-      { h: "Feedback", p: "If you find any part of the site difficult to use, please email hello@angelcheck.co.uk and tell us how we can help." },
+      { h: "Feedback", p: "If you find any part of the site difficult to use, please email hello@angelcheck.org and tell us how we can help." },
     ],
   },
   {

@@ -103,6 +103,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ref: enquiry.ref, redirect: `/checkout/${link.token}` });
   } catch (e) {
     console.error("[book]", e);
-    return NextResponse.json({ ok: false, error: "We couldn’t start your checkout. Please try again or email hello@angelcheck.co.uk." }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "We couldn’t start your checkout. Please try again or email hello@angelcheck.org." }, { status: 500 });
   }
 }
