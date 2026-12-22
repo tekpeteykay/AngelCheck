@@ -113,6 +113,21 @@ function siteBase() {
   return (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
 }
 
+/**
+ * The team replies to these from their own mail app, which quotes the whole email back to the
+ * customer. So it holds only the customer's own words: no header, buttons, details or footer.
+ * Anything for the team goes in an attached file, which replies leave out.
+ */
+function fromCustomer(name: string, brand: string, words: string) {
+  // Characters with a meaning in address headers (as in "Doe, Jane") could get the email refused.
+  const safe = name.replace(/[()<>[\]:;@\\,."\s]+/g, " ").trim().slice(0, 60) || "Customer";
+  return {
+    fromName: `${safe} via ${brand}`,
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">${esc(words).replace(/\r?\n/g, "<br>")}</div>`,
+    text: words,
+  };
+}
+
 /** Alert the team and confirm to the customer. Never throws. */
 export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "full_name" | "email" | "phone" | "country" | "service_area" | "service" | "relationship" | "plan_id" | "message" | "payload">) {
   try {
@@ -140,15 +155,17 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
         ...Object.entries(e.payload || {}).map(([k, v]) => [k.replace(/_/g, " "), v === true ? "yes" : v === false ? "no" : String(v ?? "")] as [string, string]),
       ];
       const filled = rows.filter(([, v]) => v);
-      const html = layout(
-        `<p style="margin:0 0 16px;font-size:18px;font-weight:bold">${esc(fill(s.teamSubject, vars))}</p>
-<table style="width:100%;border-collapse:collapse;font-size:14px">${filled
-          .map(([k, v]) => `<tr><td style="padding:6px 10px 6px 0;color:#5b6480;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0">${esc(String(v)).replace(/\n/g, "<br>")}</td></tr>`)
-          .join("")}</table>
-<p style="margin:20px 0 0"><a href="${base}/admin/requests?q=${encodeURIComponent(e.ref)}" style="display:inline-block;background:#0c1f5b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Open in admin</a></p>`,
-        "Sent by the AngelCheck website.",
-      );
-      await send({ to, subject: fill(s.teamSubject, vars), html, text: filled.map(([k, v]) => `${k}: ${v}`).join("\n"), replyTo: e.email });
+      const name = e.full_name || e.email;
+      const details = [...filled.map(([k, v]) => `${k}: ${v}`), "", `Open in admin: ${base}/admin/requests?q=${encodeURIComponent(e.ref)}`].join("\r\n");
+      const urgent = e.payload?.priority === "priority" ? "PRIORITY - " : "";
+      await send({
+        to,
+        ...fromCustomer(name, c.settings.brand.name, e.message || `${form} form sent from the ${c.settings.brand.name} website.`),
+        subject: fill(s.alertSubject, { ...vars, form }),
+        // The byte order mark makes phones show accented names correctly.
+        attachments: [{ filename: `${urgent}Customer details ${e.ref}.txt`, content: Buffer.from("\uFEFF" + details).toString("base64") }],
+        replyTo: e.email,
+      });
     }
 
     // 2. Customer confirmation
@@ -301,9 +318,7 @@ function parseSender(raw: string) {
 }
 
 /**
- * Passes on an email a customer sent straight to the inbox (hello@…).
- * It holds only the customer's own words and files, under their subject: when the team
- * replies, their mail app quotes all of it back to the customer.
+ * Passes on an email a customer sent straight to the inbox (hello@…), under their own subject.
  * Returns false only when it should be tried again.
  */
 export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
@@ -324,14 +339,11 @@ export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
     const parts = [body, missing.length ? `[Not included here: ${missing.join(", ")}]` : ""].filter(Boolean).join("\n\n") || "[No message]";
     return {
       to,
-      // Characters with a meaning in address headers (as in "Doe, Jane") could get the email refused.
-      fromName: `${sender.name.replace(/[()<>[\]:;@\\,."\s]+/g, " ").trim().slice(0, 60) || "Customer"} via ${settings.brand.name}`,
+      ...fromCustomer(sender.name, settings.brand.name, parts),
       subject: m.subject.replace(/\s+/g, " ").trim().slice(0, 200) || "(no subject)",
       replyTo: m.replyTo ? parseSender(m.replyTo).address : sender.address,
       // Keeps the team's reply in the customer's own conversation.
       headers: m.messageId ? { "In-Reply-To": m.messageId, References: m.messageId } : undefined,
-      html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">${esc(parts).replace(/\r?\n/g, "<br>")}</div>`,
-      text: parts,
     };
   };
   if (await send({ ...mail(m.notAttached), attachments: m.files, idempotencyKey: `inbox-alert/${m.id}` })) return true;

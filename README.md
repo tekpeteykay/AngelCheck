@@ -109,6 +109,7 @@ On the live site the "Test payment" button never appears. Until a Stripe key is 
 - **Two-step login:** each person can turn it on under My account. Once a named owner uses it, the shared master password stops working (set `ADMIN_ALLOW_MASTER=1` to get back in if needed).
 - **Privacy & backups** (owners): find, download or erase a person's data; download a full backup; see the activity log.
 - **Weekly encrypted backup:** `.github/workflows/backup.yml`. Add the GitHub secrets `SUPABASE_DB_URL` (Supabase → Connect → Session pooler string) and `BACKUP_PASSPHRASE`.
+- **Form alerts** hold only the customer's own message, because replying quotes the email back to them. Their phone, area and other answers are in the attached "Customer details" file, which replies leave out, and in /admin → Requests.
 - **Error alerts:** server errors on the live site email the team (Settings → Emails → error alerts address; needs Resend).
 - **Postcode lookup (free, on by default):** the booking form suggests postcodes as you type and fills the town and county, using the free postcodes.io service (no key). The customer types the house number and street.
 - **Full address search (optional, paid):** set `IDEAL_POSTCODES_API_KEY` (ideal-postcodes.co.uk) to search whole addresses instead. Off unless the key is set.

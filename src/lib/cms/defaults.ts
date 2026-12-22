@@ -92,7 +92,7 @@ export const defaults = {
       ],
       fromName: "AngelCheck",
       logoForEmails: "",
-      teamSubject: "New {form} from {name} ({ref})",
+      alertSubject: "{form} ({ref})",
       sendConfirmation: true,
       confirmationSubject: "We’ve received your {form} ({ref})",
       greeting: "Hello {name},",
