@@ -252,6 +252,22 @@ export const defaults = {
       primary: cta("All FAQs", "/faqs"),
       secondary: cta("Contact Us", "/contact"),
     },
+    whatWeDontDo: {
+      tag: "Good to know",
+      title: "What We Don’t Do!",
+      lead: "AngelCheck is a visiting and wellbeing service. We are not a care home or a care agency, so here is what falls outside our role.",
+      items: [
+        { title: "We’re not a care home", copy: "We don’t provide accommodation, residential care or nursing care. We visit people where they already live." },
+        { title: "We don’t provide personal care", copy: "Our visitors don’t help with bathing, dressing or toileting." },
+        { title: "We don’t give medication or treatment", copy: "We don’t administer or manage medication, and we don’t carry out clinical treatment." },
+        { title: "We don’t provide 24-hour or live-in care", copy: "Visits are arranged in advance and take place within our published hours." },
+        { title: "We’re not an emergency service", copy: "If someone may be in immediate danger, call [999](tel:999)." },
+        { title: "We don’t force entry or trace missing people", copy: "Please report a missing person to the police without delay." },
+      ],
+      closeLabel: "What we do",
+      close: "Non-medical wellbeing visits, companionship, practical independent living support, assessed welfare checks and family reassurance.",
+      button: cta("Explore Our Services", "/services"),
+    },
     closing: {
       line1: k.brand.heroLine1,
       line2: k.brand.heroLine2,

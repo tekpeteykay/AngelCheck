@@ -447,6 +447,50 @@ export default async function HomePage() {
         </section>
       ) : null}
 
+      {on("whatWeDontDo") ? (
+        <section id="what-we-dont-do" className="px-2 pb-2 sm:px-3 sm:pb-3">
+          <div className="rounded-[1.6rem] bg-indigo-brand py-20 text-white sm:rounded-[2rem] sm:py-28">
+            <Container>
+              <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+                <Reveal className="self-start lg:sticky lg:top-36">
+                  {h.whatWeDontDo.tag ? <Tag tone="dark">{h.whatWeDontDo.tag}</Tag> : null}
+                  <h2 className="mt-6 text-balance text-[38px] font-medium leading-[1.06] sm:text-[56px]">{h.whatWeDontDo.title}</h2>
+                  {h.whatWeDontDo.lead ? <p className="mt-6 max-w-md text-[16.5px] leading-relaxed text-white/75"><Rich text={h.whatWeDontDo.lead} /></p> : null}
+                </Reveal>
+                {h.whatWeDontDo.items.length ? (
+                  <ul className="divide-y divide-white/15 border-y border-white/15">
+                    {h.whatWeDontDo.items.map((item, n) => (
+                      <li key={n}>
+                        <Reveal delay={(n % 3) * 120} className="flex items-start gap-4 py-6 sm:gap-5">
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-lime-400/50 text-lime-400">
+                            <Icon name="close" size={18} strokeWidth={2} />
+                          </span>
+                          <div className="min-w-0 pt-1">
+                            <h3 className="text-[20px] font-medium leading-snug">{item.title}</h3>
+                            {item.copy ? <p className="mt-1.5 text-[15.5px] leading-relaxed text-white/75"><Rich text={item.copy} /></p> : null}
+                          </div>
+                        </Reveal>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+              {h.whatWeDontDo.close || h.whatWeDontDo.button.text ? (
+                <Reveal className="mt-14 flex flex-col gap-7 rounded-[1.5rem] bg-white p-6 text-navy-900 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+                  <div className="max-w-2xl">
+                    {h.whatWeDontDo.closeLabel ? <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy-700">{h.whatWeDontDo.closeLabel}</p> : null}
+                    {h.whatWeDontDo.close ? <p className="mt-2 font-display text-[19px] leading-snug sm:text-[21px]"><Rich text={h.whatWeDontDo.close} /></p> : null}
+                  </div>
+                  <div className="shrink-0">
+                    <Cta c={h.whatWeDontDo.button} variant="navy" />
+                  </div>
+                </Reveal>
+              ) : null}
+            </Container>
+          </div>
+        </section>
+      ) : null}
+
       {on("closing") ? (
         <section className="px-2 pb-3 sm:px-3">
           <div className="relative overflow-hidden rounded-[1.6rem] bg-lime-500 px-6 py-20 text-center sm:rounded-[2rem] sm:py-28">

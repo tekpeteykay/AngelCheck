@@ -107,6 +107,7 @@ const sectionNames: Record<string, string> = {
   interest: "Register interest form",
   pages: "Legal pages",
   film: "Promotional film",
+  whatWeDontDo: "What we don’t do",
   billing: "Billing page (/billing)",
 };
 
@@ -187,6 +188,7 @@ const fieldNames: Record<string, string> = {
   keywords: "Keywords (comma separated)",
   shareImage: "Image when shared on social media (leave empty to use the site-wide one)",
   close: "Closing line",
+  closeLabel: "Small label above the closing line",
   strap: "Strapline",
   stats: "Numbers",
   count: "How many to show",
@@ -315,7 +317,7 @@ export function flatten(content: Record<string, Record<string, unknown>>): FlatF
 /** Sections the website can hide. Others (menus, settings, labels) are always needed. */
 const hideable: Record<string, string> = {
   settings: "emergency scope",
-  home: "hero cards story film services audiences howItWorks plans welfare international technology trust coverage faqs closing",
+  home: "hero cards story film services audiences howItWorks plans welfare international technology trust coverage faqs whatWeDontDo closing",
   about: "hero story vision mission values scope closing",
   howItWorks: "hero steps beforeVisit emergency",
   trust: "hero commitments people verified",
@@ -352,6 +354,7 @@ const sectionHelp: Record<string, string> = {
   "forms.thanks": "Shown after someone sends a form, and used as the text of their confirmation email. The “check your email” note appears on the website only, while confirmation emails are switched on.",
   "settings.privacy": "How long requests are kept. Every night, closed and declined requests older than this are deleted automatically. Paid bookings are kept for the accounts.",
   "home.film": "The 45–60 second homepage film. This section only appears once a film is added. It never plays by itself or with sound unasked: visitors press play. Add a captions file so people can follow without sound.",
+  "home.whatWeDontDo": "Tells visitors what AngelCheck is not, so nobody mistakes it for a care home or a carer service. Add, remove or reorder the points under Items. It sits just above the closing call to action.",
   "book.flow": "Every label, button and message in the online booking steps.",
 };
 
