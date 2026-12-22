@@ -119,6 +119,7 @@ export type Service = {
   ctaHref: string;
   icon: string;
   image: string;
+  imageAlt: string;
   tag: string;
   points?: string[];
 };
@@ -134,7 +135,8 @@ export const services: Service[] = [
     cta: "Arrange Regular Visits",
     ctaHref: "/arrange-a-visit?service=regular-visits",
     icon: "calendarHeart",
-    image: "/images/service-visits.jpg",
+    image: "/images/regular-wellbeing-check.jpg",
+    imageAlt: "An AngelCheck visitor sitting with an older man in his living room",
     tag: "Scheduled",
     points: [
       "Consistent visitor where practicable",
@@ -153,7 +155,8 @@ export const services: Service[] = [
     cta: "Find a Companion",
     ctaHref: "/arrange-a-visit?service=companionship",
     icon: "teacup",
-    image: "/images/service-companionship.jpg",
+    image: "/images/neighbourhood-walk.jpg",
+    imageAlt: "An AngelCheck visitor walking arm in arm with an older man through his neighbourhood",
     tag: "Connection",
     points: [
       "A cup of tea and a proper conversation",
@@ -172,7 +175,8 @@ export const services: Service[] = [
     cta: "Request a Welfare Check",
     ctaHref: "/welfare-checks#request",
     icon: "doorbell",
-    image: "/images/service-welfare.jpg",
+    image: "/images/one-off-wellbeing-check.jpg",
+    imageAlt: "An AngelCheck visitor checking in on an older man at his front door",
     tag: "Non-emergency",
   },
   {
@@ -185,7 +189,8 @@ export const services: Service[] = [
     cta: "Explore Independent Living",
     ctaHref: "/arrange-a-visit?service=independent-living",
     icon: "keyhouse",
-    image: "/images/service-independent.jpg",
+    image: "/images/independent-living-support.jpg",
+    imageAlt: "An AngelCheck visitor keeping an older man company as he prepares vegetables in his kitchen",
     tag: "Everyday routines",
     points: [
       "Help keeping everyday routines on track",
@@ -204,7 +209,8 @@ export const services: Service[] = [
     cta: "Stay Connected from Abroad",
     ctaHref: "/international-families",
     icon: "globe",
-    image: "/images/service-international.jpg",
+    image: "/images/international-family-reassurance.jpg",
+    imageAlt: "An AngelCheck visitor helping an older woman use a tablet at home",
     tag: "Across borders",
   },
   {
@@ -217,7 +223,8 @@ export const services: Service[] = [
     cta: "Partner With AngelCheck",
     ctaHref: "/organisations#partner",
     icon: "blocks",
-    image: "/images/service-organisations.jpg",
+    image: "/images/corporate-and-institutional-wellbeing.jpg",
+    imageAlt: "An AngelCheck team member talking with partners around a meeting table",
     tag: "Partnerships",
   },
 ];

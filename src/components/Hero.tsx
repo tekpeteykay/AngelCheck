@@ -97,6 +97,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
               alt={s.imageAlt}
               priority={n === 0}
               sizes="100vw"
+              tall="phone"
               className={cx("object-cover", n === i && "animate-kenburns")}
               key={n === i ? `${s.image}-${tick}` : s.image}
             />

@@ -2,15 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { MediaItem } from "@/lib/db";
+import { sitePhotos } from "@/lib/photo-focus";
 import { mediaKind, type MediaKind } from "@/lib/media-kind";
 import { listImages, removeImage, startFileUpload, uploadImage } from "../actions";
 import { prepareImage, uploadLargeFile } from "./upload";
-
-const siteImages = [
-  "/images/hero-1.jpg", "/images/hero-2.jpg", "/images/hero-3.jpg", "/images/card-about.jpg", "/images/card-offer.jpg", "/images/card-welfare.jpg",
-  "/images/service-visits.jpg", "/images/service-companionship.jpg", "/images/service-welfare.jpg", "/images/service-independent.jpg",
-  "/images/service-international.jpg", "/images/service-organisations.jpg", "/images/about.jpg", "/images/careers.jpg", "/images/trust.jpg",
-];
 
 function kb(n: number) {
   return n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -202,7 +197,7 @@ export function MediaLibrary({ initial, onPick, only }: { initial?: MediaItem[];
         <>
           <h3 className="mt-8 text-[13px] font-semibold uppercase tracking-[0.12em] text-navy-900/65">Photos already on the website</h3>
           <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {siteImages.filter(allowed).map((src) => (
+            {sitePhotos.filter(allowed).map((src) => (
               <figure key={src} className="overflow-hidden rounded-2xl bg-mist">
                 <MediaThumb src={src} className="aspect-[4/3] w-full" />
                 {onPick ? (

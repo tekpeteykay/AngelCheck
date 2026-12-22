@@ -96,7 +96,7 @@ export default async function WelfarePage() {
                   <p className="mt-5 text-[16px] leading-relaxed text-navy-900/70"><Rich text={w.request.text} /></p>
                   {w.request.image ? (
                     <div className="relative mt-8 hidden aspect-[4/5] overflow-hidden rounded-[1.5rem] lg:block">
-                      <Media src={w.request.image} alt={w.request.imageAlt} sizes="30vw" className="object-cover" />
+                      <Media tall src={w.request.image} alt={w.request.imageAlt} sizes="30vw" className="object-cover" />
                     </div>
                   ) : null}
                 </div>
