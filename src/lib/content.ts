@@ -36,6 +36,7 @@ export const nav: NavGroup[] = [
       { label: "How It Works", href: "/how-it-works", desc: "Reassurance made simple" },
       { label: "Trust & Safeguarding", href: "/trust-and-safeguarding", desc: "Because trust is everything" },
       { label: "Our Technology", href: "/technology", desc: "AngelCheck Connect" },
+      { label: "Careers", href: "/careers", desc: "Join the AngelCheck team" },
     ],
   },
   {
