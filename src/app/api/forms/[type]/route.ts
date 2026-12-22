@@ -143,7 +143,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/forms/[type]">)
   } catch (e) {
     console.error("[forms]", e);
     return NextResponse.json(
-      { ok: false, error: "Sorry, we could not save your submission. Please try again or email hello@angelcheck.co.uk." },
+      { ok: false, error: "Sorry, we could not save your submission. Please try again or email hello@angelcheck.org." },
       { status: 500 },
     );
   }
