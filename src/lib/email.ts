@@ -202,8 +202,8 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
         s.teamSignature && teamName ? { name: teamName, title: s.teamSignatureLine.trim(), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
       const signoff = signature ? withoutName(s.signoff, teamName) : s.signoff;
       const parts = [fill(s.greeting, vars), message, fill(s.referenceLine, vars), signoff].filter(Boolean);
-      // A smaller logo than in staff signatures, so it fits inside the email's card on phones.
-      const signed = signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, logoWidth: 104 })}</div>` : "";
+      // On phones the email's card is too narrow for the logo and details side by side.
+      const signed = signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, stack: true })}</div>` : "";
       await send({
         to: [e.email],
         fromEmail,
