@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getPlans, listActivity, listEnquiries } from "@/lib/db";
 import { gbp } from "@/lib/pricing";
+import { scamSigns } from "@/lib/scam";
 import { makePaymentLink, setStatus } from "../../actions";
 import { AdminList } from "../../_components/AdminList";
 import { Notice, PageTitle, param } from "../../_components/bits";
@@ -74,16 +75,23 @@ export default async function Requests({ searchParams }: PageProps<"/admin/reque
           { key: "name", label: "Name A–Z" },
           { key: "status", label: "Status" },
         ]}
-        rows={shown.map((e) => ({
+        rows={shown.map((e) => ({ e, signs: scamSigns(e) })).map(({ e, signs }) => ({
           id: e.id,
           title: e.full_name || e.email,
           subtitle: `${typeLabels[e.type] ?? e.type} · ${e.ref}${e.service ? ` · ${e.service}` : ""}${e.service_area ? ` · ${e.service_area}` : ""}`,
           meta: new Date(e.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-          badges: [{ text: e.status, tone: e.status === "new" ? ("lime" as const) : e.status === "declined" ? ("red" as const) : ("grey" as const) }],
+          badges: [...(signs.length ? [{ text: "Check first", tone: "red" as const }] : []), { text: e.status, tone: e.status === "new" ? ("lime" as const) : e.status === "declined" ? ("red" as const) : ("grey" as const) }],
           search: [e.email, e.phone, e.message].filter(Boolean).join(" "),
           sort: { newest: -Date.parse(e.created_at), oldest: Date.parse(e.created_at), name: (e.full_name || e.email).toLowerCase(), status: statuses.indexOf(e.status) },
           body: (
           <div className="text-navy-900">
+            {signs.length ? (
+              <div className="mb-4 rounded-xl bg-[#fde3e3] px-4 py-3 text-[14px] text-[#9b1c1f]">
+                <p className="font-semibold">Check first: this could be a scam or spam</p>
+                <ul className="mt-1 list-disc pl-5">{signs.map((w) => <li key={w}>{w}</li>)}</ul>
+                <p className="mt-1">Don’t open links, send money or share details until you’re sure who it’s from. It may still be genuine.</p>
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-navy-700/70">

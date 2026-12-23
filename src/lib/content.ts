@@ -547,6 +547,7 @@ export const footer = {
     { label: "Plans & Pricing", href: "/plans" },
     { label: "Book Online", href: "/book" },
     { label: "FAQs", href: "/faqs" },
+    { label: "Stay Safe from Scams", href: "/stay-safe" },
     { label: "Contact Us", href: "/contact" },
   ],
   legal: [

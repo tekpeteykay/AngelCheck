@@ -24,6 +24,7 @@ export function buildSearchIndex(c: Content): SearchEntry[] {
     { title: "Trust & Safeguarding", href: "/trust-and-safeguarding", excerpt: c.trust.hero.title, group: "Pages", keywords: "dbs vetted training uniform photo id verified visit body-worn camera privacy " + c.shared.training.join(" ") },
     { title: "Careers", href: "/careers", excerpt: c.careers.hero.title, group: "Pages", keywords: "jobs work visitor apply recruitment" },
     { title: "FAQs", href: "/faqs", excerpt: c.faqs.hero.title, group: "Pages" },
+    { title: "Stay Safe from Scams", href: "/stay-safe", excerpt: c.staySafe.hero.lead, group: "Pages", keywords: "scam fraud fake phishing suspicious email text call genuine report bank " + c.staySafe.genuine.title },
     { title: "Contact Us", href: "/contact", excerpt: c.contact.hero.title, group: "Pages", keywords: "email phone enquiry hello" },
     { title: "Book & pay online", href: "/book", excerpt: c.book.hero.lead, group: "Pages", keywords: "buy purchase book pay card stripe checkout subscribe" },
     { title: "Arrange a Visit", href: "/arrange-a-visit", excerpt: c.arrange.hero.lead, group: "Pages", keywords: "book enquiry start" },

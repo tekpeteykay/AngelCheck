@@ -109,6 +109,11 @@ On the live site the "Test payment" button never appears. Until a Stripe key is 
 - **My signature:** each login has its own email signature page (name, job title, address, phone), with a preview and a copy button for Gmail. Needs migration `supabase/migrations/0009_signatures.sql`. The animated logo is `public/brand/ac-signature-logo-v2.gif`. Keep it and the older `ac-signature-logo.gif`, because pasted signatures and sent emails load them from the site; if the picture changes, use a new file name.
 - **Moving nav bar logo:** `src/components/AnimatedLogo.tsx` draws the built-in logo as shapes, so the checkmark and halo can move (timing in `globals.css`, `.ac-logo`). If a different logo is uploaded in the CMS, the nav bar shows that picture without movement.
 - **Two-step login:** each person can turn it on under My account. Once a named owner uses it, the shared master password stops working (set `ADMIN_ALLOW_MASTER=1` to get back in if needed).
+- **New sign-in emails:** when a login is used on a new device, or its password or two-step login changes, that person gets an email. For the master password it goes to the error alerts address. Changing a password signs out every other device.
+- **Guessing limits:** 20 wrong passwords for one login in 15 minutes pauses it for new devices. A device that has signed in before can still get in.
+- **Scam checks** (`src/lib/scam.ts`): requests that look like a scam or spam show "Check first" in /admin → Requests and in the "Customer details" file name. Nothing is blocked, and welfare requests are never flagged.
+- **Automatic emails can't carry a scammer's words:** the greeting uses the typed name only when it looks like a name, and one address gets at most 3 form confirmations an hour.
+- **Stay safe page** (/stay-safe): tells families how to spot a fake AngelCheck. Edit it in /admin → Website content.
 - **Privacy & backups** (owners): find, download or erase a person's data; download a full backup; see the activity log.
 - **Weekly encrypted backup:** `.github/workflows/backup.yml`. Add the GitHub secrets `SUPABASE_DB_URL` (Supabase → Connect → Session pooler string) and `BACKUP_PASSPHRASE`.
 - **Team signature:** automatic form confirmations end with a team signature showing the address that form sends from. Turn it off or change its wording in /admin → Site settings → Emails.

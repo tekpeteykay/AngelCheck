@@ -393,6 +393,47 @@ export const defaults = {
     emergency: { show: true },
   },
 
+  staySafe: {
+    meta: { title: "Stay Safe from Scams", description: "How to tell a message or visitor is really from AngelCheck, what we never ask for, and what to do if something feels wrong.", shareImage: "" },
+    hero: { tag: "Stay safe", title: "Is it really AngelCheck?", lead: "Scammers sometimes pretend to be companies people trust. Here is how to check it’s us, and what to do if something doesn’t feel right.", button: cta("Contact Us", "/contact") },
+    genuine: {
+      title: "How to know it’s us",
+      points: [
+        "Our emails come from an address ending in **@angelcheck.org**. Check the whole address, not just the name.",
+        "When you pay online, you enter your card details on a secure page run by **Stripe**, our payment provider. We never see your full card number.",
+        "Our visitors wear an AngelCheck uniform and photo ID. Ask to see it before you open the door fully.",
+        "We are happy for you to stop, check and contact us yourself. We will never mind you taking your time.",
+      ],
+    },
+    never: {
+      title: "What we will never ask for",
+      points: [
+        "Your card PIN, your online banking password, or a code your bank has sent you.",
+        "Payment by gift card, cryptocurrency or money transfer service.",
+        "To move your money to a “safe account”.",
+        "To install an app or program that lets someone control your computer or phone.",
+      ],
+    },
+    unsure: {
+      title: "If something feels wrong",
+      points: [
+        "**Stop.** Don’t reply, click any links or pay. A genuine company will wait.",
+        "**Check with us.** Use our [contact page](/contact), not the phone number or link in the message.",
+        "**If you may have paid or shared bank details,** call your bank straight away, using the number on the back of your card. Many UK banks can also be reached by calling [159](tel:159).",
+        "**If someone at the door worries you,** keep it closed. If you feel in danger, call [999](tel:999).",
+      ],
+    },
+    report: {
+      title: "Where to report a scam",
+      points: [
+        "**Suspicious email:** forward it to [report@phishing.gov.uk](mailto:report@phishing.gov.uk).",
+        "**Suspicious text:** forward it free to **7726**.",
+        "**Lost money or been hacked** (England, Wales and Northern Ireland): contact [Report Fraud](https://www.reportfraud.police.uk) or call [0300 123 2040](tel:03001232040).",
+        "**In Scotland:** contact Police Scotland on [101](tel:101).",
+      ],
+    },
+  },
+
   contact: {
     meta: { title: "Contact Us", description: "Your peace of mind starts with a conversation. Contact AngelCheck about wellbeing visits, welfare checks, partnerships or careers." , shareImage: "" },
     hero: { tag: "Contact us", title: "Your peace of mind starts with a conversation.", lead: "Whether you are arranging support for yourself, a loved one or an organisation, tell us what you need and our team will help you explore appropriate support." },

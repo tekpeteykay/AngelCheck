@@ -1,15 +1,18 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import {
   OWNER_LOGIN,
   endSession,
   hashPassword,
+  knownDevice,
   masterPasswordMatches,
   passwordProblem,
   readResetToken,
+  rememberDevice,
   requireAdmin,
   resetToken,
   resetTokenMatches,
@@ -56,11 +59,21 @@ import { getContent } from "@/lib/cms";
 import { mergeValue, templateOf } from "@/lib/cms/merge";
 import { fieldKind, imageOnly } from "@/lib/cms/schema";
 import { mediaKind } from "@/lib/media-kind";
-import { rateLimited } from "@/lib/spam";
-import { sendPasswordReset } from "@/lib/email";
+import { atLimit, rateLimited } from "@/lib/spam";
+import { sendPasswordReset, sendSecurityNotice } from "@/lib/email";
 import { newTotpSecret, verifyTotp } from "@/lib/totp";
 
 // ---------- sign in ----------
+
+// Wrong passwords for one login, from anywhere in the world. Stops guessing spread over many computers.
+// A browser that has signed in to this login before is let past, so an attacker can't lock its owner out.
+const MAX_WRONG = 20;
+const WRONG_WINDOW = 15 * 60 * 1000;
+
+/** Tell someone about a change to their login. Runs after the page has answered, so nobody waits for the email. */
+function tellOwner(to: { email: string; name: string } | null, what: string) {
+  after(() => sendSecurityNotice(to, what));
+}
 
 export async function login(formData: FormData) {
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -68,21 +81,32 @@ export async function login(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const code = String(formData.get("code") || "");
+  const wrong = async (error: string): Promise<never> => {
+    await rateLimited(email, MAX_WRONG, WRONG_WINDOW, "login-wrong");
+    redirect(`/admin/login?error=${error}`);
+  };
   if (email === OWNER_LOGIN) {
-    if (!masterPasswordMatches(password)) redirect("/admin/login?error=1");
+    if (!(await knownDevice(OWNER_LOGIN)) && (await atLimit(email, MAX_WRONG, WRONG_WINDOW, "login-wrong"))) redirect("/admin/login?error=wait");
+    if (!masterPasswordMatches(password)) return wrong("1");
     // Once a named owner uses two-step login, the shared master password stops working
     // (set ADMIN_ALLOW_MASTER=1 in the server settings to get back in if every owner loses their phone).
     if (process.env.ADMIN_ALLOW_MASTER !== "1" && (await listAdminUsers()).some((u) => u.role === "owner" && u.active && u.totp_enabled))
       redirect("/admin/login?error=master-off");
+    await logActivity("Owner (master password)", "Signed in");
+    if (!(await knownDevice(OWNER_LOGIN))) tellOwner(null, "Someone signed in to the website admin with the master owner password, on a device it hasn’t been used on before.");
+    await rememberDevice(OWNER_LOGIN);
     await startSession(OWNER_LOGIN, "owner");
     redirect("/admin");
   }
   const user = email ? await getAdminUserByEmail(email) : null;
-  if (!user || !user.active || !verifyPassword(password, user.password_hash)) redirect("/admin/login?error=1");
-  if (user.totp_enabled && user.totp_secret && !verifyTotp(user.totp_secret, code)) redirect(`/admin/login?error=${code ? "code" : "need-code"}`);
+  if (!(user && (await knownDevice(user.id))) && (await atLimit(email, MAX_WRONG, WRONG_WINDOW, "login-wrong"))) redirect("/admin/login?error=wait");
+  if (!user || !user.active || !verifyPassword(password, user.password_hash)) return wrong("1");
+  if (user.totp_enabled && user.totp_secret && !verifyTotp(user.totp_secret, code)) return code ? wrong("code") : redirect("/admin/login?error=need-code");
   await updateAdminUser(user.id, { last_login_at: new Date().toISOString() });
   await logActivity(user.name || user.email, "Signed in");
-  await startSession(user.id, user.role);
+  if (!(await knownDevice(user.id))) tellOwner(user, "Someone signed in to your AngelCheck admin login on a device it hasn’t been used on before.");
+  await rememberDevice(user.id);
+  await startSession(user.id, user.role, user.password_hash);
   redirect("/admin");
 }
 
@@ -91,7 +115,7 @@ export async function requestPasswordReset(formData: FormData) {
   if (await rateLimited(ip, 5, 60 * 60 * 1000, "reset")) redirect("/admin/forgot?sent=1");
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const user = email && email !== OWNER_LOGIN ? await getAdminUserByEmail(email) : null;
-  if (user && user.active) {
+  if (user && user.active && !(await rateLimited(user.email, 3, 60 * 60 * 1000, "reset-to"))) {
     const base = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
     await sendPasswordReset(user.email, user.name, `${base}/admin/reset?token=${resetToken(user.id, user.password_hash)}`);
   }
@@ -108,6 +132,8 @@ export async function completePasswordReset(formData: FormData) {
   const problem = passwordProblem(password);
   if (problem) redirect(`/admin/reset?token=${encodeURIComponent(token)}&error=${encodeURIComponent(problem)}`);
   await updateAdminUser(user.id, { password_hash: hashPassword(password) });
+  await logActivity(user.name || user.email, "Password reset by email link");
+  tellOwner(user, "The password for your AngelCheck admin login was changed using a reset link.");
   redirect("/admin/login?reset=1");
 }
 
@@ -491,12 +517,18 @@ export async function updateUser(formData: FormData) {
 }
 
 export async function resetUserPassword(formData: FormData) {
-  await requireAdmin("owner");
+  const me = await requireAdmin("owner");
   const id = String(formData.get("id"));
+  const user = await getAdminUser(id);
+  if (!user) redirect("/admin/users");
   const password = String(formData.get("password") || "");
   const problem = passwordProblem(password);
   if (problem) redirect("/admin/users?error=" + encodeURIComponent(problem));
-  await updateAdminUser(id, { password_hash: hashPassword(password) });
+  const password_hash = hashPassword(password);
+  await updateAdminUser(id, { password_hash });
+  if (id === me.id) await startSession(id, user.role, password_hash); // stay signed in here
+  await logActivity(who(me), "Password changed for a team member", user.email);
+  tellOwner(user, `${who(me)} set a new password for your AngelCheck admin login.`);
   redirect("/admin/users?saved=" + encodeURIComponent("Password changed. Share it with them privately."));
 }
 
@@ -522,8 +554,12 @@ export async function changeMyPassword(formData: FormData) {
   if (!user || !verifyPassword(current, user.password_hash)) redirect("/admin/account?error=" + encodeURIComponent("Your current password is wrong."));
   const problem = passwordProblem(next);
   if (problem) redirect("/admin/account?error=" + encodeURIComponent(problem));
-  await updateAdminUser(me.id, { password_hash: hashPassword(next) });
-  redirect("/admin/account?saved=" + encodeURIComponent("Password changed."));
+  const password_hash = hashPassword(next);
+  await updateAdminUser(me.id, { password_hash });
+  await startSession(me.id, user.role, password_hash); // stay signed in here; every other device is signed out
+  await logActivity(who(me), "Changed their password");
+  tellOwner(user, "The password for your AngelCheck admin login was changed.");
+  redirect("/admin/account?saved=" + encodeURIComponent("Password changed. Any other device using this login has been signed out."));
 }
 
 // ---------- privacy (GDPR) ----------
@@ -574,6 +610,7 @@ export async function turnOffTwoStep(formData: FormData) {
   if (!verifyTotp(user.totp_secret, String(formData.get("code") || ""))) redirect("/admin/account?error=" + encodeURIComponent("That code didn’t match."));
   await updateAdminUser(user.id, { totp_enabled: false, totp_secret: null });
   await logActivity(who(me), "Turned off two-step login");
+  tellOwner(user, "Two-step login was turned off for your AngelCheck admin login.");
   redirect("/admin/account?saved=" + encodeURIComponent("Two-step login is off."));
 }
 
@@ -585,5 +622,6 @@ export async function resetUserTwoStep(formData: FormData) {
   if (!user) redirect("/admin/users");
   await updateAdminUser(id, { totp_enabled: false, totp_secret: null });
   await logActivity(who(me), "Turned off two-step login for a team member", user.email);
+  tellOwner(user, `${who(me)} turned off two-step login for your AngelCheck admin login.`);
   redirect("/admin/users?saved=" + encodeURIComponent(`Two-step login turned off for ${user.name}. Ask them to set it up again.`));
 }

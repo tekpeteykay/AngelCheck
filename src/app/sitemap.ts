@@ -5,7 +5,7 @@ import { getCms } from "@/lib/cms";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
   const { c, edited } = await getCms();
-  const fixed = ["", "/about", "/how-it-works", "/services", "/welfare-checks", "/plans", "/international-families", "/organisations", "/technology", "/trust-and-safeguarding", "/careers", "/faqs", "/contact", "/arrange-a-visit", "/book"];
+  const fixed = ["", "/about", "/how-it-works", "/services", "/welfare-checks", "/plans", "/international-families", "/organisations", "/technology", "/trust-and-safeguarding", "/careers", "/faqs", "/stay-safe", "/contact", "/arrange-a-visit", "/book"];
   const services = c.shared.services.map((s) => s.href.split(/[?#]/)[0]).filter((h) => h.startsWith("/services/"));
   const legal = c.legal.pages.items.filter((p) => p.slug).map((p) => `/legal/${p.slug}`);
   const latest = Object.values(edited).sort().pop();

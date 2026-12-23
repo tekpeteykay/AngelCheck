@@ -30,7 +30,8 @@ export default async function SuccessPage({ searchParams }: PageProps<"/checkout
       // Also confirm here so local testing works without the webhook.
       if (ok && token && session.customer) billing = `/billing/${token}`;
       if (ok && token && (session.payment_status === "paid" || session.payment_status === "no_payment_required")) {
-        await updatePaymentLink(token, {
+        // Only a payment still waiting: opening this page again must not undo a later refund or cancellation.
+        if ((await getPaymentLink(token))?.status === "pending") await updatePaymentLink(token, {
           status: "paid",
           paid_at: new Date().toISOString(),
           stripe_customer_id: typeof session.customer === "string" ? session.customer : session.customer?.id ?? null,

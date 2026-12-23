@@ -2,6 +2,8 @@ import "server-only";
 import { getContent } from "./cms";
 import { fill } from "./cms/merge";
 import type { Enquiry, EnquiryType } from "./db";
+import { greetingName, scamSigns } from "./scam";
+import { rateLimited } from "./spam";
 import { signatureHtml, signatureText, type Signature } from "./signature";
 
 /**
@@ -155,6 +157,8 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
     const s = c.settings.emails;
     const form = formNames[e.type] ?? e.type;
     const vars = { name: e.full_name || e.email, form: form.toLowerCase(), ref: e.ref };
+    // Customers only ever see their name back if it looks like a name: see greetingName().
+    const safeVars = { ...vars, name: greetingName(e.full_name) || "there" };
     const base = siteBase();
     const fromEmail = formSenders(s.senders).find((x) => x.form === form)?.email;
 
@@ -177,8 +181,10 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       ];
       const filled = rows.filter(([, v]) => v);
       const name = e.full_name || e.email;
-      const details = [...filled.map(([k, v]) => `${k}: ${v}`), "", `Open in admin: ${base}/admin/requests?q=${encodeURIComponent(e.ref)}`].join("\r\n");
-      const urgent = e.payload?.priority === "priority" ? "PRIORITY - " : "";
+      const signs = scamSigns(e);
+      const warning = signs.length ? ["CHECK FIRST: this could be a scam or spam.", ...signs.map((w) => `- ${w}`), "Don’t open links, send money or share details until you’re sure who it’s from.", ""] : [];
+      const details = [...warning, ...filled.map(([k, v]) => `${k}: ${v}`), "", `Open in admin: ${base}/admin/requests?q=${encodeURIComponent(e.ref)}`].join("\r\n");
+      const urgent = e.payload?.priority === "priority" ? "PRIORITY - " : signs.length ? "CHECK FIRST - " : "";
       await send({
         to,
         fromEmail,
@@ -191,7 +197,8 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
     }
 
     // 2. Customer confirmation
-    if (s.sendConfirmation && e.email) {
+    // At most 3 an hour to one address, so nobody can use our forms to flood a stranger's inbox.
+    if (s.sendConfirmation && e.email && !(await rateLimited(e.email, 3, 60 * 60 * 1000, "confirm"))) {
       const t = c.forms.thanks as Record<string, string>;
       const key = e.type === "coverage-interest" ? "coverage" : e.type === "connect-interest" ? "connect" : e.type;
       const message = t[key] || t.enquiry;
@@ -201,13 +208,13 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       const signature: Signature | null =
         s.teamSignature && teamName ? { name: teamName, title: s.teamSignatureLine.trim(), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
       const signoff = signature ? withoutName(s.signoff, teamName) : s.signoff;
-      const parts = [fill(s.greeting, vars), message, fill(s.referenceLine, vars), signoff].filter(Boolean);
+      const parts = [fill(s.greeting, safeVars), message, fill(s.referenceLine, safeVars), signoff].filter(Boolean);
       // On phones the email's card is too narrow for the logo and details side by side.
       const signed = signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, stack: true })}</div>` : "";
       await send({
         to: [e.email],
         fromEmail,
-        subject: fill(s.confirmationSubject, vars),
+        subject: fill(s.confirmationSubject, safeVars),
         html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + signed, rich(s.footerNote, base)),
         text: [...parts.map(plain), signature ? signatureText(signature, base) : "", plain(s.footerNote)].filter(Boolean).join("\n\n"),
         replyTo,
@@ -245,7 +252,7 @@ export async function sendPaymentConfirmation(to: string, name: string, plan: st
     const c = await getContent();
     const s = c.settings.emails;
     const base = siteBase();
-    const vars = { name: name || to, plan, form: "", ref: "" };
+    const vars = { name: greetingName(name) || "there", plan, form: "", ref: "" };
     const body = [fill(s.greeting, vars), fill(s.paidText, vars), billingUrl ? s.billingNote : "", s.signoff].filter(Boolean);
     await send({
       to: [to],
@@ -265,7 +272,7 @@ export async function sendPaymentFailed(to: string, name: string, plan: string, 
     const c = await getContent();
     const s = c.settings.emails;
     const base = siteBase();
-    const vars = { name: name || to, plan, form: "", ref: "" };
+    const vars = { name: greetingName(name) || "there", plan, form: "", ref: "" };
     const body = [fill(s.greeting, vars), fill(s.failedText, vars), s.signoff];
     await send({
       to: [to],
@@ -318,6 +325,28 @@ export async function sendPaymentAlert(event: string, rows: [string, string | nu
     await send({ to, subject, html, text: filled.map(([k, v]) => `${k}: ${v}`).join("\n") });
   } catch (e) {
     console.error("[email] payment alert failed", e);
+  }
+}
+
+/** Tells an admin about a change to their login. With nobody named (the master login) it goes to the error alerts address. Never throws. */
+export async function sendSecurityNotice(user: { email: string; name: string } | null, what: string) {
+  try {
+    const s = (await getContent()).settings.emails;
+    const to = user ? [user.email] : s.errorAlertsTo?.trim() && /@/.test(s.errorAlertsTo) ? [s.errorAlertsTo.trim()] : await teamAddresses("All forms");
+    if (!to.length) return;
+    const when = new Date().toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "full", timeStyle: "short" });
+    const advice = user
+      ? "If this was you, there’s nothing to do. If it wasn’t, use “Forgot your password?” on the admin sign-in page straight away. That signs out every device. Then tell the site owner."
+      : "If this was you or someone you trust, there’s nothing to do. If it wasn’t, change ADMIN_PASSWORD in Vercel straight away and redeploy. That signs out every device.";
+    const lines = [`Hello ${(user && greetingName(user.name)) || "there"},`, what, `When: ${when} (UK time)`, advice];
+    await send({
+      to,
+      subject: "AngelCheck admin: security notice",
+      html: layout(lines.map((l) => `<p style="margin:0 0 14px">${esc(l)}</p>`).join(""), "AngelCheck admin. This email has no links on purpose: open the admin yourself, the way you normally do."),
+      text: lines.join("\n\n"),
+    });
+  } catch (e) {
+    console.error("[email] security notice failed", e);
   }
 }
 

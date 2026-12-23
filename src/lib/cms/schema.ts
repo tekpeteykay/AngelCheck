@@ -18,6 +18,7 @@ export const pages: PageInfo[] = [
   { id: "technology", label: "Our technology", path: "/technology", group: "Pages", blurb: "Apps, phone mockups, privacy and Connect." },
   { id: "plans", label: "Plans & pricing", path: "/plans", group: "Pages", blurb: "Text around the price cards. Prices themselves are under Plans & prices." },
   { id: "faqs", label: "FAQs page", path: "/faqs", group: "Pages", blurb: "Page text. The questions are in Shared content → FAQs." },
+  { id: "staySafe", label: "Stay safe from scams", path: "/stay-safe", group: "Pages", blurb: "How to know it’s really AngelCheck, what you never ask for, and where to report a scam." },
   { id: "contact", label: "Contact", path: "/contact", group: "Pages", blurb: "Contact details, pathways and form." },
   { id: "arrange", label: "Arrange a visit", path: "/arrange-a-visit", group: "Pages", blurb: "Enquiry page text." },
   { id: "forms", label: "Forms", path: "/arrange-a-visit", group: "Site-wide", blurb: "Every form label, dropdown choice, button and thank-you message." },
@@ -108,6 +109,10 @@ const sectionNames: Record<string, string> = {
   film: "Promotional film",
   whatWeDontDo: "What we don’t do",
   billing: "Billing page (/billing)",
+  genuine: "How to know it’s us",
+  never: "What we never ask for",
+  unsure: "If something feels wrong",
+  report: "Where to report a scam",
 };
 
 export function sectionLabel(page: string, section: string) {
@@ -287,7 +292,7 @@ export function itemTitle(item: unknown, index: number) {
 export const sitePaths = [
   "/", "/about", "/how-it-works", "/services", "/services/regular-wellbeing-visits", "/services/companionship",
   "/services/independent-living", "/welfare-checks", "/welfare-checks#request", "/international-families", "/organisations",
-  "/careers", "/trust-and-safeguarding", "/technology", "/plans", "/plans#founding", "/faqs", "/contact", "/arrange-a-visit",
+  "/careers", "/trust-and-safeguarding", "/technology", "/plans", "/plans#founding", "/faqs", "/stay-safe", "/contact", "/arrange-a-visit",
   "/book", "/legal/privacy-policy", "/legal/cookie-policy", "/legal/terms", "tel:999", "tel:101",
 ];
 
@@ -328,6 +333,7 @@ const hideable: Record<string, string> = {
   organisations: "hero partners partner",
   careers: "hero offer seek training apply",
   faqs: "hero emergency",
+  staySafe: "hero genuine never unsure report",
   contact: "hero details pathways coverage",
   arrange: "hero aside",
   plans: "hero features founding international oneOff smallPrint",
@@ -352,6 +358,7 @@ const sectionHelp: Record<string, string> = {
   "forms.options": "The choices people pick from in the forms. Keep each “value” short and don’t change it for existing choices: it’s how requests are sorted in the admin.",
   "forms.thanks": "Shown after someone sends a form, and used as the text of their confirmation email. The “check your email” note appears on the website only, while confirmation emails are switched on.",
   "settings.privacy": "How long requests are kept. Every night, closed and declined requests older than this are deleted automatically. Paid bookings are kept for the accounts.",
+  "staySafe.never": "Only list things AngelCheck really never does. Families will rely on this to spot a fake.",
   "home.film": "The 45–60 second homepage film. This section only appears once a film is added. It never plays by itself or with sound unasked: visitors press play. Add a captions file so people can follow without sound.",
   "home.whatWeDontDo": "Tells visitors what AngelCheck is not, so nobody mistakes it for a care home or a carer service. Add, remove or reorder the points under Items. It sits just above the closing call to action.",
   "book.flow": "Every label, button and message in the online booking steps.",

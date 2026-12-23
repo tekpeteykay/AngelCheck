@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   const email = clean(body.email, 160).toLowerCase();
   if (!EMAIL_RE.test(email)) return back("error=email");
   after(async () => {
+    if (await rateLimited(email, 3, 60 * 60_000, "billing-to")) return;
     const { payments } = await findPersonData(email);
     const live = payments.filter((p) => p.stripe_customer_id && p.status !== "pending");
     if (!live.length) return;
