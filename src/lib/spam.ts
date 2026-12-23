@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "crypto";
-import { recordHit } from "./db";
+import { countHits, recordHit } from "./db";
 
 // Basic spam controls: honeypot, minimum fill time and per-IP rate limiting.
 const hits = new Map<string, number[]>();
@@ -11,14 +11,29 @@ const hits = new Map<string, number[]>();
  * IP addresses are stored only as a one-way hash.
  */
 export async function rateLimited(ip: string, limit = 8, windowMs = 10 * 60 * 1000, scope = "form"): Promise<boolean> {
-  const hashed = crypto.createHash("sha256").update(`${ip}::${process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD || "angelcheck"}`).digest("hex").slice(0, 32);
+  const bucket = bucketFor(ip, scope);
   try {
-    const n = await recordHit(`${scope}:${hashed}`, windowMs);
+    const n = await recordHit(bucket, windowMs);
     if (n !== null) return n > limit;
   } catch (e) {
     console.error("[rate]", e);
   }
-  return memoryLimited(`${scope}:${hashed}`, limit, windowMs);
+  return memoryLimited(bucket, limit, windowMs);
+}
+
+const bucketFor = (who: string, scope: string) =>
+  `${scope}:${crypto.createHash("sha256").update(`${who}::${process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD || "angelcheck"}`).digest("hex").slice(0, 32)}`;
+
+/** Has this person already reached the limit? Only looks; use rateLimited() to count an attempt. */
+export async function atLimit(who: string, limit: number, windowMs: number, scope: string): Promise<boolean> {
+  const bucket = bucketFor(who, scope);
+  try {
+    const n = await countHits(bucket, windowMs);
+    if (n !== null) return n >= limit;
+  } catch (e) {
+    console.error("[rate]", e);
+  }
+  return (hits.get(bucket) ?? []).filter((t) => Date.now() - t < windowMs).length >= limit;
 }
 
 function memoryLimited(ip: string, limit: number, windowMs: number) {
@@ -51,19 +66,24 @@ export function clientIp(req: Request) {
   );
 }
 
-/** Checks a Cloudflare Turnstile token. Passes when Turnstile isn't set up (no secret key). */
+/**
+ * Checks a Cloudflare Turnstile token. Passes when Turnstile isn't fully set up (it needs both keys:
+ * with only the secret, no form could ever be sent) or when Cloudflare itself can't be reached,
+ * so an outage there never stops a family asking for help.
+ */
 export async function humanCheck(token: unknown, ip: string): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true;
+  if (!secret || !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) return true;
   if (typeof token !== "string" || !token) return false;
   try {
     const body = new URLSearchParams({ secret, response: token });
     if (ip && ip !== "local") body.set("remoteip", ip);
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body, signal: AbortSignal.timeout(5000) });
+    if (res.status >= 500) throw new Error(`Turnstile answered ${res.status}`);
     const json = (await res.json()) as { success?: boolean };
     return !!json.success;
   } catch (e) {
-    console.error("[turnstile]", e);
-    return false;
+    console.error("[turnstile] could not check, letting the form through", e);
+    return true;
   }
 }

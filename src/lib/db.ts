@@ -628,6 +628,15 @@ export async function recordHit(bucket: string, windowMs: number): Promise<numbe
   return count ?? null;
 }
 
+/** How many attempts a bucket has had, without adding one. Null when there is no database to ask. */
+export async function countHits(bucket: string, windowMs: number): Promise<number | null> {
+  const client = sb();
+  if (!client) return null;
+  const since = new Date(Date.now() - windowMs).toISOString();
+  const { count, error } = await client.from("rate_hits").select("id", { count: "exact", head: true }).eq("bucket", bucket).gte("hit_at", since);
+  return error ? null : count ?? null;
+}
+
 // ---------- CMS content (one row per page section) ----------
 export async function listCmsRows(): Promise<CmsRow[]> {
   const client = sb();

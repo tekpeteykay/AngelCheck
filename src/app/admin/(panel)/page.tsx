@@ -51,6 +51,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
           You’re signed in with the master password. <Link href="/admin/users" className="font-semibold underline">Create named logins</Link> for yourself and your team so every change shows who made it.
         </Notice>
       ) : null}
+      {!me.master && me.role === "owner" && !users.find((u) => u.id === me.id)?.totp_enabled ? (
+        <Notice tone="info">
+          Your login is protected by a password only. <Link href="/admin/account" className="font-semibold underline">Turn on two-step login</Link> so a stolen password isn’t enough to get in. It also switches off the shared master password.
+        </Notice>
+      ) : null}
       <PageTitle title={`Hello, ${me.name.split(" ")[0]}`} lead="Change any wording, image, price or section on the website. Changes go live as soon as you save.">
         <Link href="/admin/content" className={btnLime}>
           <Glyph name="pen" /> Edit the website

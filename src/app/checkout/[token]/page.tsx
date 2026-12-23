@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Secure checkout", robots: { index: f
 export const dynamic = "force-dynamic";
 
 const errors: Record<string, string> = {
+  busy: "Too many attempts. Please wait ten minutes and try again.",
   terms: "Please confirm you have read the terms and billing details.",
   used: "This payment link has already been used.",
   plan: "This plan is no longer available. Please contact us.",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPaymentLink, getPlan } from "@/lib/db";
 import { createCheckoutSession } from "@/lib/checkout";
+import { clientIp, rateLimited } from "@/lib/spam";
 import { siteUrl, stripe } from "@/lib/stripe";
 
 export async function POST(req: Request) {
@@ -15,6 +16,8 @@ export async function POST(req: Request) {
   const plan = await getPlan(link.plan_id);
   if (!plan || !plan.active || plan.deletedAt) return back("error=plan");
   if (!stripe()) return back("error=stripe");
+  // Stops someone opening payment page after payment page, for example to test stolen cards.
+  if (await rateLimited(clientIp(req), 15, 10 * 60 * 1000, "checkout")) return back("error=busy");
 
   try {
     return NextResponse.redirect(await createCheckoutSession(link, plan), 303);

@@ -87,9 +87,13 @@ export function resetTokenMatches(t: { id: string; exp: number; sig: string }, p
 
 export type AdminSession = { id: string; name: string; email: string; role: AdminRole; master: boolean };
 
-export async function startSession(id: string, role: AdminRole) {
+/** Changes whenever the password does, so a new password signs out every other device. */
+const fingerprint = (credential: string) => sign(`session.${credential}`).slice(0, 32);
+
+/** passwordHash: the login's stored hash. Leave it out for the master login. */
+export async function startSession(id: string, role: AdminRole, passwordHash = master()) {
   const issued = Date.now().toString();
-  const body = `${id}.${role}.${issued}`;
+  const body = `${id}.${role}.${issued}.${fingerprint(passwordHash)}`;
   const jar = await cookies();
   jar.set(ADMIN_COOKIE, `${body}.${sign(body)}`, {
     httpOnly: true,
@@ -97,6 +101,26 @@ export async function startSession(id: string, role: AdminRole) {
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: MAX_AGE,
+  });
+}
+
+// ---------- known devices ----------
+// A long-lived signed cookie remembers that this browser has signed in to this login before.
+// It never signs anyone in. It decides whether to send a "new sign-in" email.
+const deviceCookie = (id: string) => `ac_known_${sign(`device-name.${id}`).slice(0, 12)}`;
+
+export async function knownDevice(id: string) {
+  const v = (await cookies()).get(deviceCookie(id))?.value;
+  return !!v && safeEqual(v, sign(`device.${id}`));
+}
+
+export async function rememberDevice(id: string) {
+  (await cookies()).set(deviceCookie(id), sign(`device.${id}`), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/admin",
+    maxAge: 60 * 60 * 24 * 365,
   });
 }
 
@@ -112,13 +136,13 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   const v = jar.get(ADMIN_COOKIE)?.value;
   if (!v) return null;
   const parts = v.split(".");
-  if (parts.length !== 4) return null;
-  const [id, role, issued, sig] = parts;
-  if (!safeEqual(sign(`${id}.${role}.${issued}`), sig)) return null;
+  if (parts.length !== 5) return null;
+  const [id, role, issued, print, sig] = parts;
+  if (!safeEqual(sign(`${id}.${role}.${issued}.${print}`), sig)) return null;
   if (Date.now() - Number(issued) > MAX_AGE * 1000) return null;
-  if (id === OWNER_LOGIN) return { id, name: "Owner", email: OWNER_LOGIN, role: "owner", master: true };
+  if (id === OWNER_LOGIN) return !safeEqual(print, fingerprint(master())) ? null : { id, name: "Owner", email: OWNER_LOGIN, role: "owner", master: true };
   const user = await getAdminUser(id);
-  if (!user || !user.active) return null;
+  if (!user || !user.active || !safeEqual(print, fingerprint(user.password_hash))) return null;
   return { id: user.id, name: user.name, email: user.email, role: user.role, master: false };
 }
 
