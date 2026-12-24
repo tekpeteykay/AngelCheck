@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
 export default async function SignInPage({ searchParams }: PageProps<"/connect/sign-in">) {
-  const ready = await appReady();
-  if (ready && (await getUser())) redirect((await searchParams).install ? "/connect?install=1" : "/connect");
+  const [ready, { install, invited }] = [await appReady(), await searchParams];
+  if (ready && (await getUser())) redirect(install ? "/connect?install=1" : "/connect");
   return (
     <main className="relative isolate flex min-h-svh flex-col justify-between overflow-hidden bg-navy-900">
       <div className="absolute inset-0 -z-10">
@@ -24,9 +24,10 @@ export default async function SignInPage({ searchParams }: PageProps<"/connect/s
         <span className="sr-only">AngelCheck Connect</span>
       </div>
       <div className="cx-col px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        {invited ? <p className="mb-3 rounded-[1.6rem] bg-navy-900/80 px-5 py-4 text-[15.5px] leading-snug text-white">You’ve been invited to follow someone’s visits. Sign in with the email address your invite came to. There’s nothing to install.</p> : null}
         <SignIn ready={ready} demo={demoMode()} />
       </div>
-      {ready ? <InstallPopup /> : null}
+      {ready && !invited ? <InstallPopup /> : null}
     </main>
   );
 }

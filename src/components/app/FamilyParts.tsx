@@ -22,7 +22,7 @@ export function Sharing({ personId, first, list }: { personId: string; first: st
   return (
     <section className="glass rounded-[1.9rem] p-5">
       <h2 className="text-[18.5px] font-semibold text-navy-900">Share with family</h2>
-      <p className="mt-1 text-[15px] leading-snug text-navy-900/70">Let a brother, sister or friend follow {first}’s visits too.</p>
+      <p className="mt-1 text-[15px] leading-snug text-navy-900/70">Let a brother, sister or friend follow {first}’s visits too. They don’t need to install anything.</p>
       {list.length ? (
         <ul className="mt-4 space-y-2">
           {list.map((f) => (
