@@ -358,7 +358,7 @@ export async function book(b: Booking): Promise<Result> {
   // 1. The office books on someone's behalf. Payment is arranged by the team.
   if (me.role === "office") {
     const v = await visits.insert(newVisit({ ...base, minutes: [30, 60, 90, 120].includes(Number(b.minutes)) ? Number(b.minutes) : 60 }));
-    await notify(await followers(person), { title: `A visit is booked for ${who}`, body: `${friendlyTime(starts_at)}. We’ll tell you who is coming.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+    await notify(await followers(person), { title: `A visit is booked for ${who}`, body: `${friendlyTime(starts_at)}. We’ll tell you who is coming.`, url: visitUrl(v), icon: "calendarHeart", email: "quiet" });
     refresh();
     return { ok: true, go: visitUrl(v) };
   }
@@ -370,7 +370,7 @@ export async function book(b: Booking): Promise<Result> {
     if (!plan || plan.status !== "paid") return no("We couldn’t use your plan. Please check your payment under You.");
     if (plan.left < 1) return no(`You’ve used all ${plan.total} visits in your plan for that 4-week period. You can book a one-off visit instead.`);
     const v = await visits.insert(newVisit({ ...base, minutes: plan.minutes, pay_token: plan.token }));
-    await notifyOffice({ title: "New visit to arrange", body: `${person.name}, ${friendlyTime(starts_at)}. Part of a plan.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+    await notifyOffice({ title: "New visit to arrange", body: `${person.name}, ${friendlyTime(starts_at)}. Part of a plan.`, url: visitUrl(v), icon: "calendarHeart", email: "daily", visitAt: starts_at });
     refresh();
     return { ok: true, go: `${visitUrl(v)}?new=1` };
   }
@@ -402,7 +402,11 @@ export async function book(b: Booking): Promise<Result> {
     payload: { booked_in: "AngelCheck Connect", person_name: person.name, address_line: person.address_line, town: person.town, postcode: person.postcode, start_date: b.date, time: b.time, ...(days.length && isPlan ? { days: days.join(",") } : {}), founding },
   };
   const enquiry = await insertEnquiry(record);
-  after(() => sendSubmissionEmails({ ...record, ref: enquiry.ref }));
+  // The team always gets the booking by email. The family gets a pop-up instead of one, if their phone takes it.
+  after(async () => {
+    const popped = me.prefs.push === false ? 0 : await push(me.id, { title: "Your booking is in", body: `${who}, from ${friendlyTime(starts_at)}. We’ll tell you who is coming.`, url: "/connect/visits" }).catch(() => 0);
+    await sendSubmissionEmails({ ...record, ref: enquiry.ref }, { confirm: !popped });
+  });
   const link = await createPaymentLink({ enquiry_id: enquiry.id, plan_id: plan.id, customer_email: me.email, customer_name: me.name, founding_offer: founding });
 
   let back = "/connect/visits";
@@ -646,7 +650,7 @@ export async function finishVisit(id: string, u: { mood: string; note: string; p
   const saved = await visits.update(id, { ...step(c.v, "finished"), update: { mood: u.mood, note, photos, private_note, concern }, update_ok_at: check ? null : now() }, { eq: { status: "arrived" } });
   if (!saved) return no("This visit has already been finished.");
   const who = firstName(c.person.name);
-  await notify(await followers(c.person), check ? { title: `${who}’s visit has finished`, body: "We’ll send the full update soon.", url: visitUrl(c.v), icon: "heartCheck", tag: c.v.id } : { title: `${who}’s visit update is ready`, body: `See how the visit with ${firstName(c.me.name)} went.`, url: visitUrl(c.v), icon: "heartCheck", email: "yes", tag: c.v.id });
+  await notify(await followers(c.person), check ? { title: `${who}’s visit has finished`, body: "We’ll send the full update soon.", url: visitUrl(c.v), icon: "heartCheck", tag: c.v.id } : { title: `${who}’s visit update is ready`, body: `See how the visit with ${firstName(c.me.name)} went.`, url: visitUrl(c.v), icon: "heartCheck", email: "quiet", tag: c.v.id });
   if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes" });
   else if (check) await notifyOffice({ title: "A visit update is ready to check", body: `${c.me.name} has finished with ${c.person.name}.`, url: visitUrl(c.v), icon: "heartCheck" });
   refresh();
@@ -659,7 +663,7 @@ export async function noAnswer(id: string, note: string): Promise<Result> {
   const text = cleanMultiline(note, 600);
   if (!(await visits.update(id, { ...step(c.v, "no_answer"), update: { mood: "", note: "", photos: [], private_note: text, concern: true } }, { in: { status: ["confirmed", "on_way", "arrived"] } }))) return no("This visit has already moved on.");
   await notifyOffice({ title: `No answer at ${c.person.name}’s door`, body: `${c.me.name} couldn’t reach them. Please act on this now.${text ? ` “${text}”` : ""}`, url: visitUrl(c.v), icon: "alert", email: "yes" });
-  await notify(await followers(c.person), { title: `No answer at ${firstName(c.person.name)}’s door yet`, body: "Our team is looking into it and will be in touch with you.", url: visitUrl(c.v), icon: "door", email: "quiet", tag: c.v.id });
+  await notify(await followers(c.person), { title: `No answer at ${firstName(c.person.name)}’s door yet`, body: "Our team is looking into it and will be in touch with you.", url: visitUrl(c.v), icon: "door", email: "yes", tag: c.v.id });
   refresh();
   return { ok: true };
 }
@@ -688,7 +692,7 @@ export async function offerVisit(id: string): Promise<Result> {
   if (!before.some((o) => o.user_id === me.id)) {
     await offers.put({ id: offerId(v.id, me.id), visit_id: v.id, user_id: me.id, created_at: now() });
     // One email for each visit is enough: later offers show in the app.
-    await notifyOffice({ title: `${firstName(me.name)} can do ${firstName(person.name)}’s visit`, body: `${friendlyTime(v.starts_at)}. Tap to approve.`, url: visitUrl(v), icon: "calendarHeart", email: before.length ? "no" : "yes" });
+    await notifyOffice({ title: `${firstName(me.name)} can do ${firstName(person.name)}’s visit`, body: `${friendlyTime(v.starts_at)}. Tap to approve.`, url: visitUrl(v), icon: "calendarHeart", email: before.length ? "no" : "daily", visitAt: v.starts_at });
   }
   refresh();
   return { ok: true, message: "Thank you. We’ve told the office." };
@@ -723,9 +727,9 @@ export async function assign(id: string, staffId: string, offered = false): Prom
   const who = firstName(access.person.name);
   const when = friendlyTime(v.starts_at);
   await tellOfferers(v, "Someone else is going this time", `${when}, ${access.person.town}. Thank you for offering.`, staffId);
-  await notify([staffId], { title: offered ? `The visit is yours: ${who}` : `New visit for you: ${who}`, body: `${when}, ${minutesLabel(v.minutes)}, ${access.person.town}.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+  await notify([staffId], { title: offered ? `The visit is yours: ${who}` : `New visit for you: ${who}`, body: `${when}, ${minutesLabel(v.minutes)}, ${access.person.town}.`, url: visitUrl(v), icon: "calendarHeart", email: "quiet" });
   await notify([v.staff_id], { title: `Visit changed: ${who}`, body: `${when}. Someone else is going now.`, url: "/connect", icon: "clock", email: "yes" });
-  await notify(await followers(access.person), { title: `${firstName(staff.name)} is confirmed for ${who}`, body: `${when}. Your visit is all set.`, url: visitUrl(v), icon: "tick", email: "yes" });
+  await notify(await followers(access.person), { title: `${firstName(staff.name)} is confirmed for ${who}`, body: `${when}. Your visit is all set.`, url: visitUrl(v), icon: "tick", email: "quiet" });
   refresh();
   return { ok: true, message: `${firstName(staff.name)} is going` };
 }
@@ -739,7 +743,7 @@ export async function approveUpdate(id: string, mood: string, note: string): Pro
   const first = await visits.update(id, { update: { ...found.visit.update, mood, note: text }, update_ok_at: now() }, { eq: { update_ok_at: null } });
   if (!first) return no("This update has already been shared.");
   const who = firstName(found.access.person.name);
-  await notify(await followers(found.access.person), { title: `${who}’s visit update is ready`, body: "See how the visit went.", url: visitUrl(found.visit), icon: "heartCheck", email: "yes" });
+  await notify(await followers(found.access.person), { title: `${who}’s visit update is ready`, body: "See how the visit went.", url: visitUrl(found.visit), icon: "heartCheck", email: "quiet" });
   refresh();
   return { ok: true, message: "Shared with the family" };
 }
@@ -833,7 +837,7 @@ export async function sendMessage(personId: string, raw: string): Promise<Result
   await markRead(personId);
   // Whoever is visiting this week is part of the chat, along with the family and the office.
   const near = await visits.list({ eq: { person_id: personId }, gte: { starts_at: new Date(Date.now() - 2 * 86400_000).toISOString() }, lt: { starts_at: new Date(Date.now() + 7 * 86400_000).toISOString() } });
-  const staff = near.filter((v) => v.status !== "cancelled").map((v) => v.staff_id);
+  const staff = near.filter((v) => v.status !== "cancelled").flatMap((v) => v.staff_id ?? []);
   const note = { title: `${firstName(me.name)} · ${firstName(a.person.name)}’s chat`, body: text.length > 120 ? `${text.slice(0, 117)}…` : text, url: `/connect/messages/${personId}`, icon: "chat", tag: `chat-${personId}` };
   const to = [...(await followers(a.person)), ...staff].filter((x) => x && x !== me.id);
   // Emails don't quote the message, and go only to people without pop-ups.
@@ -848,9 +852,14 @@ export async function sendMessage(personId: string, raw: string): Promise<Result
   });
   if (me.role === "client") {
     const office = await users.list({ eq: { role: "office", active: true } });
-    after(() => Promise.all(office.map((u) => push(u.id, note))));
-    // With nobody from the office in the chat yet, the team still hears about it by email.
-    if (!staff.length && !(await rateLimited(personId, 1, 30 * 60_000, "app-message-team"))) await notifyOffice({ title: `New message from ${me.name}`, body: `In ${a.person.name}’s chat.`, url: note.url, icon: "chat", email: "yes" });
+    // With nobody visiting to answer, and no office phone taking the pop-up, the team hears about it by email.
+    after(async () => {
+      const popped = (await Promise.all(office.map((u) => (u.prefs.push === false ? 0 : push(u.id, note))))).some(Boolean);
+      if (popped || staff.length || (await rateLimited(personId, 1, 30 * 60_000, "app-message-team"))) return;
+      const { sendAppTeamEmail } = await import("@/lib/email");
+      const { siteUrl } = await import("@/lib/stripe");
+      await sendAppTeamEmail({ title: `New message from ${me.name}`, text: `In ${a.person.name}’s chat.`, url: `${siteUrl()}${note.url}` });
+    });
   }
   refresh();
   return { ok: true };

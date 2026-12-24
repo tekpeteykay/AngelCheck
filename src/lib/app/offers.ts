@@ -37,7 +37,7 @@ const visitsOn = (days: string[], staffId?: string) =>
 const daysOf = (list: Visit[]) => [...new Set(list.map(dayOf))].sort();
 
 /** Waiting for a visitor, still to come, and not an unfinished checkout. */
-async function stillOpen(list: Visit[]): Promise<Visit[]> {
+export async function stillOpen(list: Visit[]): Promise<Visit[]> {
   const open = list.filter((v) => v.status === "requested" && !v.staff_id && Date.parse(v.starts_at) > Date.now());
   const links = await Promise.all([...new Set(open.map((v) => v.pay_token).filter((x): x is string => !!x))].map((t) => getPaymentLink(t)));
   const unpaid = new Set(links.filter((l) => l && l.status !== "paid" && l.status !== "past_due").map((l) => l!.token));

@@ -3,16 +3,22 @@ import { notify } from "@/lib/app/notify";
 import { now, people, users, visits } from "@/lib/app/store";
 import { addDays, clock, dayKey, ukTime } from "@/lib/app/time";
 import { firstName } from "@/lib/app/words";
+import { teamSummary } from "@/lib/app/summary";
 import { ignoreMissingApp } from "@/lib/db";
 
 export const maxDuration = 60;
 
 // Runs every afternoon on Vercel (see vercel.json) and reminds families and visitors about tomorrow's visits.
+// It also sends the team one summary of the day, in place of an email for each piece of everyday news.
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Not allowed", { status: 401 });
   const reminded = await remind().catch(ignoreMissingApp);
-  return Response.json({ ok: true, reminded });
+  const summary = await teamSummary().catch((e) => {
+    console.error("[connect] summary failed", e);
+    return false;
+  });
+  return Response.json({ ok: true, reminded, summary });
 }
 
 async function remind() {

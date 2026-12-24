@@ -9,6 +9,9 @@ import { appKeys, newId, notices, now, pushes, users, type AppUser } from "./sto
 /**
  * Tells people about something: always in the app's notification list, as a pop-up on their phone if they
  * switched that on, and by email when it matters. Email wording leaves out private details.
+ *
+ * Emails are limited (Resend's free plan sends 100 a day, sign-in codes included), so everyday news is
+ * "quiet". Only changed or cancelled visits, no answer, worries, invites and money are always emailed.
  */
 export type Note = {
   title: string;
@@ -75,9 +78,12 @@ export async function push(userId: string, note: Note): Promise<number> {
   return sent.reduce<number>((a, b) => a + b, 0);
 }
 
+/** Everyday office news waits for the daily summary (lib/app/summary.ts), unless the visit is too soon or no summary is set up. */
+const canWait = (startsAt?: string) => !!process.env.CRON_SECRET && (!startsAt || Date.parse(startsAt) > Date.now() + 2 * 86400_000);
+
 /** Tells the office. Emails go once to the team addresses set in the website admin, not to each login. */
-export async function notifyOffice(note: Note) {
+export async function notifyOffice(note: Omit<Note, "email"> & { email?: "yes" | "no" | "daily"; /** The visit it is about, so news of one in the next two days isn't held back. */ visitAt?: string }) {
   const office = await users.list({ eq: { role: "office", active: true } });
   await notify(office.map((u) => u.id), { ...note, email: "no" });
-  if (note.email === "yes") after(() => sendAppTeamEmail({ title: note.title, text: note.body, url: `${siteUrl()}${note.url}` }));
+  if (note.email === "yes" || (note.email === "daily" && !canWait(note.visitAt))) after(() => sendAppTeamEmail({ title: note.title, text: note.body, url: `${siteUrl()}${note.url}` }));
 }

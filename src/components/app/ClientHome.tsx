@@ -69,7 +69,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
         {waiting.map(({ s }) => (
           <Link key={s.id} href={`/connect/family/${s.person_id}`} className="tap flex items-center gap-3 rounded-[1.6rem] bg-[#fff1cf] p-4 text-[15px] font-medium text-[#5a3e00]"><AppIcon name="card" size={22} className="shrink-0" /> One thing left: pay for {firstName(list.find((a) => a.person.id === s.person_id)?.person.name ?? "the")}’s plan to start the visits.</Link>
         ))}
-        <PushCard publicKey={keys.vapidPublic} text="Know the moment a visit starts and finishes." />
+        {all.length && list.some((a) => a.mine) ? <PushCard publicKey={keys.vapidPublic} title="Get updates on your phone" text="Know the moment a visit starts and finishes, with fewer emails." /> : null}
 
         {soon.length ? (
           <section>

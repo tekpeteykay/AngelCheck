@@ -67,21 +67,45 @@ function usePush(publicKey: string) {
   return { state, busy, turnOn, turnOff };
 }
 
-/** A gentle card on the home screen until notifications are switched on. */
-export function PushCard({ publicKey, text }: { publicKey: string; text: string }) {
+const LATER = "ac-updates-later";
+const hidden = () => { try { return !!localStorage.getItem(LATER); } catch { return false; } };
+
+/** A gentle card until notifications are switched on. With `title`, "Not now" puts it away for good; the switch stays under You. */
+export function PushCard({ publicKey, text, title }: { publicKey: string; text: string; title?: string }) {
   const { state, busy, turnOn } = usePush(publicKey);
   const phone = useOnPhone<Phone>(whichPhone, "android");
   const [steps, setSteps] = useState(false);
-  if (state !== "off" && state !== "install") return null;
+  const putAway = useOnPhone(hidden, true);
+  const [closed, setClosed] = useState(false);
+  if ((state !== "off" && state !== "install") || (title && (putAway || closed))) return null;
+  const start = () => (state === "install" ? setSteps(true) : void turnOn());
+  const notNow = () => {
+    setClosed(true);
+    try { localStorage.setItem(LATER, "1"); } catch {}
+  };
+  const how = (
+    <Sheet open={steps} close={() => setSteps(false)} title="First, add the app to your phone">
+      <p className="mb-4 text-[15.5px] leading-relaxed text-navy-900/75">iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.</p>
+      <StepsFor phone={phone} />
+    </Sheet>
+  );
+  if (title)
+    return (
+      <section className="glass rounded-[1.9rem] p-5">
+        <div className="flex items-center gap-3.5">
+          <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="bell" size={22} /></span>
+          <div className="min-w-0 flex-1"><h2 className="text-[18px] font-semibold leading-tight text-navy-900">{title}</h2><p className="mt-1 text-[14.5px] leading-snug text-navy-900/70">{text}</p></div>
+        </div>
+        <div className="mt-4 flex gap-2.5"><Btn sm tone="navy" className="flex-1" busy={busy} onClick={start}>Turn on</Btn><Btn sm tone="line" className="flex-1" onClick={notNow}>Not now</Btn></div>
+        {how}
+      </section>
+    );
   return (
     <div className="glass flex items-center gap-3.5 rounded-[1.8rem] p-3.5">
       <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="bell" size={22} /></span>
       <p className="min-w-0 flex-1 text-[14.5px] leading-snug text-navy-900">{text}</p>
-      <Btn sm tone="navy" busy={busy} onClick={() => (state === "install" ? setSteps(true) : void turnOn())}>Turn on</Btn>
-      <Sheet open={steps} close={() => setSteps(false)} title="First, add the app to your phone">
-        <p className="mb-4 text-[15.5px] leading-relaxed text-navy-900/75">iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.</p>
-        <StepsFor phone={phone} />
-      </Sheet>
+      <Btn sm tone="navy" busy={busy} onClick={start}>Turn on</Btn>
+      {how}
     </div>
   );
 }

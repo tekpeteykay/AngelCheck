@@ -6,10 +6,11 @@ import { Live, Outside, YourTime } from "@/components/app/client";
 import { ClientVisitButtons, PayButton, RateVisit } from "@/components/app/ClientVisit";
 import { Avatar, Cover, Fact, photoUrl, Stars, Status, StepBars, Timeline } from "@/components/app/kit";
 import { AssignVisitor, CheckUpdate, Offers } from "@/components/app/OfficeVisit";
+import { PushCard } from "@/components/app/PushToggle";
 import { StaffVisit } from "@/components/app/StaffVisit";
 import { requireUser } from "@/lib/app/auth";
 import { choicesFor } from "@/lib/app/offers";
-import { users, type Person, type Visit } from "@/lib/app/store";
+import { appKeys, users, type Person, type Visit } from "@/lib/app/store";
 import { addDays, clock, dayKey, longDay } from "@/lib/app/time";
 import { viewVisits, visitFor } from "@/lib/app/visits";
 import { firstName, liveStatuses, minutesLabel, moodLabel } from "@/lib/app/words";
@@ -65,6 +66,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-navy-900/75">This visit was cancelled{visit.cancel_reason && me.role !== "staff" ? `: “${visit.cancel_reason}”` : ""}.{v.payment === "paid" ? " Our team will be in touch about your payment." : ""}</p></Card> : null}
         {v.status === "no_answer" && me.role === "client" ? <Card><p className="text-[16px] leading-relaxed text-navy-900">There was no answer at the door. Our team is looking into it and will be in touch with you. If you have news of {v.person.first}, please send us a message.</p></Card> : null}
         {me.role === "client" && v.payment === "due" && v.status !== "cancelled" ? <PayButton token={v.payToken!} back={`/connect/visits/${v.id}`} /> : null}
+        {me.role === "client" && (sp.new || sp.paid) ? <PushCard publicKey={(await appKeys()).vapidPublic} title="Get updates on your phone" text="Know the moment a visit starts and finishes, with fewer emails." /> : null}
 
         {v.update && me.role !== "office" ? (
           <section className="mist-lime rounded-[2rem] p-5 text-navy-900">
