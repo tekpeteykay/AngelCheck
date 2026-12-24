@@ -18,7 +18,7 @@ With no Supabase keys, every form still works: submissions are saved to `.data/s
 
 Go to `/admin` (for example http://localhost:3000/admin).
 
-**First sign-in:** email `owner`, password = `ADMIN_PASSWORD` from the server settings. This master login is for setup and recovery. Go to **Team logins** and create a named login for yourself and for each person at AngelCheck. Use **Editor** for people who only change content, and **Owner** for people who also manage logins.
+**First sign-in:** email `owner`, password = `ADMIN_PASSWORD` from the server settings. This master login is for setup and recovery. Go to **Website logins** and create a named login for yourself and for each person at AngelCheck. Use **Editor** for people who only change content, and **Owner** for people who also manage logins.
 
 Everything on the website can be changed from the admin, with no code:
 
@@ -35,7 +35,7 @@ Text fields accept `**bold**`, `[link text](/page)` and new lines. Words in `{cu
 
 Content is saved in Supabase (`cms_content` table, with every version in `cms_revisions`), and images in the Supabase Storage bucket `media`. Without Supabase keys it all saves to `.data/` on your computer, which is only for local testing.
 
-Forgot password: team logins can reset their own password from the sign-in page once emails are set up (see Vercel below).
+Forgot password: website logins can reset their own password from the sign-in page once emails are set up (see Vercel below).
 
 On the live site, if the Supabase keys are missing, forms and edits refuse to save (with a clear message) instead of saving somewhere temporary.
 
@@ -106,7 +106,8 @@ On the live site the "Test payment" button never appears. Until a Stripe key is 
 The app lives at `/connect`: an installable web app (PWA) for families, visitors and the office. It shares the website's database, plans, Stripe and Resend, but has its own layout, sign-in and home-screen icon, and never shows website pages inside itself: website links open in the phone's browser.
 
 - **Switch it on:** run `supabase/migrations/0010_connect_app.sql` in Supabase. Until then `/connect` says "Nearly ready". Nothing new goes in Vercel: the notification and sign-in keys are made on first use and kept in the locked `app_config` table. `RESEND_API_KEY` must be set, because people sign in with a code sent by email. `CRON_SECRET` turns on the reminders.
-- **Who sees what:** anyone can sign in as a family and sees only the people they added or were invited to. The office adds visitors in the app (People → Visitor). Anyone with an active website admin login is the office, using the same email.
+- **Who sees what:** anyone can sign in as a family and sees only the people they added or were invited to. Anyone with an active website admin login is the office, using the same email.
+- **Adding the team:** in the website admin, go to **Team → Add a person**, choose Visitor or Office and type their name and email. They get an emailed link that works for 7 days, answer a few short questions and are signed in. Neither can open the website admin. Editors can invite visitors; only owners can invite office people. If an email doesn't arrive, open the person and use **Send invite again** or **Get the link**. The office can also add visitors in the app (People → Visitor), which sends the same link.
 - **Updates:** the office checks each visit update before the family reads it. This can be switched off in the app (office login → You). Private notes and concerns are never sent to families.
 - **Payments:** one-off visits and plans go through the same Stripe checkout and webhook as the website.
 - **Installing:** the website's `/technology` page has the install button, pop-up and steps (CMS → Our technology → Install the app). iPhones only allow notifications once the app is on the Home Screen (iOS 16.4 or newer).

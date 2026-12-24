@@ -8,21 +8,19 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireAdmin();
   const [fresh, feedback] = await Promise.all([listEnquiries().then((l) => l.filter((e) => e.status === "new").length), countOpenFeedback()]);
+  const owner = me.role === "owner";
   const items = [
     { href: "/admin", label: "Dashboard", icon: "home" },
-    { href: "/admin/content", label: "Website content", icon: "pen" },
     { href: "/admin/requests", label: "Requests & bookings", icon: "inbox", badge: fresh },
-    { href: "/admin/feedback", label: "Client feedback", icon: "pin", badge: feedback },
     { href: "/admin/payments", label: "Payments", icon: "card" },
-    ...(me.role === "owner" ? [{ href: "/admin/plans", label: "Plans & prices", icon: "tag" }] : []),
-    { href: "/admin/media", label: "Photos & videos", icon: "image" },
-    { href: "/admin/signature", label: "My signature", icon: "sign" },
-    ...(me.role === "owner"
-      ? [
-          { href: "/admin/users", label: "Team logins", icon: "people" },
-          { href: "/admin/privacy", label: "Privacy & backups", icon: "shield" },
-        ]
-      : []),
+    { group: "Team", href: "/admin/team", label: "Team", icon: "people" },
+    ...(owner ? [{ group: "Team", href: "/admin/users", label: "Website logins", icon: "key" }] : []),
+    { group: "Team", href: "/admin/signature", label: "My signature", icon: "sign" },
+    { group: "Website", href: "/admin/content", label: "Website content", icon: "pen" },
+    { group: "Website", href: "/admin/media", label: "Photos & videos", icon: "image" },
+    ...(owner ? [{ group: "Website", href: "/admin/plans", label: "Plans & prices", icon: "tag" }] : []),
+    { group: "Website", href: "/admin/feedback", label: "Client feedback", icon: "pin", badge: feedback },
+    ...(owner ? [{ group: "Website", href: "/admin/privacy", label: "Privacy & backups", icon: "shield" }] : []),
   ];
   return (
     <div className="flex min-h-svh flex-col bg-mist lg:flex-row">

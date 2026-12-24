@@ -6,7 +6,7 @@ import { getAdminUser, type AdminRole } from "./db";
 
 /**
  * Admin sign-in.
- * - Team logins (email + password) live in the admin_users table, hashed with scrypt.
+ * - Website logins (email + password) live in the admin_users table, hashed with scrypt.
  * - ADMIN_PASSWORD is the owner's master password: sign in with the username "owner"
  *   to set up the first logins or recover access. Keep it secret.
  */
@@ -129,7 +129,7 @@ export async function endSession() {
   jar.delete(ADMIN_COOKIE);
 }
 
-/** The signed-in admin, or null. Team logins are re-checked so a deactivated login stops working at once. */
+/** The signed-in admin, or null. Website logins are re-checked so a deactivated login stops working at once. */
 export async function getAdminSession(): Promise<AdminSession | null> {
   if (!adminConfigured()) return null;
   const jar = await cookies();

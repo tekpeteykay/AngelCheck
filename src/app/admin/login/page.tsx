@@ -55,7 +55,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
             <button className="h-12 w-full rounded-full bg-navy-800 text-[15px] font-semibold text-white hover:bg-navy-700">Sign in</button>
             <Link href="/admin/forgot" className="block text-center text-[14px] font-semibold text-navy-700 underline">Forgot your password?</Link>
             <p className="text-[12.5px] leading-relaxed text-navy-900/65">
-              First time? The site owner signs in with the email <strong>owner</strong> and the master password, then creates team logins under “Team logins”.
+              First time? The site owner signs in with the email <strong>owner</strong> and the master password, then creates a login for each person under “Website logins”.
             </p>
           </form>
         )}

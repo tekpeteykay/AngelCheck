@@ -23,7 +23,7 @@ export default async function Account({ searchParams }: PageProps<"/admin/accoun
       {me.master ? (
         <div className={card}>
           <p className="text-[15px] text-navy-900/75">
-            You’re signed in with the master owner password. It can only be changed in the server settings (ADMIN_PASSWORD). Create a named login for day-to-day use under Team logins, and turn on
+            You’re signed in with the master owner password. It can only be changed in the server settings (ADMIN_PASSWORD). Create a named login for day-to-day use under Website logins, and turn on
             two-step login there. Once a named owner has two-step login, this master password stops working.
           </p>
         </div>

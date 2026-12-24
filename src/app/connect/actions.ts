@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, getUser, prepare, requireUser, sendCode, startSession } from "@/lib/app/auth";
+import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, getUser, prepare, readJoinToken, requireUser, sendCode, startSession } from "@/lib/app/auth";
 import { notify, notifyOffice, push, pushId } from "@/lib/app/notify";
 import { appSettings, deletePhotos, family, messages, newId, notices, now, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
+import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
 import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
 import { firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
@@ -68,6 +69,26 @@ async function afterSignIn(email: string) {
   if (user) await bringFromWebsite(user);
   user = await users.first({ eq: { email } });
   return user?.name ? "/connect" : "/connect/hello";
+}
+
+/** The end of the join screens: saves what they told us and signs them in. The link then stops working. */
+export async function joinTeam(token: string, a: { name: string; phone: string; days: number[]; about: string }): Promise<Result> {
+  if (await rateLimited(await visitorIp(), 20, 15 * 60_000, "app-join")) return no("Too many tries. Please wait a few minutes and try again.");
+  const user = await readJoinToken(clean(token, 200));
+  if (!user) return no("This invite has run out or was already used. Please ask the office for a new one.");
+  const name = clean(a.name, 80);
+  if (name.length < 2) return no("Please tell us your name.");
+  const typed = clean(a.phone, 30);
+  const phone = normalisePhone(typed.replace(/^0(?!0)/, "+44"));
+  if (!phone) return no("That phone number doesn’t look right. Start with + and your country code, or 0 for a UK number.");
+  const profile: Profile =
+    user.role === "staff"
+      ? { ...user.profile, about: cleanMultiline(a.about, 500), days: (Array.isArray(a.days) ? a.days : []).map(Number).filter((d, i, all) => d >= 1 && d <= 7 && all.indexOf(d) === i).sort() }
+      : user.profile;
+  await users.update(user.id, { name, phone, profile, prefs: { ...user.prefs, invite: undefined } });
+  await startSession(user);
+  await notifyOffice({ title: `${name} has joined the team`, body: user.role === "staff" ? "You can give them visits now." : "They can help look after visits now.", url: user.role === "staff" ? `/connect/visitors/${user.id}` : "/connect", icon: "halo" });
+  return { ok: true, go: "/connect?install=1" };
 }
 
 export async function demoSignIn(email: string) {
@@ -695,22 +716,20 @@ export async function saveVisitor(f: FormData): Promise<Result> {
     refresh();
     return { ok: true, go: `/connect/visitors/${id}`, message: "Saved" };
   }
-  const made = await addUser("staff", str(f, "email", 160), name, phone, profile);
-  return "error" in made ? no(made.error) : { ok: true, go: `/connect/visitors/${made.id}`, message: "Added, and invited by email" };
+  const made = await addTeamMember({ role: "staff", email: str(f, "email", 160), name, phone, profile, by: me.name });
+  if ("error" in made) return no(made.error);
+  refresh();
+  return { ok: true, go: `/connect/visitors/${made.user.id}`, message: made.sent ? "Added, and invited by email" : "Added, but the invite email didn’t go. Send it again from Team in the website admin." };
 }
 
-async function addUser(role: "staff" | "client", rawEmail: string, name: string, phone: string | null, profile: Profile = {}): Promise<{ id: string } | { error: string }> {
+/** Gives a client their account and tells them how to sign in. */
+async function addUser(rawEmail: string, name: string, phone: string | null): Promise<{ id: string } | { error: string }> {
   const email = rawEmail.toLowerCase();
   if (!EMAIL_RE.test(email)) return { error: "Please check the email address." };
   if ((await getAdminUserByEmail(email))?.active) return { error: "That email belongs to an office login. Please use a different one." };
-  const old = await users.first({ eq: { email } });
-  if (old) {
-    // Someone who only looked round the app can become a visitor; a real client can't.
-    if (role !== "staff" || old.role !== "client" || (await people.list({ eq: { owner_id: old.id }, limit: 1 })).length) return { error: "Someone is already using that email in the app." };
-    await users.update(old.id, { role: "staff", name, phone, profile, active: true });
-  }
-  const user = old ?? (await users.insert(blankUser({ email, name, role, phone, profile })));
-  await notify([user.id], { title: role === "staff" ? "Welcome to the AngelCheck team app" : "Your AngelCheck Connect account is ready", body: `Open AngelCheck Connect and sign in with this email address (${email}). We’ll send you a code, so there’s no password to remember.`, url: "/connect", icon: "halo", email: "yes" });
+  if (await users.first({ eq: { email } })) return { error: "Someone is already using that email in the app." };
+  const user = await users.insert(blankUser({ email, name, role: "client", phone }));
+  await notify([user.id], { title: "Your AngelCheck Connect account is ready", body: `Open AngelCheck Connect and sign in with this email address (${email}). We’ll send you a code, so there’s no password to remember.`, url: "/connect", icon: "halo", email: "yes" });
   refresh();
   return { id: user.id };
 }
@@ -722,20 +741,16 @@ export async function addClient(f: FormData): Promise<Result> {
   const phone = rawPhone ? normalisePhone(/^0/.test(rawPhone) ? `+44${rawPhone.slice(1)}` : rawPhone) : null;
   if (name.length < 2) return no("Please add their name.");
   if (rawPhone && !phone) return no("That phone number doesn’t look right.");
-  const made = await addUser("client", str(f, "email", 160), name, phone);
+  const made = await addUser(str(f, "email", 160), name, phone);
   return "error" in made ? no(made.error) : { ok: true, go: `/connect/family/new?owner=${made.id}` };
 }
 
 export async function setActive(id: string, active: boolean): Promise<Result> {
   await requireUser("office");
   const u = await users.get(id);
-  if (!u || u.role === "office") return no("Office logins are managed in the website admin.");
-  if (!active && u.role === "staff") {
-    const ahead = await visits.list({ eq: { staff_id: id }, in: { status: ["confirmed", "on_way", "arrived"] } });
-    if (ahead.length) return no(`${firstName(u.name)} still has ${ahead.length} ${ahead.length === 1 ? "visit" : "visits"}. Please give those to someone else first.`);
-  }
-  await users.update(id, { active, session_version: u.session_version + 1 });
-  if (!active) await pushes.remove({ eq: { user_id: id } });
+  if (!u || u.role === "office") return no("Office people are looked after in the website admin.");
+  const problem = await switchAccess(u, active);
+  if (problem) return no(problem);
   refresh();
   return { ok: true, message: active ? "Switched on" : "Switched off" };
 }

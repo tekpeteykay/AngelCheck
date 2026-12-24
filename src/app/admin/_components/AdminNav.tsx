@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { logout } from "../actions";
 
-type Item = { href: string; label: string; icon: string; badge?: number };
+type Item = { /** Heading the link sits under. */ group?: string; href: string; label: string; icon: string; badge?: number };
 
 const glyph: Record<string, React.ReactNode> = {
   home: <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" />,
@@ -39,9 +39,10 @@ export function AdminNav({ items, user, storage }: { items: Item[]; user: { name
   const links = (
     <>
       <nav className="mt-6 space-y-1">
-        {items.map((i) => (
+        {items.map((i, n) => (
+          <Fragment key={i.href}>
+          {i.group && i.group !== items[n - 1]?.group ? <p className="px-3 pb-1 pt-4 text-[12.5px] font-semibold text-white/60">{i.group}</p> : null}
           <Link
-            key={i.href}
             href={i.href}
             onClick={() => setOpen(false)}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14.5px] font-medium transition ${active(i.href) ? "bg-lime-500 text-navy-900" : "text-white/75 hover:bg-white/8 hover:text-white"}`}
@@ -50,6 +51,7 @@ export function AdminNav({ items, user, storage }: { items: Item[]; user: { name
             <span className="flex-1">{i.label}</span>
             {i.badge ? <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${active(i.href) ? "bg-navy-900 text-lime-400" : "bg-lime-500 text-navy-900"}`}>{i.badge}</span> : null}
           </Link>
+          </Fragment>
         ))}
       </nav>
       <div className="mt-auto space-y-1 border-t border-white/10 pt-4">

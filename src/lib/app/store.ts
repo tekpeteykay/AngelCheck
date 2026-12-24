@@ -29,7 +29,14 @@ export type AppUser = {
   role: Role;
   photo: string | null;
   profile: Profile;
-  prefs: { push?: boolean; email?: boolean };
+  prefs: {
+    push?: boolean;
+    email?: boolean;
+    /** Runs visits in the app without a website login. Only an owner can set this, in Admin > Team. */
+    office?: boolean;
+    /** A join link that hasn't been used yet. */
+    invite?: { key: string; by: string; until: string };
+  };
   active: boolean;
   session_version: number;
   created_at: string;
