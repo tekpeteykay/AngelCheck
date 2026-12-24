@@ -5,7 +5,7 @@ import { pushToCrm } from "@/lib/crm";
 import { countFoundingCustomers, createPaymentLink, getPlan, insertEnquiry } from "@/lib/db";
 import { createCheckoutSession, isBookable } from "@/lib/checkout";
 import { isLang } from "@/lib/i18n/config";
-import { checkCoverage } from "@/lib/coverage";
+import { checkVisitPostcode, fullPostcode } from "@/lib/coverage";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
 import { clientIp, humanCheck, looksLikeBot, rateLimited } from "@/lib/spam";
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   const address_line = clean(body.address_line, 160);
   const town = clean(body.town, 80);
   const county = clean(body.county, 60);
-  const postcode = clean(body.postcode, 12).toUpperCase();
+  const postcode = fullPostcode(clean(body.postcode, 12)) ?? "";
   const start_date = clean(body.start_date, 20);
   const notes = cleanMultiline(body.notes, 1500);
 
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
   if (relationship !== "myself" && person_name.length < 2) errors.person_name = "Please enter the name of the person receiving visits.";
   if (address_line.length < 3) errors.address_line = "Please enter the visit address.";
   if (town.length < 2) errors.town = "Please enter the town.";
-  const cov = checkCoverage(postcode, content.settings.coverage.areas);
+  const cov = checkVisitPostcode(postcode, content.settings.coverage.areas);
   if (cov.status === "invalid") errors.postcode = "Please enter a full UK postcode.";
   else if (cov.status === "not-covered") errors.postcode = `${cov.district} is outside our launch areas. Please register your interest instead.`;
   if (start_date) {

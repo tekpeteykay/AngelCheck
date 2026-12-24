@@ -169,7 +169,10 @@
     "Planned initial coverage includes {area}, subject to phased staffing.": "تشمل التغطية الأولية المخطط لها {area}، وفقًا للتوظيف التدريجي.",
     "Pages": "الصفحات",
     "Who we support": "من نساعد",
-    "Other country": "بلد آخر"
+    "Other country": "بلد آخر",
+    "Visits for": "الزيارات لـ",
+    "Visit address": "عنوان الزيارة",
+    "Change": "تغيير"
   },
   "content": {
     "You cannot always be there. We can.": "لا يمكنك أن تكون هناك دائمًا. نحن يمكننا.",

@@ -30,6 +30,12 @@ export function normaliseDistrict(input: string): string | null {
   return district ? district[0] : null;
 }
 
+/** "dy14ab" becomes "DY1 4AB". Null when it isn't a whole UK postcode, such as just "DY1" or a town. */
+export function fullPostcode(input: string): string | null {
+  const m = input.toUpperCase().replace(/[^A-Z0-9]/g, "").match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d[ABD-HJLNP-UW-Z]{2})$/);
+  return m ? `${m[1]} ${m[2]}` : null;
+}
+
 /** Coverage areas as edited in the CMS: a name plus comma-separated postcode districts. */
 export type CoverageArea = { name: string; districts: string };
 
@@ -54,4 +60,10 @@ export function checkCoverage(input: string, areas: CoverageArea[] = defaultCove
     if (districtList(a).includes(d)) return { status: "covered", area: a.name, district: d };
   }
   return { status: "not-covered", district: d };
+}
+
+/** For an address we are going to visit, where "Dudley" or "DY1" on its own isn't enough. */
+export function checkVisitPostcode(input: string, areas: CoverageArea[] = defaultCoverageAreas): CoverageResult {
+  const pc = fullPostcode(input);
+  return pc ? checkCoverage(pc, areas) : { status: "invalid" };
 }

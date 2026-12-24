@@ -287,7 +287,8 @@ export async function bringFromWebsite(user: AppUser) {
     const name = get("person_name") || e.full_name || "";
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
-    await people.insert(blankPerson({ owner_id: user.id, name, relationship: e.relationship === "myself" ? "Me" : "", address_line: get("address_line"), town: get("town"), postcode: get("postcode"), ...(await findPlace(get("postcode"))) }));
+    const { lat, lng } = await findPlace(get("postcode"));
+    await people.insert(blankPerson({ owner_id: user.id, name, relationship: e.relationship === "myself" ? "Me" : "", address_line: get("address_line"), town: get("town"), postcode: get("postcode"), lat, lng }));
   }
 }
 
@@ -312,13 +313,13 @@ export const blankPerson = (p: Pick<Person, "owner_id" | "name"> & Partial<Perso
 });
 
 /** Where a postcode is, from the free postcodes.io service. Used only to check a visitor arrived at the right place. */
-export async function findPlace(postcode: string): Promise<{ lat: number | null; lng: number | null }> {
+export async function findPlace(postcode: string): Promise<{ lat: number | null; lng: number | null; unknown: boolean }> {
   try {
     const res = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode)}`, { signal: AbortSignal.timeout(4000) });
     const r = (await res.json()).result;
-    return { lat: r?.latitude ?? null, lng: r?.longitude ?? null };
+    return { lat: r?.latitude ?? null, lng: r?.longitude ?? null, unknown: res.status === 404 };
   } catch {
-    return { lat: null, lng: null };
+    return { lat: null, lng: null, unknown: false };
   }
 }
 

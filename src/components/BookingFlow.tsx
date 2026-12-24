@@ -17,7 +17,7 @@ import type { CoverageArea } from "@/lib/coverage";
 import { useLang, useT } from "./Language";
 import { localePath } from "@/lib/i18n/config";
 import { Rich } from "./Rich";
-import { checkCoverage } from "@/lib/coverage";
+import { checkCoverage, checkVisitPostcode, fullPostcode } from "@/lib/coverage";
 import { CountrySelect } from "./forms/FormKit";
 import { Icon } from "./Icon";
 import { cx } from "./ui";
@@ -82,6 +82,9 @@ export function BookingFlow({
   const today = founding ? plan.introPence! : plan.standardPence;
   const recurring = plan.kind !== "one-off";
   const coverage = useMemo(() => (postcode.trim().length >= 2 ? checkCoverage(postcode, areas) : null), [postcode, areas]);
+  // While typing, "DY1" is enough to say we cover the area. To book, it must be the whole postcode.
+  const visitArea = useMemo(() => checkVisitPostcode(postcode, areas), [postcode, areas]);
+  const [review, setReview] = useState<{ who: string; address: string[]; contact: string[]; start: string } | null>(null);
   const minDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const go = (n: number) => {
@@ -100,13 +103,19 @@ export function BookingFlow({
     if (relationship !== "myself" && v("person_name").length < 2) e.person_name = t("Please enter their name.");
     if (v("address_line").length < 3) e.address_line = t("Please enter the visit address.");
     if (v("town").length < 2) e.town = t("Please enter the town.");
-    if (!coverage || coverage.status === "invalid") e.postcode = t("Please enter a full UK postcode.");
-    else if (coverage.status === "not-covered") e.postcode = t("{district} is outside our launch areas.", { district: coverage.district });
+    if (visitArea.status === "invalid") e.postcode = t("Please enter a full UK postcode.");
+    else if (visitArea.status === "not-covered") e.postcode = t("{district} is outside our launch areas.", { district: visitArea.district });
     setErrors(e);
     if (Object.keys(e).length) {
       f.querySelector<HTMLElement>(`#${Object.keys(e)[0]}, [name="${Object.keys(e)[0]}"]:not([type="hidden"])`)?.focus();
       return false;
     }
+    setReview({
+      who: relationship === "myself" ? v("full_name") : v("person_name"),
+      address: [v("address_line"), v("town"), v("county"), fullPostcode(postcode) ?? postcode].filter(Boolean),
+      contact: [v("full_name"), v("email"), v("phone")],
+      start: v("start_date"),
+    });
     return true;
   };
 
@@ -317,7 +326,7 @@ export function BookingFlow({
                     </p>
                   ) : errors.postcode ? (
                     err("postcode")
-                  ) : coverage?.status === "covered" ? (
+                  ) : visitArea.status === "covered" && coverage?.status === "covered" ? (
                     <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> {t("In our {area} coverage area", { area: coverage.area })}</p>
                   ) : undefined
                 }
@@ -350,7 +359,15 @@ export function BookingFlow({
         <section hidden={step !== 3} aria-label={t("Review and pay")} className="space-y-5">
           <h2 className="text-[26px] font-medium text-navy-900">{text.reviewTitle}</h2>
           <dl className="divide-y divide-navy-900/8 rounded-[1.3rem] bg-mist px-5">
-            <Row k={t("Service")} v={`${plan.name} · ${plan.allowance}`} />
+            {review ? (
+              <>
+                <Row k={t("Visits for")} v={review.who} change={() => go(2)} />
+                <Row k={t("Visit address")} v={review.address.join("\n")} change={() => go(2)} />
+                <Row k={t("Your details")} v={review.contact.join("\n")} change={() => go(2)} />
+                {review.start ? <Row k={t("Preferred start date")} v={new Date(`${review.start}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} change={() => go(2)} /> : null}
+              </>
+            ) : null}
+            <Row k={t("Service")} v={`${plan.name} · ${plan.allowance}`} change={() => go(1)} />
             <Row k={t("Pay today")} v={t("{price} including VAT", { price: gbp(today) })} />
             {recurring ? (
               <>
@@ -435,11 +452,17 @@ export function BookingFlow({
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+function Row({ k, v, change }: { k: string; v: string; change?: () => void }) {
+  const t = useT();
   return (
-    <div className="grid gap-1 py-3.5 sm:grid-cols-[140px_1fr]">
+    <div className={cx("relative grid gap-1 py-3.5 sm:grid-cols-[140px_1fr]", change && "pe-20")}>
       <dt className="text-[12px] font-semibold uppercase tracking-[0.1em] text-navy-700/70">{k}</dt>
-      <dd className="text-[15px] text-navy-900">{v}</dd>
+      <dd className="whitespace-pre-line break-words text-[15px] text-navy-900">{v}</dd>
+      {change ? (
+        <button type="button" onClick={change} aria-label={`${t("Change")}: ${k}`} className="absolute end-0 top-1 min-h-11 cursor-pointer text-[14px] font-semibold text-navy-800 underline">
+          {t("Change")}
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { DayPicker } from "./WeekStrip";
 
 export type Offer = { id: string; kind: PlanKind; name: string; summary: string; allowance: string; minutes: number; price: number; after: { price: number; months: number } | null; days: number; everyWeeks: number; weekdays: boolean; best: boolean };
 type Plan = { token: string; name: string; minutes: number; left: number; total: number };
-type Props = { office: boolean; people: (Mini & { town: string })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
+type Props = { office: boolean; people: (Mini & { town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
 
 const pounds = (p: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: p % 100 ? 2 : 0 }).format(p / 100);
 const shots = ["/images/smiling-client-at-home.jpg", "/images/regular-wellbeing-check.jpg", "/images/friends-laughing-together.jpg", "/images/neighbourhood-walk.jpg"];
@@ -28,7 +28,8 @@ export function BookFlow({ office, people, offers, plans, visitors, start, pay }
   const router = useRouter();
   const { busy, act } = useAct();
   const tomorrow = addDays(dayKey(), 1);
-  const first = people.find((p) => p.id === start.who) ?? (people.length === 1 ? people[0] : undefined);
+  const canVisit = people.filter((p) => p.cover === "covered");
+  const first = canVisit.find((p) => p.id === start.who) ?? (people.length === 1 ? canVisit[0] : undefined);
   const [step, setStep] = useState<Step>(first ? "what" : "who");
   const [who, setWho] = useState(first?.id ?? "");
   const [regular, setRegular] = useState(false);
@@ -100,9 +101,9 @@ export function BookFlow({ office, people, offers, plans, visitors, start, pay }
           <div className="space-y-2.5">
             {people.length > 8 ? <input aria-label="Search by name" placeholder="Search by name" value={find} onChange={(e) => setFind(e.target.value)} className="field" /> : null}
             {people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => (
-              <button key={p.id} type="button" onClick={() => { setWho(p.id); setStep("what"); }} className="glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-left">
+              <button key={p.id} type="button" onClick={() => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); setWho(p.id); setStep("what"); }} className="glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-left">
                 <Avatar who={p} size={64} />
-                <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-navy-900">{p.name}</span><span className="block text-[14.5px] text-navy-900/65">{p.town}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-navy-900">{p.name}</span><span className={cx("block text-[14.5px]", p.cover === "covered" ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{p.cover === "covered" ? p.town : p.cover === "invalid" ? "Please add the whole postcode" : "We’re not visiting this area right now"}</span></span>
                 <AppIcon name="chevronRight" size={20} className="mr-2 text-navy-900/50" />
               </button>
             ))}
@@ -211,10 +212,12 @@ export function BookFlow({ office, people, offers, plans, visitors, start, pay }
                 <div><p className="font-display text-[20px] font-semibold text-navy-900">{person.name}</p><p className="text-[15px] text-navy-900/65">{isPlan ? `${offer.name} plan` : minutesLabel(length)}</p></div>
               </div>
               <dl className="mt-4 divide-y divide-navy-900/[0.08] text-[15.5px]">
-                <Line k={isPlan ? "First visit" : "When"} v={`${longDay(`${firstDay}T12:00:00Z`)}, ${time}`} />
+                <Line k="Where" v={person.address} change={() => router.push(`/connect/family/${person.id}?edit=1&next=book`)} />
+                <Line k={isPlan ? "First visit" : "When"} change={() => setStep("when")} v={`${longDay(`${firstDay}T12:00:00Z`)}, ${time}`} />
                 {isPlan ? <Line k="Then" v={`${days.length === 5 ? "Every weekday" : days.map((d) => dayNames[d - 1]).join(" and ")}${offer.everyWeeks > 1 ? `, every ${offer.everyWeeks} weeks` : ""}`} /> : null}
-                {tasks.length ? <Line k="Things to do" v={tasks.join(", ")} /> : null}
-                {chosen ? <Line k="You asked for" v={chosen.first} /> : null}
+                <Line k="Things to do" v={tasks.length ? tasks.join(", ") : "Nothing special"} change={() => setStep("extras")} />
+                {ask ? <Line k="Your note" v={ask} change={() => setStep("extras")} /> : null}
+                {chosen ? <Line k="You asked for" v={chosen.first} change={() => setStep("extras")} /> : null}
                 {offer && !office ? <Line k="Price" v={isPlan ? `${pounds(offer.price)} every 4 weeks` : pounds(offer.price)} strong /> : null}
                 {plan ? <Line k="Price" v="Part of your plan" strong /> : null}
               </dl>
@@ -249,8 +252,11 @@ export function BookFlow({ office, people, offers, plans, visitors, start, pay }
   );
 }
 
-function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+function Line({ k, v, strong, change }: { k: string; v: string; strong?: boolean; change?: () => void }) {
   return (
-    <div className="flex justify-between gap-5 py-3"><dt className="shrink-0 text-navy-900/65">{k}</dt><dd className={cx("text-right text-navy-900", strong ? "font-display text-[18px] font-semibold" : "font-medium")}>{v}</dd></div>
+    <div className="flex items-start justify-between gap-3 py-3">
+      <div className="min-w-0"><dt className="text-[14px] text-navy-900/60">{k}</dt><dd className={cx("break-words text-navy-900", strong ? "font-display text-[19px] font-semibold" : "text-[16px] font-medium")}>{v}</dd></div>
+      {change ? <button type="button" aria-label={`Change ${k.toLowerCase()}`} onClick={change} className="-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold text-navy-800">Change</button> : null}
+    </div>
   );
 }

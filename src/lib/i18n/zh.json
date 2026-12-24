@@ -169,7 +169,10 @@
     "Planned initial coverage includes {area}, subject to phased staffing.": "计划的首批服务区域包括{area}，视分阶段人员配备情况而定。",
     "Pages": "页面",
     "Who we support": "我们帮助谁",
-    "Other country": "其他国家/地区"
+    "Other country": "其他国家/地区",
+    "Visits for": "探访对象",
+    "Visit address": "探访地址",
+    "Change": "修改"
   },
   "content": {
     "You cannot always be there. We can.": "您无法时刻在身边。我们可以。",
