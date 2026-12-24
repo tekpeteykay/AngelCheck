@@ -4,6 +4,8 @@ import { BookFlow, type Offer } from "@/components/app/BookFlow";
 import { requireUser } from "@/lib/app/auth";
 import { mini, peopleFor, planMinutes, planRhythm, planSpec, plansOf, visitorsOf } from "@/lib/app/visits";
 import { isBookable, simulationAllowed } from "@/lib/checkout";
+import { getContent } from "@/lib/cms";
+import { checkVisitPostcode } from "@/lib/coverage";
 import { countFoundingCustomers, getPlans } from "@/lib/db";
 import { FOUNDING_CUSTOMER_LIMIT, FOUNDING_OFFER_MONTHS } from "@/lib/pricing";
 import { stripe } from "@/lib/stripe";
@@ -17,6 +19,7 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
   const list = (await peopleFor(me)).filter((a) => a.canBook).map((a) => a.person);
   if (!list.length && me.role === "client") redirect("/connect/family/new?next=book");
   const [plans, founded, mine, met] = await Promise.all([getPlans(), countFoundingCustomers(), me.role === "client" ? plansOf(me) : [], me.role === "client" ? visitorsOf(me) : []]);
+  const { areas } = (await getContent()).settings.coverage;
   const early = founded < FOUNDING_CUSTOMER_LIMIT;
   const offers: Offer[] = plans.filter(isBookable).flatMap((p) => {
     const spec = planSpec(p);
@@ -40,7 +43,7 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
   return (
     <BookFlow
       office={me.role === "office"}
-      people={list.map((p) => ({ ...mini(p), town: p.town }))}
+      people={list.map((p) => ({ ...mini(p), address: [p.address_line, p.town, p.postcode].filter(Boolean).join(", "), town: p.town, cover: checkVisitPostcode(p.postcode, areas).status }))}
       offers={offers}
       plans={mine.filter((p) => p.status === "paid" && p.left > 0).map((p) => ({ token: p.token, name: p.name, minutes: p.minutes, left: p.left, total: p.total }))}
       visitors={met.filter((u) => u.active).slice(0, 6).map(mini)}

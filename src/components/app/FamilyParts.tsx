@@ -7,12 +7,12 @@ import { AppIcon } from "./AppIcon";
 import { ActForm, ActionButton, Btn, Field, Sheet } from "./client";
 import { PersonForm } from "./PersonForm";
 
-export function EditPerson({ person }: { person: Person }) {
-  const [open, setOpen] = useState(false);
+export function EditPerson({ person, start, next }: { person: Person; start?: boolean; next?: string }) {
+  const [open, setOpen] = useState(!!start);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="glass tap inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-navy-900"><AppIcon name="pencil" size={18} /> Edit</button>
-      <Sheet open={open} close={() => setOpen(false)} title="Edit details"><PersonForm person={person} onDone={() => setOpen(false)} /></Sheet>
+      <Sheet open={open} close={() => setOpen(false)} title="Edit details"><PersonForm person={person} next={next} onDone={() => setOpen(false)} /></Sheet>
     </>
   );
 }

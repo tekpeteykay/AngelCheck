@@ -42,7 +42,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
   const face = <Avatar who={person} size={116} className="ring-4 ring-white" />;
   return (
     <main className="cx-page">
-      <Top title="" back={me.role === "office" ? "/connect/team" : "/connect"} right={edit ? <EditPerson person={person} /> : null} />
+      <Top title="" back={me.role === "office" ? "/connect/team" : "/connect"} right={edit ? <EditPerson person={person} start={sp.edit === "1"} next={sp.next === "book" ? "book" : ""} /> : null} />
       <div className="cx-in space-y-6">
         <div className="flex flex-col items-center text-center">
           {edit ? <PhotoButton save={setPhoto.bind(null, "p", id)}>{face}</PhotoButton> : face}

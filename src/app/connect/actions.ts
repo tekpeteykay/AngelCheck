@@ -12,7 +12,7 @@ import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metres
 import { firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
-import { checkCoverage } from "@/lib/coverage";
+import { checkVisitPostcode, fullPostcode } from "@/lib/coverage";
 import { countFoundingCustomers, createPaymentLink, getAdminUserByEmail, getPaymentLink, getPlan, insertEnquiry, updateEnquiryStatus, updatePaymentLink } from "@/lib/db";
 import { sendSubmissionEmails } from "@/lib/email";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
@@ -151,53 +151,109 @@ export async function setPhoto(kind: "u" | "p", id: string, f: FormData): Promis
 }
 
 // ---------- people receiving visits ----------
-export async function savePerson(f: FormData): Promise<Result> {
-  const me = await requireUser("client", "office");
+type PersonCheck = { ok: true; owner: string; old: Person | null; row: Partial<Person> & { name: string; postcode: string }; area: string } | { ok: false; error: string; outside?: string };
+
+async function readPerson(me: AppUser, f: FormData): Promise<PersonCheck> {
+  const bad = (error: string, outside?: string) => ({ ok: false as const, error, outside });
   const id = str(f, "id", 40);
   const old = id ? await personFor(me, id) : null;
-  if (id && (!old || (!old.mine && me.role !== "office"))) return no("You can’t change these details.");
+  if (id && (!old || (!old.mine && me.role !== "office"))) return bad("You can’t change these details.");
   let owner = old?.person.owner_id ?? me.id;
   if (!id && me.role === "office") {
     const client = await users.get(str(f, "owner", 40));
-    if (client?.role !== "client") return no("Please choose the client first.");
+    if (client?.role !== "client") return bad("Please choose the client first.");
     owner = client.id;
   }
   const relationship = str(f, "relationship", 40);
   const name = str(f, "name", 80) || (relationship === "Me" ? me.name : "");
   const address_line = str(f, "address_line", 160);
   const town = str(f, "town", 80);
-  const postcode = str(f, "postcode", 12).toUpperCase();
-  if (name.length < 2) return no("Please add their name.");
-  if (address_line.length < 3 || town.length < 2) return no("Please add the address we should visit.");
-  const cover = checkCoverage(postcode, (await getContent()).settings.coverage.areas);
-  if (cover.status === "invalid") return no("Please check the postcode.");
-  if (cover.status === "not-covered") return no(`We don’t visit ${cover.district} yet. We’re starting in the West Midlands and growing.`);
-  if (!id && f.get("agreed") !== "on") return no("Please confirm they’re happy to have visits.");
-  const moved = !old || old.person.postcode !== postcode;
-  const row: Partial<Person> = {
-    name,
-    relationship,
-    address_line,
-    town,
-    postcode,
-    phone: str(f, "phone", 30) || null,
-    likes: cleanMultiline(f.get("likes"), 600),
-    good_to_know: cleanMultiline(f.get("good_to_know"), 600),
-    entry_notes: cleanMultiline(f.get("entry_notes"), 400),
-    emergency_name: str(f, "emergency_name", 80),
-    emergency_phone: str(f, "emergency_phone", 30),
-    ...(moved ? await findPlace(postcode) : {}),
+  if (name.length < 2) return bad("Please add their name.");
+  const postcode = fullPostcode(str(f, "postcode", 12));
+  if (!postcode) return bad("Please type the whole postcode, like DY1 4AB.");
+  const cover = checkVisitPostcode(postcode, (await getContent()).settings.coverage.areas);
+  // Someone already saved can still have their phone number or notes changed if we later stop visiting their area. Booking checks it again.
+  const same = !!old && fullPostcode(old.person.postcode) === postcode;
+  if (cover.status === "not-covered" && !same) return bad(`We don’t visit ${cover.district} yet.`, cover.district);
+  if (address_line.length < 3 || town.length < 2) return bad("Please add the address we should visit.");
+  if (!id && f.get("agreed") !== "on") return bad("Please confirm they’re happy to have visits.");
+  return {
+    ok: true,
+    owner,
+    old: old?.person ?? null,
+    area: cover.status === "covered" ? cover.area : "",
+    row: {
+      name,
+      relationship,
+      address_line,
+      town,
+      postcode,
+      phone: str(f, "phone", 30) || null,
+      likes: cleanMultiline(f.get("likes"), 600),
+      good_to_know: cleanMultiline(f.get("good_to_know"), 600),
+      entry_notes: cleanMultiline(f.get("entry_notes"), 400),
+      emergency_name: str(f, "emergency_name", 80),
+      emergency_phone: str(f, "emergency_phone", 30),
+    },
   };
-  if (old) {
-    await people.update(id, row);
-    refresh();
-    return { ok: true, go: `/connect/family/${id}`, message: "Saved" };
+}
+
+export type PersonSummary = Pick<Person, "name" | "relationship" | "address_line" | "town" | "postcode" | "phone" | "likes" | "good_to_know" | "entry_notes" | "emergency_name" | "emergency_phone"> & { area: string; unknown: boolean };
+
+/** Checks the form and hands it back to be read through, before anything is saved. */
+export async function checkPerson(f: FormData): Promise<{ ok: true; summary: PersonSummary } | { ok: false; error: string; outside?: string }> {
+  const r = await readPerson(await requireUser("client", "office"), f);
+  if (!r.ok) return r;
+  // Brand new homes can be missing from the postcode list, so this is a warning on the summary and never a stop.
+  return { ok: true, summary: { ...(r.row as PersonSummary), area: r.area, unknown: (await findPlace(r.row.postcode)).unknown } };
+}
+
+export async function savePerson(f: FormData): Promise<Result> {
+  const me = await requireUser("client", "office");
+  const r = await readPerson(me, f);
+  if (!r.ok) return no(r.error);
+  const { old, owner, row } = r;
+  if (!old || old.postcode !== row.postcode) {
+    const { lat, lng } = await findPlace(row.postcode);
+    Object.assign(row, { lat, lng });
   }
-  const made = await people.insert(blankPerson({ ...row, owner_id: owner, name }));
+  if (old) {
+    await people.update(old.id, row);
+    refresh();
+    return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${old.id}` : `/connect/family/${old.id}`, message: "Saved" };
+  }
+  const made = await people.insert(blankPerson({ ...row, owner_id: owner }));
   const photo = await readPhotoField(f);
   if (photo) await people.update(made.id, { photo: await savePhoto("p", made.id, photo) });
   refresh();
   return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${made.id}` : `/connect/family/${made.id}` };
+}
+
+/** A family outside our areas leaves their details. It reaches the office like the website's "register interest" form. */
+export async function tellMeWhenYouVisit(rawPostcode: string): Promise<Result> {
+  const me = await requireUser("client");
+  const postcode = fullPostcode(clean(rawPostcode, 12));
+  if (!postcode) return no("Please type the whole postcode, like DY1 4AB.");
+  const cover = checkVisitPostcode(postcode, (await getContent()).settings.coverage.areas);
+  if (cover.status === "covered") return no("Good news, we already visit there. Please try saving again.");
+  if (await rateLimited(me.id, 5, 24 * 60 * 60_000, "app-area")) return no("We’ve got your details already. We’ll be in touch.");
+  const record = {
+    type: "coverage-interest" as const,
+    full_name: me.name,
+    email: me.email,
+    phone: me.phone,
+    country: null,
+    service_area: postcode.split(" ")[0],
+    service: null,
+    relationship: null,
+    plan_id: null,
+    message: "Asked in the AngelCheck Connect app.",
+    marketing_opt_in: false,
+    payload: { from: "app" },
+  };
+  const { ref } = await insertEnquiry(record);
+  after(() => sendSubmissionEmails({ ...record, ref }));
+  return { ok: true, message: "Thank you. We’ll tell you when we reach you." };
 }
 
 export async function archivePerson(id: string): Promise<Result> {
@@ -251,6 +307,9 @@ export async function book(b: Booking): Promise<Result> {
   const a = await personFor(me, clean(b.personId, 40));
   if (!a?.canBook) return no("You can’t book for this person.");
   const person = a.person;
+  const cover = checkVisitPostcode(person.postcode, (await getContent()).settings.coverage.areas);
+  if (cover.status === "invalid") return no(`We need ${firstName(person.name)}’s whole postcode first. Please add it on their profile.`);
+  if (cover.status === "not-covered") return no(`We’re not visiting ${cover.district} at the moment. Please message our team.`);
   if (!isDate(b.date) || !isTime(b.time)) return no("Please choose a day and a time.");
   const today = dayKey();
   if (b.date < (me.role === "office" ? today : addDays(today, 1))) return no("Please choose a day from tomorrow onwards.");
