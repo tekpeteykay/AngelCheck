@@ -68,6 +68,7 @@ const sectionNames: Record<string, string> = {
   verified: "Verified visits",
   intro: "Introduction",
   phones: "Phone mockups",
+  install: "Install the app",
   apps: "The apps",
   privacy: "Privacy",
   connect: "AngelCheck Connect",
@@ -143,6 +144,15 @@ const fieldNames: Record<string, string> = {
   paragraphs: "Paragraphs",
   imageAlt: "Description of the picture or video (for screen readers)",
   image: "Picture or video",
+  familyImage: "Family app screenshot (leave empty to use the drawn phone below)",
+  staffImage: "Second screenshot (leave empty to use the drawn phone below)",
+  openButton: "Button once the app is installed",
+  later: "Button to close the pop-up",
+  androidTitle: "Android: title",
+  androidSteps: "Android: steps",
+  iphoneTitle: "iPhone: title",
+  iphoneSteps: "iPhone: steps",
+  computer: "Words beside the code for people on a computer",
   cardImage: "Picture for the card grids (leave empty to use the main one)",
   cardImageAlt: "Description of the card grid picture (for screen readers)",
   slideSeconds: "Seconds per slide",
@@ -267,7 +277,7 @@ export function fieldKind(key: string, def: unknown): FieldKind {
   const v = typeof def === "string" ? def : "";
   if (/^video\w*$/.test(key)) return "video";
   if (key === "captions") return "captions";
-  if (/^(image|cardImage|photo|poster|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
+  if (/^(image|cardImage|familyImage|staffImage|photo|poster|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
   if (/^(href|link|url)$/i.test(key)) return "link";
   if (v.length > 70 || v.includes("\n") || (LONG_KEYS.test(key) && (v.length > 40 || v === ""))) return "textarea";
   return "text";
@@ -275,7 +285,7 @@ export function fieldKind(key: string, def: unknown): FieldKind {
 
 /** Picture fields that must stay a still image (logos, share pictures, film covers). Every other picture spot also takes a GIF or video. */
 export function imageOnly(key: string) {
-  return /^(shareImage|poster|logo\w*|favicon|icon\w*)$/i.test(key);
+  return /^(shareImage|familyImage|staffImage|poster|logo\w*|favicon|icon\w*)$/i.test(key);
 }
 
 /** Short label for a list item card, taken from its first text-like field. */
@@ -327,7 +337,7 @@ const hideable: Record<string, string> = {
   about: "hero story vision mission values scope closing",
   howItWorks: "hero steps beforeVisit emergency",
   trust: "hero commitments people verified",
-  technology: "hero intro phones apps privacy connect",
+  technology: "hero intro install phones apps privacy connect",
   services: "hero list",
   serviceDetail: "hero includes visits steps others",
   welfare: "hero emergency when during prices request",

@@ -343,20 +343,20 @@ export const international = {
 export const technology = {
   headline: "Human compassion. Intelligent technology.",
   lead: "We believe technology should bring families closer together, not replace the human relationships that matter most.",
-  body: "AngelCheck Connect is our proposed digital platform designed to make wellbeing support more transparent, accessible and reassuring. Authorised customers will be invited to download the app and register securely when available. A secure web option is planned for the initial pilot and for people unable to use the app.",
+  body: "AngelCheck Connect is our app for families, visitors and our team. Book a visit, see who’s coming, follow it as it happens and read an update afterwards. It works on iPhone and Android, and in any web browser if you’d rather not install it.",
   family: [
-    "Visit notifications and upcoming schedules",
-    "Selective, approved wellbeing summaries",
-    "Service enquiries and customer support",
-    "Subscription management and secure sign-in",
-    "Permission-based access only",
+    "Book, change or cancel a visit in a few taps",
+    "Follow each visit as it happens",
+    "Read an approved update after every visit",
+    "Get to know your visitor, and message our team",
+    "Only the people you choose can see anything",
   ],
   staff: [
-    "Assigned visit schedules and mobile check-in/out",
-    "Structured wellbeing questionnaires and internal notes",
-    "Employee arrival selfie where appropriate; location and timestamp",
-    "Incident reporting, escalation and check-out",
-    "Role-based permissions; supervisory approval of summaries",
+    "Visits for the day, with directions",
+    "Arrival and finish times, with a location check at the door",
+    "Updates and photos for the family, private notes for our team",
+    "Raise a concern or ask for help in one tap",
+    "Our team checks updates before families read them",
   ],
   privacy:
     "Families receive relevant, authorised information only. Payment does not automatically confer access to private records. The system separates confidential internal records from approved summaries; video is not routinely available in the family app.",
@@ -493,7 +493,7 @@ export const faqs = [
   },
   {
     q: "Must I download the app?",
-    a: "Authorised customers will be invited to download AngelCheck Connect when operational. A secure web alternative is planned.",
+    a: "No. You can add AngelCheck Connect to your phone if you like, use it in any web browser, or simply book on this website and speak to our team.",
   },
 ];
 

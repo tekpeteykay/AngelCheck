@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import type Stripe from "stripe";
-import { findPaymentLink, firstTimeStripeEvent, getPaymentLink, getPlan, logActivity, updatePaymentLink, type PaymentLink } from "@/lib/db";
+import { fillPaid } from "@/lib/app/visits";
+import { findPaymentLink, firstTimeStripeEvent, getPaymentLink, getPlan, ignoreMissingApp, logActivity, updatePaymentLink, type PaymentLink } from "@/lib/db";
 import { sendPaymentAlert, sendPaymentConfirmation, sendPaymentFailed } from "@/lib/email";
 import { gbp } from "@/lib/pricing";
 import { siteUrl, stripe } from "@/lib/stripe";
@@ -30,6 +31,19 @@ async function note(l: PaymentLink, event: string, patch: Partial<PaymentLink> =
 
 async function alert(l: PaymentLink, event: string, extra: [string, string | null | undefined][] = []) {
   await sendPaymentAlert(event, [["Customer", l.customer_name || l.customer_email], ["Email", l.customer_email], ["Plan", await planName(l)], ...extra]);
+}
+
+/** Puts the visits booked in the app in the diary. If this fails, the nightly job tries again. */
+async function diary(l: PaymentLink) {
+  try {
+    await fillPaid(l.token);
+  } catch (e) {
+    try {
+      ignoreMissingApp(e);
+    } catch {
+      console.error("[webhook] app diary", e);
+    }
+  }
 }
 
 export async function POST(req: Request) {
@@ -80,6 +94,7 @@ async function handle(s: Stripe, event: Stripe.Event) {
         founding_reserved_until: null,
       };
       await note(link, "Payment received", patch);
+      await diary(link);
       if (!wasPaid) {
         const updated = { ...link, ...patch };
         const plan = await planName(link);
@@ -118,6 +133,7 @@ async function handle(s: Stripe, event: Stripe.Event) {
       const link = await linkForInvoice(event.data.object);
       if (link && link.status === "past_due") {
         await note(link, "Payment recovered", { status: "paid" });
+        await diary(link);
         await alert(link, "Payment recovered");
       }
       return;

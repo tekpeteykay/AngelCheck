@@ -142,7 +142,7 @@ function supabaseOrigin(raw: string | undefined) {
     return null;
   }
 }
-function sb(): SupabaseClient | null {
+export function sb(): SupabaseClient | null {
   if (supabase !== undefined) return supabase;
   const url = supabaseOrigin(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim().replace(/^["']|["']$/g, "");
@@ -515,11 +515,18 @@ export async function findPersonData(email: string): Promise<{ enquiries: Enquir
   };
 }
 
+/** Before migration 0010 is run the app has no tables, and so no data. Anything else is a real problem. */
+export function ignoreMissingApp(e: unknown) {
+  if (!/app_\w+.*(does not exist|schema cache)/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  return null;
+}
+
 /**
- * Erases a person: their requests are deleted. Payment records are kept for the accounts
+ * Erases a person: their requests and their app account are deleted. Payment records are kept for the accounts
  * (tax law) but their name and email are removed.
  */
 export async function erasePerson(email: string): Promise<{ enquiries: number; payments: number }> {
+  await import("./app/store").then((app) => app.eraseAppData(email.trim().toLowerCase())).catch((e) => ignoreMissingApp(e));
   const { enquiries, payments } = await findPersonData(email);
   const ids = enquiries.map((x) => x.id);
   const tokens = payments.map((x) => x.token);
@@ -568,6 +575,7 @@ export async function purgeOldEnquiries(months: number): Promise<number> {
 /** Everything the website stores, for the owner's backup download. Password hashes and 2-step secrets are left out. */
 export async function exportAll(): Promise<Record<string, unknown[]>> {
   const client = sb();
+  const app = await (await import("./app/store")).exportAppData();
   const strip = (u: AdminUser) => ({ ...u, password_hash: undefined, totp_secret: undefined });
   if (client) {
     const all = async (table: string, order: string) => {
@@ -589,7 +597,7 @@ export async function exportAll(): Promise<Record<string, unknown[]>> {
       all("admin_users", "created_at"),
       all("activity_log", "id"),
     ]);
-    return { enquiries, payment_links, plans, cms_content, cms_revisions, admin_users: (admin_users as AdminUser[]).map(strip), activity_log };
+    return { enquiries, payment_links, plans, cms_content, cms_revisions, admin_users: (admin_users as AdminUser[]).map(strip), activity_log, ...app };
   }
   const s = await readStore();
   return {
@@ -600,6 +608,7 @@ export async function exportAll(): Promise<Record<string, unknown[]>> {
     cms_revisions: s.cms_revisions,
     admin_users: s.admin_users.map(strip),
     activity_log: s.activity_log,
+    ...app,
   };
 }
 

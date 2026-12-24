@@ -1,0 +1,98 @@
+import Link from "next/link";
+import { appKeys, people, users, visits, type AppUser } from "@/lib/app/store";
+import { addDays, clock, dayKey, ukTime, nowMs } from "@/lib/app/time";
+import { viewVisits } from "@/lib/app/visits";
+import { liveStatuses, minutesLabel } from "@/lib/app/words";
+import { AppIcon, type AppIconName } from "./AppIcon";
+import { Live } from "./client";
+import { HomeTop } from "./HomeTop";
+import { Avatar, Heading, LinkRow, Status, StepBars, VisitRow } from "./kit";
+import { PushCard } from "./PushToggle";
+
+export async function OfficeHome({ me }: { me: AppUser }) {
+  const today = dayKey();
+  const from = ukTime(today, "00:00").toISOString();
+  const to = ukTime(addDays(today, 1), "00:00").toISOString();
+  const [dayRows, asked, finished, staff, clients, keys] = await Promise.all([
+    visits.list({ gte: { starts_at: from }, lt: { starts_at: to }, order: ["starts_at", "asc"] }),
+    visits.list({ eq: { status: "requested" }, gte: { starts_at: from }, order: ["starts_at", "asc"], limit: 40 }),
+    visits.list({ in: { status: ["finished", "no_answer"] }, gte: { starts_at: new Date(nowMs() - 14 * 86400_000).toISOString() }, eq: { update_ok_at: null }, order: ["starts_at", "asc"] }),
+    users.list({ eq: { role: "staff", active: true } }),
+    people.list({ eq: { archived: false } }),
+    appKeys(),
+  ]);
+  const day = (await viewVisits(dayRows, me)).filter((v) => v.status !== "cancelled");
+  const wait = await viewVisits(asked, me);
+  const toCheck = await viewVisits(finished.filter((v) => v.status === "finished"), me);
+  const urgent = await viewVisits(finished.filter((v) => (v.status === "no_answer" && dayKey(v.starts_at) >= addDays(today, -1)) || (v.status === "finished" && v.update?.concern)), me);
+  const late = day.filter((v) => v.late);
+  const live = day.filter((v) => liveStatuses.includes(v.status));
+  const done = day.filter((v) => v.status === "finished").length;
+  const stats: [string, number, string, AppIconName][] = [
+    ["Visits today", day.length, "/connect/visits", "diary"],
+    ["Done", done, "/connect/visits", "heartCheck"],
+    ["Visitors", staff.length, "/connect/team", "people"],
+    ["People we visit", clients.length, "/connect/team?show=clients", "home"],
+  ];
+  return (
+    <main className="cx-page">
+      <Live every={15} />
+      <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
+      <div className="cx-in space-y-7">
+        {[...urgent, ...late].length ? (
+          <section className="space-y-2">
+            {urgent.map((v) => <Alert key={v.id} href={`/connect/visits/${v.id}`} title={v.status === "no_answer" ? `No answer: ${v.person.name}` : `Concern: ${v.person.name}`} text={`${v.staff?.first ?? "Visitor"}, ${clock(v.starts_at)}. Tap to read.`} />)}
+            {late.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Running late: ${v.person.name}`} text={`Due at ${clock(v.starts_at)}. ${v.staff ? `Check with ${v.staff.first}.` : "Nobody is assigned."}`} />)}
+          </section>
+        ) : null}
+
+        <section className="mist-navy rounded-[2.1rem] p-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            {stats.map(([label, n, href, icon]) => (
+              <Link key={label} href={href} className="glass-clear tap flex items-center gap-3 rounded-[1.6rem] p-3.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-500 text-navy-900"><AppIcon name={icon} size={20} /></span>
+                <span><span className="block font-display text-[24px] font-semibold leading-none tabular-nums">{n}</span><span className="mt-1 block text-[13px] leading-tight text-white/80">{label}</span></span>
+              </Link>
+            ))}
+          </div>
+        </section>
+        <PushCard publicKey={keys.vapidPublic} text="Hear straight away about bookings and concerns." />
+
+        {live.length ? (
+          <section>
+            <Heading>Happening now</Heading>
+            <div className="space-y-3">
+              {live.map((v) => (
+                <Link key={v.id} href={`/connect/visits/${v.id}`} className="glass tap block rounded-[1.9rem] p-4">
+                  <span className="flex items-center gap-3.5">
+                    <span className="flex -space-x-3">{v.staff ? <Avatar who={v.staff} size={50} className="ring-2 ring-white" /> : null}<Avatar who={v.person} size={50} className="ring-2 ring-white" /></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-navy-900">{v.staff?.first} {v.status === "arrived" ? "is with" : "to"} {v.person.first}</span><span className="block text-[14px] text-navy-900/65">{v.status === "arrived" ? `Since ${clock(v.times.arrived!)}, ${minutesLabel(v.minutes)}` : `Due at ${clock(v.starts_at)}`}</span></span>
+                  </span>
+                  <span className="mb-3.5 mt-3 flex flex-wrap gap-1.5"><Status status={v.status} />{v.near === false ? <span className="inline-flex h-8 items-center rounded-full bg-[#fde3e3] px-3 text-[13px] font-semibold text-[#8f1d22]">Far from address</span> : v.near ? <span className="inline-flex h-8 items-center gap-1 rounded-full bg-lime-300 px-3 text-[13px] font-semibold text-navy-900"><AppIcon name="pinCheck" size={15} /> At the address</span> : null}</span>
+                  <StepBars status={v.status} />
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
+        {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
+        <section>
+          <Heading action={{ href: "/connect/visits", text: "All visits" }}>Today</Heading>
+          <div className="tray space-y-2">{day.length ? day.map((v) => <VisitRow key={v.id} v={v} show="both" />) : <p className="leaf p-4 text-[15px] text-navy-900/70">No visits today.</p>}</div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Alert({ href, title, text, soft }: { href: string; title: string; text: string; soft?: boolean }) {
+  return (
+    <Link href={href} className={`tap flex items-center gap-3.5 rounded-[1.6rem] p-4 ${soft ? "bg-[#fff1cf] text-[#5a3e00]" : "bg-[#8f1d22] text-white"}`}>
+      <AppIcon name={soft ? "clock" : "alert"} size={26} className="shrink-0" />
+      <span className="min-w-0 flex-1"><span className="block font-display text-[16.5px] font-semibold">{title}</span><span className="block text-[14.5px] opacity-85">{text}</span></span>
+      <AppIcon name="chevronRight" size={20} />
+    </Link>
+  );
+}

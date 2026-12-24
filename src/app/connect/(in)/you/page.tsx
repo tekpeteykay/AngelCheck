@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import { askToDelete, openBilling, setPhoto, signOutEverywhere } from "../../actions";
+import { AppIcon, type AppIconName } from "@/components/app/AppIcon";
+import { ActionButton, Outside, PhotoButton } from "@/components/app/client";
+import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
+import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
+import { CheckSwitch, EditMe, EmailSwitch, InstallRow } from "@/components/app/YouParts";
+import { requireUser } from "@/lib/app/auth";
+import { appKeys, appSettings } from "@/lib/app/store";
+import { friendlyDay } from "@/lib/app/time";
+import { plansOf } from "@/lib/app/visits";
+
+export const metadata: Metadata = { title: "You" };
+
+export default async function You() {
+  const me = await requireUser();
+  const [keys, plans, settings] = await Promise.all([appKeys(), me.role === "client" ? plansOf(me) : [], appSettings()]);
+  return (
+    <main className="cx-page">
+      <Top title="You" />
+      <div className="cx-in space-y-7">
+        <section className="mist-navy flex items-center gap-4 rounded-[2rem] p-5">
+          <PhotoButton save={setPhoto.bind(null, "u", me.id)}><Avatar who={me} size={78} className="ring-[3px] ring-white/40" /></PhotoButton>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[21px] font-semibold">{me.name}</h2>
+            <p className="truncate text-[14.5px] text-white/75">{me.email}</p>
+            <EditMe name={me.name} phone={me.phone ?? ""} />
+          </div>
+        </section>
+
+        {me.role === "staff" ? <div className="tray"><LinkRow href={`/connect/visitors/${me.id}`} icon="badge" title="Your profile" sub="What families see about you" /></div> : null}
+
+        {plans.length ? (
+          <section>
+            <Heading>Your plan</Heading>
+            <div className="tray space-y-2">
+              {plans.map((p) => (
+                <div key={p.token} className="leaf p-4">
+                  <p className="font-display text-[18px] font-semibold text-navy-900">{p.name}</p>
+                  <p className="mt-0.5 text-[14.5px] text-navy-900/70">{p.allowance}</p>
+                  <p className={`mt-0.5 text-[14.5px] ${p.status === "past_due" ? "font-semibold text-[#8f1d22]" : "text-navy-900/70"}`}>{p.status === "past_due" ? "Your last payment didn’t go through." : `Next 4 weeks start ${friendlyDay(p.renews)}`}</p>
+                  <ActionButton sm tone={p.status === "past_due" ? "navy" : "line"} icon="card" className="mt-3" run={openBilling.bind(null, p.token)}>{p.status === "past_due" ? "Fix payment" : "Card, receipts or cancel"}</ActionButton>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section>
+          <Heading>Settings</Heading>
+          <div className="tray space-y-2">
+            <PushSwitch publicKey={keys.vapidPublic} />
+            <EmailSwitch on={me.prefs.email !== false} office={me.role === "office"} />
+            <InstallRow />
+            {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
+          </div>
+        </section>
+
+        <section>
+          <Heading>Help</Heading>
+          <div className="tray space-y-2">
+            <Row href="mailto:hello@angelcheck.org" icon="mail" title="Email our team" />
+            <Row href="/faqs" icon="outside" title="Questions and answers" sub="Opens in your browser" />
+            <Row href="/stay-safe" icon="shieldLeaf" title="Staying safe from scams" sub="Opens in your browser" />
+            <Row href="/legal/privacy-policy" icon="lockHeart" title="Privacy notice" sub="Opens in your browser" />
+          </div>
+        </section>
+
+        <section className="space-y-2.5">
+          <SignOutButton />
+          <div className="flex justify-center gap-2">
+            <ActionButton sm tone="line" className="!border-0" run={signOutEverywhere as never} sure={{ title: "Sign out everywhere?", text: "Use this if you’ve lost a phone. Every phone and computer will need a new code to get back in.", yes: "Sign out everywhere" }}>Sign out everywhere</ActionButton>
+            {me.role !== "office" ? <ActionButton sm tone="line" className="!border-0 !text-[#a02026]" run={askToDelete} sure={{ title: "Delete your account?", text: "We’ll ask our team to remove your account, the people you’ve added and your messages. We’ll email you when it’s done.", yes: "Ask to delete" }}>Delete account</ActionButton> : null}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Row({ href, icon, title, sub }: { href: string; icon: AppIconName; title: string; sub?: string }) {
+  return (
+    <Outside href={href} className="leaf tap flex min-h-16 items-center gap-3.5 p-3">
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mist text-navy-800"><AppIcon name={icon} size={21} /></span>
+      <span className="flex-1"><span className="block font-display text-[16px] font-semibold text-navy-900">{title}</span>{sub ? <span className="block text-[14px] text-navy-900/65">{sub}</span> : null}</span>
+    </Outside>
+  );
+}

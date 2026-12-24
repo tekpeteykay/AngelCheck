@@ -97,9 +97,21 @@ The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs 
 3. Click **Deploy**. Every push to `main` redeploys automatically.
 4. Custom domain: Project → Settings → Domains → add the domain and follow the DNS steps.
 5. Stripe webhook (when you add keys): in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted` and `charge.refunded`, then put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy. Also turn on the **Customer portal** (Stripe → Settings → Billing → Customer portal): customers reach it from /billing to update their card, see invoices or cancel.
-6. `CRON_SECRET`: any long random text. Vercel then runs the nightly clean-up in `vercel.json` (deletes closed and declined requests after the months set in the CMS).
+6. `CRON_SECRET`: any long random text. Vercel then runs the nightly clean-up in `vercel.json` (deletes closed and declined requests after the months set in the CMS, and keeps repeating app visits in the diary) and the afternoon reminder about tomorrow's visits.
 
 On the live site the "Test payment" button never appears. Until a Stripe key is added, checkout says online payment isn't switched on yet.
+
+## AngelCheck Connect (the app)
+
+The app lives at `/connect`: an installable web app (PWA) for families, visitors and the office. It shares the website's database, plans, Stripe and Resend, but has its own layout, sign-in and home-screen icon, and never shows website pages inside itself: website links open in the phone's browser.
+
+- **Switch it on:** run `supabase/migrations/0010_connect_app.sql` in Supabase. Until then `/connect` says "Nearly ready". Nothing new goes in Vercel: the notification and sign-in keys are made on first use and kept in the locked `app_config` table. `RESEND_API_KEY` must be set, because people sign in with a code sent by email. `CRON_SECRET` turns on the reminders.
+- **Who sees what:** anyone can sign in as a family and sees only the people they added or were invited to. The office adds visitors in the app (People → Visitor). Anyone with an active website admin login is the office, using the same email.
+- **Updates:** the office checks each visit update before the family reads it. This can be switched off in the app (office login → You). Private notes and concerns are never sent to families.
+- **Payments:** one-off visits and plans go through the same Stripe checkout and webhook as the website.
+- **Installing:** the website's `/technology` page has the install button, pop-up and steps (CMS → Our technology → Install the app). iPhones only allow notifications once the app is on the Home Screen (iOS 16.4 or newer).
+- **Try it without a database:** run `npm run dev`, open `/connect` and use the Family, Visitor and Office buttons. The people are made up. These buttons never appear on Vercel.
+- **Where things are:** screens in `src/app/connect/`, parts in `src/components/app/`, rules and permissions in `src/lib/app/`. The app is in English only for now.
 
 ## Safety features
 

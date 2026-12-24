@@ -1,0 +1,350 @@
+/* AngelCheck Connect: the app at /connect. Loaded after globals.css, which holds the brand colours. */
+
+.cx {
+  min-height: 100svh;
+  background: #e9eee6;
+  color: var(--color-ink);
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cx button,
+.cx a,
+.cx nav {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cx img {
+  -webkit-user-drag: none;
+}
+
+/* Soft lime and navy light drifting behind everything, so the glass has something to blur. */
+.cx-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef2ea 0%, #e6ece8 55%, #e4e9f3 100%);
+}
+.cx-mesh::before,
+.cx-mesh::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+}
+.cx-mesh::before {
+  width: 130vw;
+  height: 130vw;
+  max-width: 720px;
+  max-height: 720px;
+  right: -45vw;
+  top: -40vw;
+  background: radial-gradient(closest-side, rgba(181, 230, 24, 0.5), rgba(181, 230, 24, 0));
+}
+.cx-mesh::after {
+  width: 150vw;
+  height: 150vw;
+  max-width: 800px;
+  max-height: 800px;
+  left: -70vw;
+  bottom: -60vw;
+  background: radial-gradient(closest-side, rgba(35, 71, 196, 0.26), rgba(35, 71, 196, 0));
+}
+
+/* One centred column: a phone screen, also on a computer. */
+.cx-col {
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+}
+.cx-top {
+  padding-top: calc(env(safe-area-inset-top) + 0.9rem);
+}
+.cx-page {
+  padding: 0 1.15rem calc(env(safe-area-inset-bottom) + 8.25rem);
+}
+.cx-page-bare {
+  padding: 0 1.15rem calc(env(safe-area-inset-bottom) + 2rem);
+}
+
+/* ---------- glass ---------- */
+.glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.5));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 40px -26px rgba(8, 21, 64, 0.45);
+}
+/* On photos: clear glass with a light rim. */
+.glass-clear {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.26), rgba(120, 135, 175, 0.2) 45%, rgba(8, 21, 64, 0.36));
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+/* Small pills on photos need more behind their white text. */
+.glass-chip {
+  background: rgba(20, 32, 70, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+  color: #fff;
+}
+
+/* A photo whose lower part melts into a blur of itself, with the words on top. */
+.melt {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 2rem;
+  color: #fff;
+  background: var(--color-navy-800);
+}
+.melt img.melt-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.melt::after,
+.melt-soft {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+}
+/* A blurred copy, not a backdrop blur: it stays right while the cards tilt, and is lighter on older phones. */
+.melt-soft > img.melt-photo {
+  filter: blur(22px) saturate(1.35);
+  transform: scale(1.18);
+}
+.melt-soft {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent var(--melt, 38%), #000 calc(var(--melt, 38%) + 26%));
+  mask-image: linear-gradient(180deg, transparent var(--melt, 38%), #000 calc(var(--melt, 38%) + 26%));
+}
+.melt::after {
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(8, 21, 64, 0.16) 0%, transparent 22%, transparent var(--melt, 38%), rgba(8, 21, 64, 0.5) calc(var(--melt, 38%) + 28%), rgba(8, 21, 64, 0.74) 100%);
+}
+/* The photo's own colours glowing out from under its card. */
+.glow {
+  position: relative;
+}
+.glow > .glow-light {
+  position: absolute;
+  inset: 12% 5% -5%;
+  width: 90%;
+  height: 93%;
+  object-fit: cover;
+  border-radius: 2rem;
+  filter: blur(26px) saturate(1.5);
+  opacity: 0.55;
+  z-index: 0;
+}
+.glow > :not(.glow-light) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Lime mist, for the calendar, ratings and highlights. */
+.mist-lime {
+  background:
+    radial-gradient(75% 110% at 92% 8%, rgba(181, 230, 24, 0.95), rgba(181, 230, 24, 0) 70%),
+    radial-gradient(70% 90% at 10% 100%, rgba(150, 196, 12, 0.35), rgba(150, 196, 12, 0) 70%),
+    #e6f0d3;
+}
+.mist-navy {
+  background:
+    radial-gradient(70% 100% at 100% 0%, rgba(181, 230, 24, 0.55), rgba(181, 230, 24, 0) 65%),
+    radial-gradient(90% 90% at 0% 100%, rgba(35, 71, 196, 0.85), rgba(35, 71, 196, 0) 70%),
+    var(--color-navy-900);
+  color: #fff;
+}
+/* White tray that holds a set of cards. */
+.tray {
+  border-radius: 2rem;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  padding: 0.55rem;
+  box-shadow: 0 24px 50px -34px rgba(8, 21, 64, 0.5);
+}
+.leaf {
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.97rem;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s;
+}
+.btn:active,
+.tap:active {
+  transform: scale(0.965);
+}
+.tap {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn:disabled {
+  opacity: 0.6;
+}
+.btn-sm {
+  min-height: 2.75rem;
+  padding: 0 1.05rem;
+  font-size: 0.89rem;
+}
+.btn-lime {
+  background: var(--color-lime-500);
+  color: var(--color-navy-900);
+}
+.btn-navy {
+  background: var(--color-navy-800);
+  color: #fff;
+}
+.btn-white {
+  background: #fff;
+  color: var(--color-navy-900);
+}
+.btn-line {
+  border: 1.5px solid rgba(12, 31, 91, 0.22);
+  color: var(--color-navy-900);
+}
+.btn-line-light {
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  color: #fff;
+}
+.btn-red {
+  background: #b3262c;
+  color: #fff;
+}
+/* A liquid button that fills the width of the screen */
+.liquid-wide.liquid-btn {
+  display: flex;
+  width: 100%;
+}
+.liquid-wide.liquid-btn > span:nth-child(2),
+.liquid-wide.liquid-btn .liquid-bg > span:first-child {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ---------- bottom menu ---------- */
+.cx-nav {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) * 0.6 + 0.8rem);
+  translate: -50% 0;
+  width: min(calc(100% - 1.6rem), 440px);
+  height: 4.5rem;
+  border-radius: 999px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  padding: 0 0.4rem;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.58));
+}
+.cx-nav-fade {
+  position: fixed;
+  inset: auto 0 0;
+  height: 7rem;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(228, 233, 243, 0), rgba(228, 233, 243, 0.92));
+}
+
+/* ---------- movement: AngelCheck's soft reveal, quicker so the app feels ready ---------- */
+@keyframes cx-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+    filter: blur(8px);
+  }
+}
+.cx-in > * {
+  animation: cx-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.cx-in > :nth-child(2) { animation-delay: 70ms; }
+.cx-in > :nth-child(3) { animation-delay: 140ms; }
+.cx-in > :nth-child(4) { animation-delay: 210ms; }
+.cx-in > :nth-child(5) { animation-delay: 280ms; }
+.cx-in > :nth-child(n + 6) { animation-delay: 340ms; }
+
+@keyframes cx-sheet {
+  from { transform: translateY(105%); }
+}
+@keyframes cx-fade {
+  from { opacity: 0; }
+}
+.cx-sheet {
+  animation: cx-sheet 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cx-shade {
+  animation: cx-fade 0.3s ease;
+}
+/* The live dot */
+@keyframes cx-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(181, 230, 24, 0.75); }
+  80%, 100% { box-shadow: 0 0 0 12px rgba(181, 230, 24, 0); }
+}
+.live-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-lime-500);
+  animation: cx-pulse 1.9s ease-out infinite;
+}
+/* The step that is happening now */
+@keyframes cx-flow {
+  to { background-position: -200% 0; }
+}
+.bar-now {
+  background: linear-gradient(90deg, var(--color-lime-500) 0 35%, rgba(255, 255, 255, 0.95) 50%, var(--color-lime-500) 65% 100%) 0 0 / 200% 100%;
+  animation: cx-flow 2.2s linear infinite;
+}
+@keyframes cx-tick {
+  from { stroke-dashoffset: 24; }
+}
+.draw-tick path {
+  stroke-dasharray: 24;
+  animation: cx-tick 0.5s 0.1s ease-out backwards;
+}
+
+.cx .field {
+  border-radius: 1.15rem;
+  min-height: 3.4rem;
+  border-color: rgba(12, 31, 91, 0.14);
+}
+.cx textarea.field {
+  min-height: 7rem;
+}
+.cx ::selection {
+  user-select: text;
+}
+/* Someone who asked their phone for less see-through screens gets solid ones. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .cx-nav { background: #fff; }
+  .glass-clear { background: var(--color-navy-800); }
+  .glass-chip { background: var(--color-navy-900); }
+}
