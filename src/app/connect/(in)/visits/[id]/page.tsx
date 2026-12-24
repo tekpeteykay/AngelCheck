@@ -5,12 +5,13 @@ import { AppIcon } from "@/components/app/AppIcon";
 import { Live, Outside, YourTime } from "@/components/app/client";
 import { ClientVisitButtons, PayButton, RateVisit } from "@/components/app/ClientVisit";
 import { Avatar, Cover, Fact, photoUrl, Stars, Status, StepBars, Timeline } from "@/components/app/kit";
-import { AssignVisitor, CheckUpdate, type Choice } from "@/components/app/OfficeVisit";
+import { AssignVisitor, CheckUpdate, Offers } from "@/components/app/OfficeVisit";
 import { StaffVisit } from "@/components/app/StaffVisit";
 import { requireUser } from "@/lib/app/auth";
-import { users, visits, type Person, type Visit } from "@/lib/app/store";
-import { addDays, clock, dayKey, longDay, ukTime, weekday } from "@/lib/app/time";
-import { mini, viewVisits, visitFor } from "@/lib/app/visits";
+import { choicesFor } from "@/lib/app/offers";
+import { users, type Person, type Visit } from "@/lib/app/store";
+import { addDays, clock, dayKey, longDay } from "@/lib/app/time";
+import { viewVisits, visitFor } from "@/lib/app/visits";
 import { firstName, liveStatuses, minutesLabel, moodLabel } from "@/lib/app/words";
 
 export const metadata: Metadata = { title: "Visit" };
@@ -166,24 +167,9 @@ function StaffFacts({ person, visit }: { person: Person; visit: Visit }) {
 }
 
 async function OfficePart({ visit, person }: { visit: Visit; person: Person }) {
-  const day = dayKey(visit.starts_at);
-  const [team, sameDay, owner, wanted] = await Promise.all([
-    users.list({ eq: { role: "staff", active: true }, order: ["name", "asc"] }),
-    visits.list({ gte: { starts_at: ukTime(day, "00:00").toISOString() }, lt: { starts_at: ukTime(addDays(day, 1), "00:00").toISOString() }, order: ["starts_at", "asc"] }),
-    users.get(person.owner_id),
-    users.get(visit.want_staff_id),
-  ]);
-  const from = Date.parse(visit.starts_at);
-  const to = from + visit.minutes * 60_000;
-  const choices: Choice[] = team
-    .map((u) => {
-      const busy = sameDay.filter((x) => x.staff_id === u.id && x.id !== visit.id && x.status !== "cancelled");
-      // Half an hour either side leaves time to travel.
-      const clash = busy.find((x) => Date.parse(x.starts_at) < to + 30 * 60_000 && Date.parse(x.starts_at) + x.minutes * 60_000 > from - 30 * 60_000);
-      const off = !!u.profile.days?.length && !u.profile.days.includes(weekday(day));
-      return { ...mini(u), note: clash ? `Has a visit at ${clock(clash.starts_at)}` : off ? "Doesn’t usually work this day" : busy.length ? `${busy.length} other ${busy.length === 1 ? "visit" : "visits"} that day` : "Free all day", ok: !clash && !off, asked: u.id === visit.want_staff_id };
-    })
-    .sort((a, b) => Number(b.asked) - Number(a.asked) || Number(b.ok) - Number(a.ok));
+  const open = visit.status === "requested" || visit.status === "confirmed";
+  const [all, owner, wanted] = await Promise.all([open ? choicesFor([visit]) : null, users.get(person.owner_id), users.get(visit.want_staff_id)]);
+  const choices = all?.get(visit.id) ?? [];
   const u = visit.update;
   return (
     <>
@@ -198,7 +184,8 @@ async function OfficePart({ visit, person }: { visit: Visit; person: Person }) {
           </div>
         </section>
       ) : null}
-      {visit.status === "requested" || visit.status === "confirmed" ? <AssignVisitor id={visit.id} choices={choices} current={visit.staff_id} asked={wanted ? firstName(wanted.name) : null} /> : null}
+      {visit.status === "requested" && choices.some((c) => c.offered) ? <Offers id={visit.id} choices={choices.filter((c) => c.offered)} /> : null}
+      {open ? <AssignVisitor id={visit.id} choices={choices} current={visit.staff_id} asked={wanted ? firstName(wanted.name) : null} /> : null}
       {visit.status === "finished" && u ? (
         <CheckUpdate id={visit.id} mood={u.mood} note={u.note} shared={!!visit.update_ok_at} family={owner ? firstName(owner.name) : "the family"}>
           <Photos names={u.photos} />

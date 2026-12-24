@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { openVisitsFor } from "@/lib/app/offers";
 import { appKeys, type AppUser } from "@/lib/app/store";
 import { addDays, clock, dayKey, friendlyDay, ukTime } from "@/lib/app/time";
 import { staffStats, viewVisits, visitsFor } from "@/lib/app/visits";
@@ -12,10 +13,11 @@ import { HelpButton } from "./StaffVisit";
 
 export async function StaffHome({ me }: { me: AppUser }) {
   const today = dayKey();
-  const [rows, stats, keys] = await Promise.all([visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys()]);
+  const [rows, stats, keys, open] = await Promise.all([visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys(), openVisitsFor(me)]);
   const all = (await viewVisits(rows, me)).filter((v) => v.status !== "cancelled");
   const now = all.filter((v) => dayKey(v.starts_at) === today);
   const later = all.filter((v) => dayKey(v.starts_at) > today);
+  const free = (open ?? []).filter((v) => !v.offered && !v.clash);
   const next = now.find((v) => liveStatuses.includes(v.status)) ?? now.find((v) => v.status === "confirmed");
   const left = now.filter((v) => v.status !== "finished" && v.status !== "no_answer").length;
   return (
@@ -41,6 +43,13 @@ export async function StaffHome({ me }: { me: AppUser }) {
         ) : (
           <Empty icon="teacup" title={now.length ? "Lovely work today" : "Nothing on today"} text={later[0] ? `Your next visit is ${friendlyDay(later[0].starts_at).toLowerCase()} at ${clock(later[0].starts_at)}, with ${later[0].person.first}.` : "When the office gives you a visit, it will show here."} />
         )}
+        {free.length ? (
+          <Link href="/connect/available" className="mist-lime tap flex items-center gap-3.5 rounded-[1.9rem] p-4 text-navy-900">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/75"><AppIcon name="calendarHeart" size={24} /></span>
+            <span className="min-w-0 flex-1"><span className="block font-display text-[18px] font-semibold leading-tight">{free.length} {free.length === 1 ? "visit needs" : "visits need"} a visitor</span><span className="mt-0.5 block text-[14.5px] leading-snug text-navy-900/75">Have a look and tell us which you can do.</span></span>
+            <AppIcon name="chevronRight" size={20} />
+          </Link>
+        ) : null}
         <PushCard publicKey={keys.vapidPublic} text="Hear straight away about new or changed visits." />
         {now.filter((v) => v !== next).length ? <section><Heading>Also today</Heading><div className="tray space-y-2">{now.filter((v) => v !== next).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
         {later.length ? <section><Heading action={{ href: "/connect/visits", text: "Full diary" }}>Next few days</Heading><div className="tray space-y-2">{later.slice(0, 5).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}

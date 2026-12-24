@@ -17,6 +17,7 @@ const tabs: Record<Role, Tab[]> = {
   ],
   staff: [
     { href: "/connect", label: "Today", icon: "home" },
+    { href: "/connect/available", label: "Available", icon: "door" },
     { href: "/connect/visits", label: "Diary", icon: "diary" },
     { href: "/connect/messages", label: "Messages", icon: "chat" },
     { href: "/connect/you", label: "You", icon: "person" },

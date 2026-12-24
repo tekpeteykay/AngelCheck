@@ -6,9 +6,10 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, getUser, prepare, readJoinToken, requireUser, sendCode, startSession } from "@/lib/app/auth";
 import { notify, notifyOffice, push, pushId } from "@/lib/app/notify";
-import { appSettings, deletePhotos, family, messages, newId, notices, now, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
+import { appSettings, deletePhotos, family, messages, newId, notices, now, offers, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
+import { offerId, openVisitFor, takeOffers } from "@/lib/app/offers";
 import { addTeamMember, switchAccess } from "@/lib/app/team";
-import { addDays, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
+import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
 import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
 import { firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
@@ -508,6 +509,7 @@ async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true): Pr
   if (!done) return false;
   const person = (await people.get(v.person_id))!;
   const when = friendlyTime(v.starts_at);
+  await tellOfferers(v, "This visit was cancelled", `${when}, ${person.town}. Thank you for offering.`);
   await notify([v.staff_id], { title: `Visit cancelled: ${firstName(person.name)}`, body: `${when}. You don’t need to go.`, url: visitUrl(v), icon: "close", email: "yes" });
   if (tell) {
     const others = (await followers(person)).filter((id) => id !== by.id);
@@ -515,6 +517,12 @@ async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true): Pr
     if (by.role !== "office") await notifyOffice({ title: "Visit cancelled", body: `${person.name}, ${when}.${reason ? ` “${reason}”` : ""}`, url: visitUrl(v), icon: "close", email: "yes" });
   }
   return true;
+}
+
+/** Offers stop counting once a visit is given out, moved or cancelled. Whoever made them hears why, without the client's name. */
+async function tellOfferers(v: Visit, title: string, body: string, chosen?: string) {
+  const ids = (await takeOffers(v.id)).filter((id) => id !== chosen);
+  await notify(ids, { title, body, url: "/connect/available", icon: "calendarHeart", email: "quiet" });
 }
 
 async function changeable(id: string) {
@@ -551,6 +559,7 @@ export async function moveVisit(id: string, date: string, time: string): Promise
   if (!moved) return no("This visit has already started, so it can’t be moved.");
   const person = c.access.person;
   const words = `Was ${friendlyTime(v.starts_at)}. Now ${friendlyTime(starts_at)}.`;
+  await tellOfferers(v, "A visit you offered to take has moved", `${person.town}. ${words} If you can still go, please offer again.`);
   await notify([v.staff_id], { title: `${firstName(person.name)}’s visit has moved`, body: keep ? words : `${words} The office will confirm who is going.`, url: keep ? visitUrl(v) : "/connect", icon: "clock", email: "yes" });
   await notify((await followers(person)).filter((x) => x !== me.id), { title: `${firstName(person.name)}’s visit has moved`, body: words, url: visitUrl(v), icon: "clock", email: "yes" });
   if (me.role !== "office") await notifyOffice({ title: "Visit moved, please confirm", body: `${person.name}. ${words}`, url: visitUrl(v), icon: "clock", email: "yes" });
@@ -664,17 +673,57 @@ export async function needHelp(id: string | null, note: string): Promise<Result>
 }
 
 // ---------- the office ----------
-export async function assign(id: string, staffId: string): Promise<Result> {
+/** A visitor says they can take a visit that has nobody yet. Nothing changes for the family until the office approves. */
+export async function offerVisit(id: string): Promise<Result> {
+  const me = await requireUser("staff");
+  if (await rateLimited(me.id, 40, 60 * 60_000, "app-offer")) return no("That’s a lot at once. Please try again a little later.");
+  const found = await openVisitFor(me, clean(id, 40));
+  if (!found) {
+    refresh();
+    return no("Sorry, this visit isn’t available any more.");
+  }
+  if (found.clash) return no(`You already have a visit at ${clock(found.clash.starts_at)} that day.`);
+  const { visit: v, person } = found;
+  const before = await offers.list({ eq: { visit_id: v.id } });
+  if (!before.some((o) => o.user_id === me.id)) {
+    await offers.put({ id: offerId(v.id, me.id), visit_id: v.id, user_id: me.id, created_at: now() });
+    // One email for each visit is enough: later offers show in the app.
+    await notifyOffice({ title: `${firstName(me.name)} can do ${firstName(person.name)}’s visit`, body: `${friendlyTime(v.starts_at)}. Tap to approve.`, url: visitUrl(v), icon: "calendarHeart", email: before.length ? "no" : "yes" });
+  }
+  refresh();
+  return { ok: true, message: "Thank you. We’ve told the office." };
+}
+
+export async function takeBackOffer(id: string): Promise<Result> {
+  const me = await requireUser("staff");
+  const visitId = clean(id, 40);
+  if ((await visits.get(visitId))?.staff_id === me.id) return no("This visit is already yours. Please message the office if you can’t go.");
+  await offers.remove({ eq: { id: offerId(visitId, me.id), user_id: me.id } });
+  refresh();
+  return { ok: true, message: "Offer taken back" };
+}
+
+/** The office gives a visit to someone. With `offered`, it only works while that visitor's offer still stands. */
+export async function assign(id: string, staffId: string, offered = false): Promise<Result> {
   const me = await requireUser("office");
   const found = await visitFor(me, id);
   const staff = await users.get(staffId);
   if (!found || staff?.role !== "staff" || !staff.active) return no("Please choose a visitor.");
   const { visit: v, access } = found;
   if (v.staff_id === staffId) return no(`${firstName(staff.name)} is already going.`);
-  if (!(await visits.update(id, { staff_id: staffId, ...step(v, "confirmed") }, { in: { status: ["requested", "confirmed"] } }))) return no("This visit has already started.");
+  if (offered) {
+    const offer = await offers.first({ eq: { id: offerId(v.id, staffId) } });
+    // Someone else in the office, or the family, may have changed the visit since this screen was opened.
+    const given = !!offer && (await visits.update(id, { staff_id: staffId, ...step(v, "confirmed") }, { eq: { status: "requested", staff_id: null, starts_at: v.starts_at } }));
+    if (!given) {
+      refresh();
+      return no("This visit or offer has just changed. Please have another look.");
+    }
+  } else if (!(await visits.update(id, { staff_id: staffId, ...step(v, "confirmed") }, { in: { status: ["requested", "confirmed"] } }))) return no("This visit has already started.");
   const who = firstName(access.person.name);
   const when = friendlyTime(v.starts_at);
-  await notify([staffId], { title: `New visit for you: ${who}`, body: `${when}, ${minutesLabel(v.minutes)}, ${access.person.town}.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+  await tellOfferers(v, "Someone else is going this time", `${when}, ${access.person.town}. Thank you for offering.`, staffId);
+  await notify([staffId], { title: offered ? `The visit is yours: ${who}` : `New visit for you: ${who}`, body: `${when}, ${minutesLabel(v.minutes)}, ${access.person.town}.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
   await notify([v.staff_id], { title: `Visit changed: ${who}`, body: `${when}. Someone else is going now.`, url: "/connect", icon: "clock", email: "yes" });
   await notify(await followers(access.person), { title: `${firstName(staff.name)} is confirmed for ${who}`, body: `${when}. Your visit is all set.`, url: visitUrl(v), icon: "tick", email: "yes" });
   refresh();

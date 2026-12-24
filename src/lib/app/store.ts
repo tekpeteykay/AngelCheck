@@ -116,6 +116,8 @@ export type Visit = {
   reminded_at: string | null;
   created_at: string;
 };
+/** A visitor saying they can take a visit that has nobody yet. */
+export type Offer = { id: string; visit_id: string; user_id: string; created_at: string };
 export type Message = { id: string; person_id: string; from_id: string | null; text: string; created_at: string };
 export type Read = { id: string; user_id: string; person_id: string; read_at: string };
 export type Notice = { id: string; user_id: string; title: string; body: string; url: string; icon: string; read_at: string | null; created_at: string };
@@ -128,6 +130,7 @@ type Tables = {
   app_family: Family;
   app_series: Series;
   app_visits: Visit;
+  app_offers: Offer;
   app_messages: Message;
   app_reads: Read;
   app_notices: Notice;
@@ -223,7 +226,7 @@ function table<K extends keyof Tables>(name: K) {
     async get(id: string | null | undefined): Promise<T | null> {
       if (!id) return null;
       // A mistyped address must read as "not found", not as a database error.
-      if (!["app_reads", "app_push", "app_codes"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!["app_reads", "app_push", "app_codes", "app_offers"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
       return (await list({ eq: { id } as Partial<T>, limit: 1 }))[0] ?? null;
     },
     async first(q: Query<T>): Promise<T | null> {
@@ -292,6 +295,7 @@ export const people = table("app_people");
 export const family = table("app_family");
 export const series = table("app_series");
 export const visits = table("app_visits");
+export const offers = table("app_offers");
 export const messages = table("app_messages");
 export const reads = table("app_reads");
 export const notices = table("app_notices");
@@ -416,12 +420,13 @@ export async function appDataFor(email: string) {
   if (!user) return invited.length ? { invited } : null;
   const ownPeople = await people.list({ eq: { owner_id: user.id } });
   const ids = ownPeople.map((p) => p.id);
-  const [visitRows, sent, inbox] = await Promise.all([
+  const [visitRows, sent, inbox, offered] = await Promise.all([
     visits.list({ in: { person_id: ids } }),
     messages.list({ eq: { from_id: user.id } }),
     notices.list({ eq: { user_id: user.id } }),
+    offers.list({ eq: { user_id: user.id } }).catch(ignoreMissingApp),
   ]);
-  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, invited };
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], invited };
 }
 
 /** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
@@ -439,7 +444,8 @@ export async function eraseAppData(email: string): Promise<boolean> {
       for (const t of [visits, series, messages, family, reads] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
     }
     await people.remove({ eq: { owner_id: user.id } });
-    for (const t of [notices, pushes, reads] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
+    for (const v of their) await offers.remove({ eq: { visit_id: v.id } });
+    for (const t of [notices, pushes, reads, offers] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
   }
   await users.remove({ eq: { id: user.id } });
   return true;

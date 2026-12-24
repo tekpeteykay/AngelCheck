@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { choicesFor } from "@/lib/app/offers";
 import { appKeys, people, users, visits, type AppUser } from "@/lib/app/store";
-import { addDays, clock, dayKey, ukTime, nowMs } from "@/lib/app/time";
+import { addDays, clock, dayKey, friendlyDay, ukTime, nowMs } from "@/lib/app/time";
 import { viewVisits } from "@/lib/app/visits";
 import { liveStatuses, minutesLabel } from "@/lib/app/words";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
 import { Avatar, Heading, LinkRow, Status, StepBars, VisitRow } from "./kit";
+import { OfferRows } from "./OfficeVisit";
 import { PushCard } from "./PushToggle";
 
 export async function OfficeHome({ me }: { me: AppUser }) {
@@ -22,7 +24,11 @@ export async function OfficeHome({ me }: { me: AppUser }) {
     appKeys(),
   ]);
   const day = (await viewVisits(dayRows, me)).filter((v) => v.status !== "cancelled");
-  const wait = await viewVisits(asked, me);
+  const choices = await choicesFor(asked);
+  const offersOn = (id: string) => choices.get(id)?.filter((c) => c.offered) ?? [];
+  const asking = await viewVisits(asked, me);
+  const ready = asking.filter((v) => offersOn(v.id).length);
+  const wait = asking.filter((v) => !ready.includes(v));
   const toCheck = await viewVisits(finished.filter((v) => v.status === "finished"), me);
   const urgent = await viewVisits(finished.filter((v) => (v.status === "no_answer" && dayKey(v.starts_at) >= addDays(today, -1)) || (v.status === "finished" && v.update?.concern)), me);
   const late = day.filter((v) => v.late);
@@ -76,6 +82,23 @@ export async function OfficeHome({ me }: { me: AppUser }) {
           </section>
         ) : null}
 
+        {ready.length ? (
+          <section>
+            <Heading>Visitors ready to go</Heading>
+            <div className="space-y-3">
+              {ready.map((v) => (
+                <div key={v.id} className="glass rounded-[1.9rem] p-3">
+                  <Link href={`/connect/visits/${v.id}`} className="tap mb-2.5 flex items-center gap-3 p-1">
+                    <Avatar who={v.person} size={46} />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-navy-900">{v.person.name}</span><span className="block text-[14px] text-navy-900/65">{friendlyDay(v.starts_at)}, {clock(v.starts_at)}, {minutesLabel(v.minutes)}</span></span>
+                    <AppIcon name="chevronRight" size={18} className="text-navy-900" />
+                  </Link>
+                  <OfferRows id={v.id} choices={offersOn(v.id)} />
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
         {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
         {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
         <section>

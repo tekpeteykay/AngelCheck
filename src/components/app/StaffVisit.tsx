@@ -30,7 +30,7 @@ export function StaffVisit({ v, today }: { v: VisitView; today: boolean; phone: 
   const [finishing, setFinishing] = useState(false);
   if (v.status === "finished" || v.status === "cancelled" || v.status === "requested") return null;
   if (v.status === "no_answer") return <p className="glass rounded-[1.7rem] p-5 text-[16px] leading-relaxed text-navy-900">You told us there was no answer. The office is dealing with it. Please keep your phone close.</p>;
-  if (!today) return v.status === "confirmed" ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-navy-900">This visit is {friendlyDay(v.starts_at).toLowerCase()}. The buttons will show on the day.</p> : null;
+  if (!today) return v.status === "confirmed" ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-navy-900">This visit is {friendlyDay(v.starts_at) === "Tomorrow" ? "tomorrow" : `on ${friendlyDay(v.starts_at)}`}. The buttons will show on the day.</p> : null;
 
   return (
     <>
