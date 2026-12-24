@@ -54,6 +54,7 @@ export default async function You() {
             <InstallRow />
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
             {me.role === "office" ? <LinkRow href="/connect/cameras" icon="camera" title="Body cameras" sub={filming.on ? "Switched on" : "Switched off"} /> : null}
+            {me.role === "office" && filming.demo ? <LinkRow href="/connect/cameras/demo" icon="play" title="Body camera demo" sub="Made-up people, nothing is saved" /> : null}
           </div>
         </section>
 

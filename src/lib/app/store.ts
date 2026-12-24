@@ -420,9 +420,9 @@ export async function appSettings(): Promise<AppSettings> {
 export const saveAppSettings = (s: AppSettings) => writeConfig("settings", s);
 
 /** Body cameras. Off until the office switches them on. `url` is the camera supplier's own system. */
-export type CameraSettings = { on: boolean; keepDays: number; url: string; cameras: string[]; ready: { by: string; at: string } | null };
+export type CameraSettings = { on: boolean; keepDays: number; url: string; cameras: string[]; ready: { by: string; at: string } | null; /** Shows the office a walk-through with made-up people. It has nothing to do with `on`. */ demo: boolean };
 export async function cameraSettings(): Promise<CameraSettings> {
-  return { on: false, keepDays: 30, url: "", cameras: [], ready: null, ...(await readConfig<Partial<CameraSettings>>("cameras")) };
+  return { on: false, keepDays: 30, url: "", cameras: [], ready: null, demo: true, ...(await readConfig<Partial<CameraSettings>>("cameras")) };
 }
 export const saveCameraSettings = (s: CameraSettings) => writeConfig("cameras", s);
 

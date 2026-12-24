@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CameraSetup, CameraSwitch } from "@/components/app/Camera";
+import { CameraSetup, CameraSwitch, DemoCard } from "@/components/app/Camera";
 import { Heading, LinkRow, Top } from "@/components/app/kit";
 import { requireUser } from "@/lib/app/auth";
 import { answerBy, cameraJobs, openAsks, recordings } from "@/lib/app/camera";
@@ -22,6 +22,7 @@ export default async function Cameras() {
       <Top title="Body cameras" back="/connect/you" />
       <div className="cx-in space-y-6">
         <CameraSwitch on={s.on} cameras={s.cameras.length} ready={s.ready} />
+        <DemoCard on={s.demo} />
         {list("Questions to answer", asked.map((c) => row(c, `Answer by ${longDay(answerBy(openAsks(c)[0].at))}.`)))}
         {list("Time to delete", due.map((c) => row(c, "Delete it in your camera system.")))}
         {list("Recordings", rest.slice(0, 50).map((c) => row(c, `Delete on ${longDay(c.delete_on!)}.`)))}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Result } from "@/app/connect/actions";
-import { answerAsk, askRecording, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted, saveCameras, switchCameras } from "@/app/connect/camera-actions";
+import { answerAsk, askRecording, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted, saveCameras, showCameraDemo, switchCameras } from "@/app/connect/camera-actions";
 import type { FamilyCamera } from "@/lib/app/camera";
 import type { CameraAsk, CameraSettings } from "@/lib/app/store";
 import { clock, friendlyTime, longDay } from "@/lib/app/time";
@@ -10,6 +11,12 @@ import { cameraKeep, cameraReady, cameraWhy } from "@/lib/app/words";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { ActForm, ActionButton, Btn, Chips, Field, FormChips, MainButton, Outside, Sheet, useAct } from "./client";
+
+/** What the buttons below do. The demo swaps these for ones that save nothing. */
+const real = { answerAsk, askRecording, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted };
+export type CameraActions = typeof real;
+export const CameraActionsCtx = createContext<CameraActions>(real);
+const useActions = () => useContext(CameraActionsCtx);
 
 type Spans = FamilyCamera["spans"];
 const Badge = ({ dark }: { dark?: boolean }) => <span className={cx("inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full", dark ? "bg-white/15 text-lime-400" : "bg-mist text-navy-800")}><AppIcon name="camera" size={21} /></span>;
@@ -51,6 +58,7 @@ export function CameraChoice({ first, me, office, value, onChange }: { first: st
 }
 
 function ChangeCamera({ id, first, me, wanted, repeats, live }: { id: string; first: string; me: boolean; wanted: boolean; repeats: boolean; live: boolean }) {
+  const { chooseCamera } = useActions();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
   const go = (all: boolean) => act(() => chooseCamera(id, !wanted, all), () => setOpen(false));
@@ -75,6 +83,7 @@ type Changing = { id: string; first: string; me: boolean; repeats: boolean; live
 
 /** What the family sees: the choice before, whether it's on during, and the times after. Never the video. */
 export function FamilyCameraCard({ c, over, office, ...v }: Changing & { c: FamilyCamera; over: boolean; office?: boolean }) {
+  const { askRecording } = useActions();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -129,6 +138,7 @@ const KEEP = "ac-connect-camera";
 
 /** Asks at the door, then shows whether the camera is on. The visitor works the real camera; this only keeps the record. */
 export function StaffCamera({ id, first, here, c, cameras }: { id: string; first: string; here: boolean; c: Pick<FamilyCamera, "wanted" | "said" | "on" | "spans">; cameras: string[] }) {
+  const { cameraAnswer, cameraPause } = useActions();
   const { busy, act } = useAct();
   const [pick, setPick] = useState(false);
   const [again, setAgain] = useState(false);
@@ -209,6 +219,7 @@ export type OfficeCamera = { camera: string; wornBy: string; deleteOn: string; d
 
 /** Everything about one recording: where to find it, who asked, and when it goes. */
 export function OfficeCameraCard({ id, first, o, on }: { id: string; first: string; o: OfficeCamera; on: boolean }) {
+  const { recordingDeleted } = useActions();
   const waiting = o.asks.some((a) => !a.replied_at);
   return (
     <section className="glass rounded-[1.9rem] p-5">
@@ -235,6 +246,7 @@ export function OfficeCameraCard({ id, first, o, on }: { id: string; first: stri
 }
 
 function Answer({ id, at, first, until }: { id: string; at: string; first: string; until: string }) {
+  const { answerAsk } = useActions();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -252,6 +264,7 @@ function Answer({ id, at, first, until }: { id: string; at: string; first: strin
 }
 
 function OpenSystem({ id, hasLink }: { id: string; hasLink: boolean }) {
+  const { openRecording } = useActions();
   const { act, busy } = useAct();
   const [open, setOpen] = useState(false);
   const [why, setWhy] = useState<string[]>([]);
@@ -280,6 +293,7 @@ function OpenSystem({ id, hasLink }: { id: string; hasLink: boolean }) {
 }
 
 function KeepLonger({ id }: { id: string }) {
+  const { keepLonger } = useActions();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState("30");
@@ -342,6 +356,19 @@ export function CameraSetup({ s }: { s: Pick<CameraSettings, "cameras" | "url" |
           </div>
         </div>
       </ActForm>
+    </section>
+  );
+}
+
+export function DemoCard({ on }: { on: boolean }) {
+  return (
+    <section className="glass rounded-[2rem] p-5">
+      <h2 className="text-[18.5px] font-semibold text-navy-900">Demo</h2>
+      <p className="mb-4 mt-1 text-[15.5px] leading-snug text-navy-900/75">Show someone how cameras will work, with made-up people. Only the office can open it, and nothing is saved.</p>
+      <div className="flex flex-wrap gap-2">
+        {on ? <Link href="/connect/cameras/demo" className="btn btn-sm btn-navy"><AppIcon name="play" size={17} /> Open the demo</Link> : null}
+        <ActionButton sm tone="line" run={() => showCameraDemo(!on)}>{on ? "Hide the demo" : "Show the demo"}</ActionButton>
+      </div>
     </section>
   );
 }
