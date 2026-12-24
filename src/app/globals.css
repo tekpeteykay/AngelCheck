@@ -59,6 +59,7 @@
 }
 
 :root {
+  --flow: 1;
   color-scheme: light;
   --header-h: 5.5rem;
 }
@@ -428,7 +429,7 @@ select.field {
 
 /* ---------- LiquidButton: arrow pours out of the pill ---------- */
 .liquid-btn.is-ready .liquid-dot {
-  transform: translateX(-105%) scale(0.55);
+  transform: translateX(calc(-105% * var(--flow))) scale(0.55);
 }
 .liquid-btn.is-ready .liquid-icon,
 .liquid-btn.is-ready .liquid-drop {
@@ -447,27 +448,27 @@ select.field {
   width: 55%;
   height: 55%;
   top: 22.5%;
-  left: 22.5%;
+  inset-inline-start: 22.5%;
   opacity: 0;
 }
 .liquid-btn.is-pouring .liquid-drop {
   animation: liquid-neck 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes liquid-pour {
-  0% { transform: translateX(-105%) scale(0.55, 0.55); }
-  35% { transform: translateX(-30%) scale(1.12, 0.86); }
-  55% { transform: translateX(16%) scale(1.08, 0.92); }
-  72% { transform: translateX(-6%) scale(0.96, 1.05); }
-  86% { transform: translateX(3%) scale(1.02, 0.98); }
+  0% { transform: translateX(calc(-105% * var(--flow))) scale(0.55, 0.55); }
+  35% { transform: translateX(calc(-30% * var(--flow))) scale(1.12, 0.86); }
+  55% { transform: translateX(calc(16% * var(--flow))) scale(1.08, 0.92); }
+  72% { transform: translateX(calc(-6% * var(--flow))) scale(0.96, 1.05); }
+  86% { transform: translateX(calc(3% * var(--flow))) scale(1.02, 0.98); }
   100% { transform: none; }
 }
 /* the drop lags behind, stretching the liquid neck back to the pill, then snaps */
 @keyframes liquid-neck {
   0% { opacity: 1; transform: translateX(0) scale(1); }
-  30% { opacity: 1; transform: translateX(-70%) scale(0.95); }
-  50% { opacity: 1; transform: translateX(-125%) scale(0.6); }
-  62% { opacity: 1; transform: translateX(-140%) scale(0.25); }
-  70%, 100% { opacity: 0; transform: translateX(-140%) scale(0); }
+  30% { opacity: 1; transform: translateX(calc(-70% * var(--flow))) scale(0.95); }
+  50% { opacity: 1; transform: translateX(calc(-125% * var(--flow))) scale(0.6); }
+  62% { opacity: 1; transform: translateX(calc(-140% * var(--flow))) scale(0.25); }
+  70%, 100% { opacity: 0; transform: translateX(calc(-140% * var(--flow))) scale(0); }
 }
 @keyframes liquid-icon-in {
   0%, 30% { opacity: 0; transform: scale(0.4) rotate(-45deg); }
@@ -575,4 +576,17 @@ select.field {
   .ac-logo-sweep {
     animation: none !important;
   }
+}
+
+/* ---------- Right-to-left languages (Arabic) ---------- */
+[dir="rtl"] {
+  --flow: -1;
+}
+/* Letters join up in Arabic, so spacing them out would break words apart. */
+[dir="rtl"] body * {
+  letter-spacing: 0 !important;
+}
+/* Arrows point the way the text runs. */
+[dir="rtl"] .icon-directional {
+  scale: -1 1;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { T } from "@/lib/i18n/translate";
 import { cx } from "../ui";
 
 export type SelectOption = { value: string; label: string };
@@ -126,7 +127,7 @@ export function SelectField({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
-        className={cx("field flex items-center gap-3 text-left", dark && "field-dark")}
+        className={cx("field flex items-center gap-3 text-start", dark && "field-dark")}
       >
         <span className="min-w-0 flex-1 truncate">{label || "\u00a0"}</span>
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className={cx("shrink-0 transition-transform", open && "rotate-180")}>
@@ -160,5 +161,5 @@ export function SelectField({
   );
 }
 
-/** Plain list of words → options whose value is the word itself. */
-export const asOptions = (words: string[]): SelectOption[] => words.map((w) => ({ value: w, label: w }));
+/** Plain list of words → options whose value is the word itself. Visitors see it in their language; the team always gets it in English. */
+export const asOptions = (words: string[], t: T): SelectOption[] => words.map((w) => ({ value: w, label: t(w) }));

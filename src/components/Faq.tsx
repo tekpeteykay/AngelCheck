@@ -36,7 +36,7 @@ export function Faq({ items, idPrefix = "faq", startIndex = 0 }: { items: { q: s
                 aria-expanded={isOpen}
                 aria-controls={`${id}-panel`}
                 onClick={() => setOpen(isOpen ? null : n)}
-                className="flex w-full items-center justify-between gap-5 px-6 py-5 text-left"
+                className="flex w-full items-center justify-between gap-5 px-6 py-5 text-start"
               >
                 <span className="font-display text-[17px] font-medium text-navy-900 sm:text-[18px]">{f.q}</span>
                 <span className={cx("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all", isOpen ? "rotate-45 bg-lime-500 text-navy-900" : "bg-navy-800 text-lime-400")}>

@@ -1,6 +1,7 @@
 import "server-only";
 import type Stripe from "stripe";
 import { claimFoundingPlace, updatePaymentLink, type PaymentLink } from "./db";
+import { language, localePath, type Lang } from "./i18n/config";
 import { FOUNDING_CUSTOMER_LIMIT, FOUNDING_OFFER_MONTHS, type Plan } from "./pricing";
 import { siteUrl, stripe } from "./stripe";
 
@@ -14,7 +15,7 @@ export async function foundingApplies(link: PaymentLink, plan: Plan) {
 }
 
 /** Creates a hosted Stripe Checkout session for a payment link. Returns the Stripe URL. */
-export async function createCheckoutSession(link: PaymentLink, plan: Plan): Promise<string> {
+export async function createCheckoutSession(link: PaymentLink, plan: Plan, lang: Lang = "en"): Promise<string> {
   const s = stripe();
   if (!s) throw new Error("STRIPE_NOT_CONFIGURED");
   const founding = await foundingApplies(link, plan);
@@ -23,9 +24,9 @@ export async function createCheckoutSession(link: PaymentLink, plan: Plan): Prom
     customer_email: link.customer_email,
     client_reference_id: link.token,
     metadata: { token: link.token, plan_id: plan.id, founding: String(founding) },
-    success_url: `${siteUrl()}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${siteUrl()}/checkout/${encodeURIComponent(link.token)}?cancelled=1`,
-    locale: "en-GB",
+    success_url: `${siteUrl()}${localePath("/checkout/success", lang)}?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${siteUrl()}${localePath(`/checkout/${encodeURIComponent(link.token)}`, lang)}?cancelled=1`,
+    locale: language(lang).stripe,
     billing_address_collection: "required",
     // Short expiry so an unpaid founding place is released quickly (30 minutes is Stripe's minimum).
     expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30,

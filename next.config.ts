@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LANG_COOKIE, defaultLang, languages } from "./src/lib/i18n/config";
 
 const dev = process.env.NODE_ENV !== "production";
 
@@ -30,6 +31,11 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
 ];
 
+// Every public page address without a language in front: not the admin, APIs, files or billing links.
+const codes = languages.map((l) => l.code);
+const page = `/:path((?!(?:${codes.join("|")}|admin|api|_next)(?:/|$)|billing/.|.*\\.).+)`;
+const others = codes.filter((c) => c !== defaultLang).join("|");
+
 const nextConfig: NextConfig = {
   // Lets phones and other computers on your home/office Wi-Fi open the dev site
   // (npm run dev -- -H 0.0.0.0, then http://192.168.x.x:3000). Development only.
@@ -54,6 +60,23 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
   },
   poweredByHeader: false,
+  async redirects() {
+    // Someone who chose another language gets it again when they come back or follow an English link.
+    const has = [{ type: "cookie" as const, key: LANG_COOKIE, value: `(?<lang>${others})` }];
+    return [
+      { source: "/", has, destination: "/:lang", permanent: false },
+      { source: page, has, destination: "/:lang/:path", permanent: false },
+      // English has no language in its address.
+      { source: `/${defaultLang}`, destination: "/", permanent: true },
+      { source: `/${defaultLang}/:path*`, destination: "/:path*", permanent: true },
+    ];
+  },
+  async rewrites() {
+    return [
+      { source: "/", destination: `/${defaultLang}` },
+      { source: page, destination: `/${defaultLang}/:path` },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

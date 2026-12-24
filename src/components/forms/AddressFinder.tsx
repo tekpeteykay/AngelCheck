@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../Icon";
+import { useT } from "../Language";
 import { cx } from "../ui";
 
 export type AddressText = {
@@ -32,6 +33,7 @@ export function AddressFinder({
   onManual: () => void;
   invalid?: boolean;
 }) {
+  const t = useT();
   const id = useId();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -98,7 +100,7 @@ export function AddressFinder({
         <span className="text-lime-600"> *</span>
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-navy-900/50">
+        <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-navy-900/50">
           <Icon name="search" size={18} />
         </span>
         <input
@@ -135,9 +137,9 @@ export function AddressFinder({
               pick(hits[active]);
             } else if (e.key === "Escape") setOpen(false);
           }}
-          className="field !pl-11"
+          className="field !ps-11"
         />
-        {state === "loading" ? <span className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-navy-900/20 border-t-navy-800" aria-hidden /> : null}
+        {state === "loading" ? <span className="absolute end-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-navy-900/20 border-t-navy-800" aria-hidden /> : null}
       {showList ? (
           <ul id={listId} role="listbox" aria-label={text.addressSearchLabel} className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-80 overflow-auto rounded-2xl border border-navy-900/10 bg-white p-1.5 shadow-[0_20px_50px_-20px_rgba(8,21,64,0.45)]">
             {state === "error" || state === "empty" ? (
@@ -161,7 +163,7 @@ export function AddressFinder({
                 ))
               : null}
             <li role="presentation" className="border-t border-navy-900/8 mt-1 pt-1">
-              <button type="button" onClick={() => { setOpen(false); onManual(); }} className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-navy-800 underline hover:bg-mist">
+              <button type="button" onClick={() => { setOpen(false); onManual(); }} className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-start text-[14px] font-semibold text-navy-800 underline hover:bg-mist">
                 {text.addressManual}
               </button>
             </li>
@@ -170,7 +172,7 @@ export function AddressFinder({
       </div>
       <p className="mt-1.5 text-[12.5px] text-navy-900/65">{text.addressSearchHint}</p>
       <p className="sr-only" role="status" aria-live="polite">
-        {state === "loading" ? text.addressSearching : showList && hits.length ? `${hits.length} addresses found` : state === "empty" ? text.addressNoResults : ""}
+        {state === "loading" ? text.addressSearching : showList && hits.length ? t("{count} addresses found", { count: hits.length }) : state === "empty" ? text.addressNoResults : ""}
       </p>
       <button type="button" onClick={onManual} className="mt-2 cursor-pointer text-[13.5px] font-semibold text-navy-800 underline">
         {text.addressManual}

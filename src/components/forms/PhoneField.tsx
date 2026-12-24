@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AsYouType, getExampleNumber, isValidPhoneNumber, validatePhoneNumberLength, type CountryCode } from "libphonenumber-js";
 import examples from "libphonenumber-js/mobile/examples";
 import { countries } from "@/lib/countries";
+import { useT } from "../Language";
 import { Flag } from "./Flags";
 import { cx } from "../ui";
 
 const dialCountries = countries.filter((c) => c.dial);
+
+function exampleNumber(cc: CountryCode) {
+  try {
+    return getExampleNumber(cc, examples)?.formatNational();
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Phone number with a flag + dial-code picker. The visible box only accepts digits and
@@ -30,6 +39,7 @@ export function PhoneField({
   required?: boolean;
   defaultCountry?: string;
 }) {
+  const t = useT();
   const [code, setCode] = useState(defaultCountry);
   const [text, setText] = useState("");
   const [touched, setTouched] = useState(false);
@@ -43,17 +53,11 @@ export function PhoneField({
   const cc = country.code as CountryCode;
   const digits = text.replace(/\D/g, "");
 
-  const placeholder = useMemo(() => {
-    try {
-      return getExampleNumber(cc, examples)?.formatNational() ?? "Phone number";
-    } catch {
-      return "Phone number";
-    }
-  }, [cc]);
+  const placeholder = exampleNumber(cc) || t("Phone number");
 
   const valid = digits.length > 0 && safeValid(digits, cc);
   const e164 = valid ? toE164(digits, cc) : digits ? `${country.dial}${digits.replace(/^0/, "")}` : "";
-  const localError = touched && digits && !valid ? `That isn’t a valid ${country.name} number. Check the number of digits.` : touched && required && !digits ? "Please enter a phone number." : "";
+  const localError = touched && digits && !valid ? t("That isn’t a valid number for {country}. Check the number of digits.", { country: t(country.name) }) : touched && required && !digits ? t("Please enter a phone number.") : "";
   const shownError = error || localError;
 
   useEffect(() => {
@@ -91,20 +95,21 @@ export function PhoneField({
 
   const filtered = dialCountries.filter((c) => {
     const q = query.trim().toLowerCase();
-    return !q || c.name.toLowerCase().includes(q) || c.dial.includes(q.replace(/^\+?/, "+")) || c.code.toLowerCase() === q;
+    return !q || `${c.name} ${t(c.name)}`.toLowerCase().includes(q) || c.dial.includes(q.replace(/^\+?/, "+")) || c.code.toLowerCase() === q;
   });
 
   return (
     <div ref={wrap} className="relative">
-      <div className="flex gap-2">
+      {/* Phone numbers read left to right in every language */}
+      <div className="flex gap-2" dir="ltr">
         <button
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={listId}
-          aria-label={`Country code: ${country.name} ${country.dial}. Change`}
+          aria-label={t("Country code: {country}. Change", { country: `${t(country.name)} ${country.dial}` })}
           onClick={() => setOpen((o) => !o)}
-          className={cx("field !w-auto shrink-0 flex items-center gap-2 !pr-3", dark && "field-dark")}
+          className={cx("field !w-auto shrink-0 flex items-center gap-2 !pe-3", dark && "field-dark")}
         >
           <Flag code={country.code} className="h-[15px] w-[22px]" />
           <span className="tabular-nums">{country.dial}</span>
@@ -137,14 +142,14 @@ export function PhoneField({
       ) : null}
 
       {open ? (
-        <div className={cx("field-menu absolute left-0 top-[calc(100%+8px)] z-40 w-[min(100%,340px)]", dark && "field-menu-dark")}>
+        <div className={cx("field-menu absolute start-0 top-[calc(100%+8px)] z-40 w-[min(100%,340px)]", dark && "field-menu-dark")}>
           <div className={cx("border-b p-2", dark ? "border-white/15" : "border-mist-200")}>
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search country or code"
-              aria-label="Search country or code"
+              placeholder={t("Search country or code")}
+              aria-label={t("Search country or code")}
               className={cx("field !rounded-xl !py-2.5", dark && "field-dark")}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -154,22 +159,22 @@ export function PhoneField({
               }}
             />
           </div>
-          <ul id={listId} role="listbox" aria-label="Country codes" className="max-h-64 overflow-y-auto p-1.5">
+          <ul id={listId} role="listbox" aria-label={t("Country codes")} className="max-h-64 overflow-y-auto p-1.5">
             {filtered.map((c) => (
               <li key={c.code} role="option" aria-selected={c.code === code}>
                 <button
                   type="button"
                   data-selected={c.code === code || undefined}
                   onClick={() => pick(c.code)}
-                  className="field-option flex w-full items-center gap-3 text-left"
+                  className="field-option flex w-full items-center gap-3 text-start"
                 >
                   <Flag code={c.code} className="h-[15px] w-[22px] shrink-0" />
-                  <span className="flex-1 truncate">{c.name}</span>
-                  <span className="tabular-nums opacity-75">{c.dial}</span>
+                  <span className="flex-1 truncate">{t(c.name)}</span>
+                  <span dir="ltr" className="tabular-nums opacity-75">{c.dial}</span>
                 </button>
               </li>
             ))}
-            {filtered.length === 0 ? <li className="px-4 py-3 text-[14px] opacity-75">No match</li> : null}
+            {filtered.length === 0 ? <li className="px-4 py-3 text-[14px] opacity-75">{t("No match")}</li> : null}
           </ul>
         </div>
       ) : null}

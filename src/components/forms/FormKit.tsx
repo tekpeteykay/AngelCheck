@@ -8,6 +8,7 @@ import { countries } from "@/lib/countries";
 import { asOptions, SelectField } from "./SelectField";
 import { PhoneField } from "./PhoneField";
 import { Rich } from "../Rich";
+import { useT } from "../Language";
 import { useFormText } from "./FormText";
 import { HumanCheck, resetHumanChecks } from "./HumanCheck";
 
@@ -21,6 +22,7 @@ export type SubmitState =
 
 export function useFormSubmit(endpoint: string) {
   const t = useFormText();
+  const tr = useT();
   const [state, setState] = useState<SubmitState>({ status: "idle" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const started = useRef(0);
@@ -49,13 +51,14 @@ export function useFormSubmit(endpoint: string) {
       const json = await res.json();
       resetHumanChecks();
       if (!res.ok || !json.ok) {
-        setErrors(json.errors || {});
-        setState({ status: "error", message: json.error || t.common.genericError });
+        // The server answers in English.
+        setErrors(Object.fromEntries(Object.entries<string>(json.errors || {}).map(([k, v]) => [k, tr(v)])));
+        setState({ status: "error", message: json.error ? tr(json.error) : t.common.genericError });
         const first = json.errors ? Object.keys(json.errors)[0] : null;
         if (first) form.querySelector<HTMLElement>(`#${first}, [name="${first}"]:not([type="hidden"])`)?.focus();
         return;
       }
-      setState({ status: "done", ref: json.ref, message: json.message, note: json.note });
+      setState({ status: "done", ref: json.ref, message: tr(json.message), note: json.note && tr(json.note) });
     } catch {
       setState({ status: "error", message: t.common.networkError });
     }
@@ -103,7 +106,7 @@ export function Field({
 export function Honeypot({ dark }: { dark?: boolean } = {}) {
   return (
     <>
-      <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+      <div aria-hidden className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
         <label>
           Website
           {/* Named so browsers are unlikely to autofill it; an autofilled trap would drop real messages. */}
@@ -119,10 +122,11 @@ export function PhoneInput({ error, dark, required }: { error?: string; dark?: b
   return <PhoneField error={error} dark={dark} required={required} insideField />;
 }
 
-const countryOptions = asOptions(countries.map((c) => c.name));
+const countryNames = countries.map((c) => c.name);
 
 export function CountrySelect({ dark, defaultValue = "United Kingdom" }: { dark?: boolean; defaultValue?: string }) {
-  return <SelectField name="country" options={countryOptions} defaultValue={defaultValue} dark={dark} />;
+  const t = useT();
+  return <SelectField name="country" options={asOptions(countryNames, t)} defaultValue={defaultValue} dark={dark} />;
 }
 
 export function Check({
@@ -161,7 +165,7 @@ export function Check({
         </span>
         <span className={cx("text-[14px] leading-relaxed", dark ? "text-white/80" : "text-navy-900/75")}>{children}</span>
       </label>
-      {error ? <p className="mt-1.5 pl-9 text-[13px] font-medium text-[#d2373c]">{error}</p> : null}
+      {error ? <p className="mt-1.5 ps-9 text-[13px] font-medium text-[#d2373c]">{error}</p> : null}
     </div>
   );
 }

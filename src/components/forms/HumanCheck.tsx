@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useLang } from "../Language";
 
 // Cloudflare Turnstile: an invisible "are you human" check. Only shows a box when Cloudflare
 // is unsure. Switched on by NEXT_PUBLIC_TURNSTILE_SITE_KEY (and TURNSTILE_SECRET_KEY on the server).
@@ -38,6 +39,7 @@ export function resetHumanChecks() {
 }
 
 export function HumanCheck({ dark = false }: { dark?: boolean }) {
+  const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!SITE_KEY || !box.current) return;
@@ -46,7 +48,7 @@ export function HumanCheck({ dark = false }: { dark?: boolean }) {
     load()
       .then(() => {
         if (cancelled || !box.current || !window.turnstile) return;
-        id = window.turnstile.render(box.current, { sitekey: SITE_KEY, appearance: "interaction-only", theme: dark ? "dark" : "light" });
+        id = window.turnstile.render(box.current, { sitekey: SITE_KEY, appearance: "interaction-only", theme: dark ? "dark" : "light", language: lang });
       })
       .catch(() => {});
     const reset = () => id && window.turnstile?.reset(id);
@@ -56,7 +58,7 @@ export function HumanCheck({ dark = false }: { dark?: boolean }) {
       window.removeEventListener("ac:human-reset", reset);
       if (id) window.turnstile?.remove(id);
     };
-  }, [dark]);
+  }, [dark, lang]);
   if (!SITE_KEY) return null;
   return <div ref={box} className="min-h-0 empty:hidden" />;
 }

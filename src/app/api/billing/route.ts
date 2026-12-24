@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { findPersonData } from "@/lib/db";
 import { sendBillingLinks } from "@/lib/email";
 import { getPlans } from "@/lib/db";
+import { isLang, localePath } from "@/lib/i18n/config";
 import { clientIp, humanCheck, looksLikeBot, rateLimited } from "@/lib/spam";
 import { EMAIL_RE, clean } from "@/lib/validation";
 import { siteUrl } from "@/lib/stripe";
@@ -10,7 +11,9 @@ import { siteUrl } from "@/lib/stripe";
 // the email is known, so nobody can use this to find out who is a customer.
 export async function POST(req: Request) {
   const form = await req.formData();
-  const back = (q: string) => NextResponse.redirect(`${siteUrl()}/billing?${q}`, 303);
+  const lang = form.get("lang");
+  const page = localePath("/billing", isLang(lang) ? lang : "en");
+  const back = (q: string) => NextResponse.redirect(`${siteUrl()}${page}?${q}`, 303);
   const body = Object.fromEntries(form.entries());
   if (looksLikeBot(body)) return back("sent=1");
   if (await rateLimited(clientIp(req), 5, 60 * 60_000, "billing")) return back("error=busy");

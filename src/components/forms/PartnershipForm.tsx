@@ -3,10 +3,12 @@
 import { cx } from "../ui";
 import { Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
 import { asOptions, SelectField } from "./SelectField";
+import { useT } from "../Language";
 import { useFormText } from "./FormText";
 
 export function PartnershipForm({ dark = true }: { dark?: boolean }) {
   const t = useFormText();
+  const tr = useT();
   const pt = t.partnership;
   const orgTypes = t.options.organisationTypes;
   const { state, errors, submit, reset } = useFormSubmit("/api/forms/partnership");
@@ -15,7 +17,7 @@ export function PartnershipForm({ dark = true }: { dark?: boolean }) {
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }} className="relative space-y-5">
       <Honeypot dark={dark} />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label={pt.fullName} name="full_name" required error={errors.full_name} dark={dark}>
           <input id="full_name" name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className={f} />
         </Field>
@@ -29,7 +31,7 @@ export function PartnershipForm({ dark = true }: { dark?: boolean }) {
           <input id="role" name="role" autoComplete="organization-title" className={f} />
         </Field>
         <Field label={pt.type} name="org_type" required dark={dark}>
-          <SelectField name="org_type" options={asOptions(orgTypes)} defaultValue={orgTypes[0]} dark={dark} />
+          <SelectField name="org_type" options={asOptions(orgTypes, tr)} defaultValue={orgTypes[0]} dark={dark} />
         </Field>
         <Field label={t.common.phone} name="phone" error={errors.phone} dark={dark}>
           <PhoneInput error={errors.phone} dark={dark} />

@@ -46,7 +46,7 @@ export type IconName = (typeof iconNames)[number];
 
 type Props = SVGProps<SVGSVGElement> & { name: IconName; size?: number; title?: string };
 
-export function Icon({ name, size = 22, title, ...rest }: Props) {
+export function Icon({ name, size = 22, title, className, ...rest }: Props) {
   return (
     <svg
       width={size}
@@ -59,6 +59,7 @@ export function Icon({ name, size = 22, title, ...rest }: Props) {
       strokeLinejoin="round"
       aria-hidden={title ? undefined : true}
       role={title ? "img" : undefined}
+      className={name.startsWith("arrow") ? `icon-directional ${className ?? ""}` : className}
       {...rest}
     >
       {title ? <title>{title}</title> : null}

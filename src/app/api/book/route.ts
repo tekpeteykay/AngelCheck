@@ -4,6 +4,7 @@ import { sendSubmissionEmails } from "@/lib/email";
 import { pushToCrm } from "@/lib/crm";
 import { countFoundingCustomers, createPaymentLink, getPlan, insertEnquiry } from "@/lib/db";
 import { createCheckoutSession, isBookable } from "@/lib/checkout";
+import { isLang } from "@/lib/i18n/config";
 import { checkCoverage } from "@/lib/coverage";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone, type FieldErrors } from "@/lib/validation";
@@ -95,7 +96,7 @@ export async function POST(req: Request) {
     });
 
     if (stripe()) {
-      const url = await createCheckoutSession(link, plan);
+      const url = await createCheckoutSession(link, plan, isLang(body._lang) ? body._lang : undefined);
       return NextResponse.json({ ok: true, ref: enquiry.ref, redirect: url });
     }
     // No Stripe key yet: go to the AngelCheck checkout page, which explains this

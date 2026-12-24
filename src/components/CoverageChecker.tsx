@@ -1,15 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { checkCoverage, type CoverageResult } from "@/lib/coverage";
 import type { Content } from "@/lib/cms/defaults";
 import { fill } from "@/lib/cms/merge";
 import { Icon } from "./Icon";
+import { useT } from "./Language";
 import { InterestForm } from "./forms/InterestForm";
 import { cx } from "./ui";
 
 export function CoverageChecker({ initial = "", text }: { initial?: string; text: Content["settings"]["coverage"] }) {
+  const t = useT();
   const areas = text.areas;
   const [value, setValue] = useState(initial);
   const [result, setResult] = useState<CoverageResult | null>(initial ? checkCoverage(initial, areas) : null);
@@ -24,7 +26,7 @@ export function CoverageChecker({ initial = "", text }: { initial?: string; text
         className="flex flex-col gap-2 rounded-[1.4rem] bg-white/8 p-2 sm:flex-row sm:rounded-full"
       >
         <label htmlFor="coverage-input" className="sr-only">
-          Postcode or town
+          {t("Postcode or town")}
         </label>
         <div className="flex flex-1 items-center gap-3 px-4">
           <Icon name="pin" className="shrink-0 text-lime-400" />
