@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import type Stripe from "stripe";
 import { fillPaid } from "@/lib/app/visits";
-import { findPaymentLink, firstTimeStripeEvent, getPaymentLink, getPlan, ignoreMissingApp, logActivity, updatePaymentLink, type PaymentLink } from "@/lib/db";
-import { sendPaymentAlert, sendPaymentConfirmation, sendPaymentFailed } from "@/lib/email";
+import { findPaymentLink, firstTimeStripeEvent, getEnquiry, getPaymentLink, getPlan, ignoreMissingApp, logActivity, updatePaymentLink, type PaymentLink } from "@/lib/db";
+import { sendPaymentAlert, sendPaymentConfirmation, sendPaymentFailed, sourceOf } from "@/lib/email";
 import { gbp } from "@/lib/pricing";
 import { siteUrl, stripe } from "@/lib/stripe";
 
@@ -30,7 +30,8 @@ async function note(l: PaymentLink, event: string, patch: Partial<PaymentLink> =
 }
 
 async function alert(l: PaymentLink, event: string, extra: [string, string | null | undefined][] = []) {
-  await sendPaymentAlert(event, [["Customer", l.customer_name || l.customer_email], ["Email", l.customer_email], ["Plan", await planName(l)], ...extra]);
+  const request = l.enquiry_id ? await getEnquiry(l.enquiry_id).catch(() => null) : null;
+  await sendPaymentAlert(event, [["Customer", l.customer_name || l.customer_email], ["Email", l.customer_email], ["Plan", await planName(l)], ...extra], request && sourceOf(request.payload));
 }
 
 /** Puts the visits booked in the app in the diary. If this fails, the nightly job tries again. */

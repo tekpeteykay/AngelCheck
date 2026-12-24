@@ -315,9 +315,9 @@ export async function invite(personId: string, f: FormData): Promise<Result> {
   const known = await users.first({ eq: { email } });
   const who = firstName(a.person.name);
   const title = `${firstName(me.name)} invited you to follow ${who}’s visits`;
-  const body = "Open AngelCheck Connect and sign in with this email address. You’ll see upcoming visits and how they went.";
+  const body = "Tap the button and sign in with this email address. You’ll see upcoming visits and how they went. There’s no need to install anything: it opens like any web page.";
   if (known) await notify([known.id], { title, body, url: "/connect", icon: "heartCheck", email: "yes" });
-  else after(async () => (await import("@/lib/email")).sendAppEmail({ to: email, name, title, text: body, url: `${(await import("@/lib/stripe")).siteUrl()}/connect`, button: "Open AngelCheck Connect" }));
+  else after(async () => (await import("@/lib/email")).sendAppEmail({ to: email, name, title, text: body, url: `${(await import("@/lib/stripe")).siteUrl()}/connect/sign-in?invited=1`, button: `See ${who}’s visits` }));
   refresh();
   return { ok: true, message: "Invite sent" };
 }

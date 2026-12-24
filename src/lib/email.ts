@@ -129,16 +129,21 @@ export function siteBase() {
   return (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
 }
 
+/** Where a request was made. Requests from the app carry a mark in their extra details. */
+export type Source = "app" | "website";
+export const sourceOf = (payload: Enquiry["payload"] | null | undefined): Source => (payload?.booked_in || payload?.from === "app" ? "app" : "website");
+
 /**
  * The team replies to these from their own mail app, which quotes the whole email back to the
  * customer. So it holds only the customer's own words: no header, buttons, details or footer.
- * Anything for the team goes in an attached file, which replies leave out.
+ * Anything for the team goes in an attached file, which replies leave out. `via` only changes the sender's
+ * name ("Sarah Whitlock via app"), so the team sees where it came from without opening it.
  */
-function fromCustomer(name: string, brand: string, words: string) {
+function fromCustomer(name: string, via: string, words: string) {
   // Characters with a meaning in address headers (as in "Doe, Jane") could get the email refused.
   const safe = name.replace(/[()<>[\]:;@\\,."\s]+/g, " ").trim().slice(0, 60) || "Customer";
   return {
-    fromName: `${safe} via ${brand}`,
+    fromName: `${safe} via ${via}`,
     html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">${esc(words).replace(/\r?\n/g, "<br>")}</div>`,
     text: words,
   };
@@ -165,7 +170,9 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
     // 1. Team alert
     const to = [...new Set(s.alerts.filter((a) => a.to && (a.form === "All forms" || a.form === form)).map((a) => a.to.trim()))].filter((x) => /@/.test(x));
     if (to.length) {
+      const source = sourceOf(e.payload);
       const rows: [string, string | null | undefined][] = [
+        ["Sent from", source === "app" ? "The AngelCheck Connect app" : "The website"],
         ["Form", form],
         ["Reference", e.ref],
         ["Name", e.full_name],
@@ -177,7 +184,7 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
         ["Who for", e.relationship],
         ["Plan", e.plan_id],
         ["Message", e.message],
-        ...Object.entries(e.payload || {}).map(([k, v]) => [k.replace(/_/g, " "), v === true ? "yes" : v === false ? "no" : String(v ?? "")] as [string, string]),
+        ...Object.entries(e.payload || {}).filter(([k]) => k !== "booked_in" && k !== "from").map(([k, v]) => [k.replace(/_/g, " "), v === true ? "yes" : v === false ? "no" : String(v ?? "")] as [string, string]),
       ];
       const filled = rows.filter(([, v]) => v);
       const name = e.full_name || e.email;
@@ -188,10 +195,10 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       await send({
         to,
         fromEmail,
-        ...fromCustomer(name, c.settings.brand.name, e.message || `${form} form sent from the ${c.settings.brand.name} website.`),
+        ...fromCustomer(name, source, e.message || `${form} form sent from the ${c.settings.brand.name} ${source}.`),
         subject: fill(s.alertSubject, { ...vars, form }),
         // The byte order mark makes phones show accented names correctly.
-        attachments: [{ filename: `${urgent}Customer details ${e.ref}.txt`, content: Buffer.from("\uFEFF" + details).toString("base64") }],
+        attachments: [{ filename: `${urgent}${source === "app" ? "App" : "Website"} - Customer details ${e.ref}.txt`, content: Buffer.from("\uFEFF" + details).toString("base64") }],
         replyTo: e.email,
       });
     }
@@ -308,21 +315,21 @@ export async function sendBillingLinks(to: string, links: { plan: string; url: s
 }
 
 /** Alerts the bookings team about a payment event (paid, failed, refunded, cancelled…). Never throws. */
-export async function sendPaymentAlert(event: string, rows: [string, string | null | undefined][]) {
+export async function sendPaymentAlert(event: string, rows: [string, string | null | undefined][], source: Source | null) {
   try {
-    const s = (await getContent()).settings.emails;
+    const { emails: s, brand } = (await getContent()).settings;
     const to = await teamAddresses("Online booking");
     if (!to.length) return;
     const name = rows.find(([k]) => k === "Customer")?.[1] || "customer";
     const subject = fill(s.teamPaymentSubject, { event, name, form: "", ref: "" });
-    const filled = rows.filter(([, v]) => v);
+    const filled = rows.concat([["Booked in", source && (source === "app" ? "The AngelCheck Connect app" : "The website")]]).filter(([, v]) => v);
     const html = layout(
       `<p style="margin:0 0 16px;font-size:18px;font-weight:bold">${esc(subject)}</p>
 <table style="width:100%;border-collapse:collapse;font-size:14px">${filled.map(([k, v]) => `<tr><td style="padding:6px 10px 6px 0;color:#5b6480;white-space:nowrap">${esc(k)}</td><td style="padding:6px 0">${esc(String(v))}</td></tr>`).join("")}</table>
 <p style="margin:20px 0 0"><a href="${siteBase()}/admin/payments" style="display:inline-block;background:#0c1f5b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Open payments</a></p>`,
       "Sent by the AngelCheck website.",
     );
-    await send({ to, subject, html, text: filled.map(([k, v]) => `${k}: ${v}`).join("\n") });
+    await send({ to, fromName: source ? `${brand.name} ${source}` : undefined, subject, html, text: filled.map(([k, v]) => `${k}: ${v}`).join("\n") });
   } catch (e) {
     console.error("[email] payment alert failed", e);
   }
@@ -482,7 +489,7 @@ export async function sendAppTeamEmail(m: AppMail) {
   try {
     const to = await teamAddresses("Online booking");
     if (!to.length) return;
-    await send({ to, subject: `AngelCheck Connect: ${m.title}`, html: layout(`<p style="margin:0 0 8px;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:0">${esc(m.text)}</p>${button(m.url, "Open in the app")}`, "Sent by AngelCheck Connect."), text: [m.title, m.text, m.url].join("\n\n") });
+    await send({ to, fromName: `${(await getContent()).settings.brand.name} app`, subject: `AngelCheck Connect: ${m.title}`, html: layout(`<p style="margin:0 0 8px;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:0">${esc(m.text)}</p>${button(m.url, "Open in the app")}`, "Sent by AngelCheck Connect."), text: [m.title, m.text, m.url].join("\n\n") });
   } catch (e) {
     console.error("[email] app team email failed", e);
   }

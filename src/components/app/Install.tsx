@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { MainButton, Sheet } from "./client";
@@ -40,8 +41,12 @@ export function StepsFor({ phone }: { phone: Phone }) {
 }
 
 const LATER = "ac-install-later";
-/** Pops up by itself in the browser to offer the app. "Not now" keeps it away for two weeks. */
-export function InstallPopup({ wait = 2500 }: { wait?: number }) {
+/** Pops up by itself in the browser to offer the app, after `screens` screens have been opened. "Not now" keeps it away for two weeks. */
+export function InstallPopup({ wait = 2500, screens = 1 }: { wait?: number; screens?: number }) {
+  const path = usePathname();
+  const [seen, setSeen] = useState([path]);
+  if (seen.at(-1) !== path) setSeen([...seen, path]);
+  const looked = seen.length >= screens;
   const { ready, done, isApp, phone, install } = useInstall();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -50,10 +55,10 @@ export function InstallPopup({ wait = 2500 }: { wait?: number }) {
     const asked = new URLSearchParams(window.location.search).has("install");
     let later = 0;
     try { if (!asked) later = Number(localStorage.getItem(LATER)) || 0; } catch {}
-    if (Date.now() < later) return;
+    if (Date.now() < later || (!asked && !looked)) return;
     const t = setTimeout(() => setOpen(true), asked ? 400 : wait);
     return () => clearTimeout(t);
-  }, [isApp, phone, wait]);
+  }, [isApp, phone, wait, looked]);
   const close = () => {
     setOpen(false);
     try { localStorage.setItem(LATER, String(Date.now() + 14 * 86400_000)); } catch {}
