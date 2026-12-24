@@ -2,6 +2,7 @@ import "server-only";
 import { getPaymentLink, ignoreMissingApp } from "../db";
 import { offers, people, users, visits, type AppUser, type Offer, type Visit } from "./store";
 import { addDays, clock, dayKey, ukTime, weekday } from "./time";
+import { clearedOn, isCleared, vettingFor, vettingOf } from "./vetting";
 import { mini, type Mini } from "./visits";
 
 // Visits that nobody has yet: what visitors may see of them, and who has offered to go.
@@ -46,11 +47,14 @@ async function stillOpen(list: Visit[]): Promise<Visit[]> {
 
 /** The visits a visitor can offer to take, or null until the offers table exists. */
 export async function openVisitsFor(me: AppUser): Promise<OpenVisit[] | null> {
+  if (!(await isCleared(me.id))) return [];
   const mine = await offerList({ eq: { user_id: me.id } });
   if (!mine) return null;
   const open = await stillOpen(await visits.list({ eq: { status: "requested", staff_id: null }, gte: { starts_at: new Date().toISOString() }, order: ["starts_at", "asc"], limit: 100 }));
   const [ps, diary] = await Promise.all([people.list({ in: { id: [...new Set(open.map((v) => v.person_id))] }, eq: { archived: false } }), visitsOn(daysOf(open), me.id)]);
+  const mayGo = await vettingOf(me.id);
   return open.flatMap((v) => {
+    if (!clearedOn(mayGo, dayOf(v))) return [];
     const person = ps.find((p) => p.id === v.person_id);
     if (!person) return [];
     const clash = clashFor(v, me.id, diary);
@@ -73,7 +77,7 @@ export async function openVisitsFor(me: AppUser): Promise<OpenVisit[] | null> {
 /** One visit, if this visitor may still offer to take it. */
 export async function openVisitFor(me: AppUser, id: string) {
   const visit = await visits.get(id);
-  if (!visit || !(await stillOpen([visit])).length) return null;
+  if (!visit || !(await isCleared(me.id)) || !(await isCleared(me.id, dayOf(visit))) || !(await stillOpen([visit])).length) return null;
   const person = await people.get(visit.person_id);
   if (!person || person.archived) return null;
   return { visit, person, clash: clashFor(visit, me.id, await visitsOn([dayOf(visit)], me.id)) ?? null };
@@ -81,14 +85,15 @@ export async function openVisitFor(me: AppUser, id: string) {
 
 export type Choice = Mini & { note: string; ok: boolean; asked: boolean; offered: boolean };
 
-/** For the office: every visitor, how well each visit suits them, and who has offered. Best first. */
+/** For the office: every approved visitor, how well each visit suits them, and who has offered. Best first. */
 export async function choicesFor(list: Visit[]): Promise<Map<string, Choice[]>> {
   if (!list.length) return new Map();
   const [team, diary, given] = await Promise.all([users.list({ eq: { role: "staff", active: true }, order: ["name", "asc"] }), visitsOn(daysOf(list)), offerList({ in: { visit_id: list.map((v) => v.id) } })]);
+  const checked = await vettingFor(team.map((u) => u.id));
   return new Map(
     list.map((v) => {
       const day = dayOf(v);
-      const row = team.map((u) => {
+      const row = team.filter((u) => clearedOn(checked.get(u.id)!) && clearedOn(checked.get(u.id)!, day)).map((u) => {
         const clash = clashFor(v, u.id, diary);
         const busy = diary.filter((x) => x.staff_id === u.id && x.id !== v.id && x.status !== "cancelled" && dayOf(x) === day).length;
         const offered = !!given?.some((o) => o.visit_id === v.id && o.user_id === u.id);

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { setActive, setPhoto } from "../../../actions";
 import { AppIcon } from "@/components/app/AppIcon";
 import { ActionButton, PhotoButton } from "@/components/app/client";
-import { Avatar, Heading, RatingPill, Top, VisitRow } from "@/components/app/kit";
+import { Avatar, Heading, LinkRow, RatingPill, Top, VisitRow } from "@/components/app/kit";
 import { EditVisitor } from "@/components/app/VisitorForm";
 import { LiquidButton } from "@/components/LiquidButton";
 import { requireUser } from "@/lib/app/auth";
@@ -11,7 +11,8 @@ import { users } from "@/lib/app/store";
 import { dayNames, nowMs } from "@/lib/app/time";
 import { staffStats, viewVisits, visitorsOf, visitsFor } from "@/lib/app/visits";
 import { visits } from "@/lib/app/store";
-import { firstName } from "@/lib/app/words";
+import { missingChecks, vetLabel, vetState, vettingOf } from "@/lib/app/vetting";
+import { firstName, vetChecks } from "@/lib/app/words";
 
 export const metadata: Metadata = { title: "Visitor" };
 
@@ -24,6 +25,8 @@ export default async function VisitorPage({ params }: PageProps<"/connect/visito
   if (me.role === "staff" ? me.id !== id : me.role === "client" && !(await visitorsOf(me)).some((x) => x.id === id)) notFound();
   const stats = await staffStats(id);
   const office = me.role === "office";
+  const vet = await vettingOf(id);
+  const state = vetState(vet);
   const edit = office || me.id === id;
   const day = 86400_000;
   const from = new Date(nowMs() - 2 * day).toISOString();
@@ -39,13 +42,14 @@ export default async function VisitorPage({ params }: PageProps<"/connect/visito
         <section className="mist-navy flex flex-col items-center rounded-[2.2rem] px-5 pb-6 pt-8 text-center">
           {edit ? <PhotoButton save={setPhoto.bind(null, "u", id)}>{face}</PhotoButton> : face}
           <h1 className="mt-4 text-[29px] font-semibold leading-tight">{u.name}</h1>
-          <p className="mb-4 mt-1 text-[15.5px] text-white/80">{u.active ? "AngelCheck visitor" : "Switched off"}</p>
+          <p className="mb-4 mt-1 text-[15.5px] text-white/80">{!u.active ? "Switched off" : state === "approved" ? "AngelCheck visitor" : "Being checked"}</p>
           <RatingPill rating={stats.rating} count={stats.ratings} />
-          {me.role === "client" ? <div className="mt-5"><LiquidButton href={`/connect/book?staff=${id}`}>Ask for {first}</LiquidButton></div> : null}
+          {me.role === "client" && u.active && state === "approved" ? <div className="mt-5"><LiquidButton href={`/connect/book?staff=${id}`}>Ask for {first}</LiquidButton></div> : null}
         </section>
         {office ? (
           <div className="grid grid-cols-2 gap-2.5">{u.phone ? <a href={`tel:${u.phone}`} className="btn btn-white"><AppIcon name="phone" size={19} /> Call</a> : null}<a href={`mailto:${u.email}`} className="btn btn-white"><AppIcon name="mail" size={19} /> Email</a></div>
         ) : null}
+        {office ? <div className="tray"><LinkRow href={`/connect/visitors/${id}/checks`} icon="badge" title="Checks and approval" sub={`${vetLabel[state]}. ${vetChecks.length - missingChecks(vet).length} of ${vetChecks.length} done.`} /></div> : null}
         {about ? <section className="glass rounded-[1.9rem] p-5"><h2 className="text-[18.5px] font-semibold text-navy-900">Hello, I’m {first}</h2><p className="mt-2 whitespace-pre-line text-[16.5px] leading-relaxed text-navy-900/85">{about}</p></section> : me.id === id ? <p className="mist-lime rounded-[1.7rem] p-4 text-[15.5px] text-navy-900">Families love to know who’s coming. Tap Edit and say a little about yourself.</p> : null}
         {checks.length ? (
           <section className="mist-lime rounded-[1.9rem] p-5 text-navy-900">

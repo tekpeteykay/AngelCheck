@@ -5,6 +5,7 @@ import { findPersonData, getPaymentLink, getPlans, type PaymentLink } from "../d
 import type { Plan } from "../pricing";
 import { family, messages, newId, now, people, reads, series, users, visits, type AppUser, type Person, type Series, type Visit } from "./store";
 import { addDays, dayKey, ukTime, weekday } from "./time";
+import { isCleared } from "./vetting";
 import { coverFor, firstName, minutesLabel, type VisitStatus } from "./words";
 
 // Who may see what, and how visits are put together for the screens.
@@ -19,6 +20,7 @@ export type Access = { person: Person; mine: boolean; canBook: boolean };
 export const peopleFor = cache(async (user: AppUser): Promise<Access[]> => {
   if (user.role === "office") return (await people.list({ eq: { archived: false }, order: ["name", "asc"] })).map((person) => ({ person, mine: false, canBook: true }));
   if (user.role === "staff") {
+    if (!(await isCleared(user.id))) return [];
     // A visitor sees someone only around their own visits: two weeks either side.
     const near = await visits.list({ eq: { staff_id: user.id }, gte: { starts_at: iso(Date.now() - 14 * DAY) }, lt: { starts_at: iso(Date.now() + 14 * DAY) } });
     const ids = [...new Set(near.filter((v) => v.status !== "cancelled").map((v) => v.person_id))];
@@ -132,7 +134,7 @@ export async function visitsFor(user: AppUser, range: { from?: number; to?: numb
   };
   const only = range.personId ? { person_id: range.personId } : {};
   if (user.role === "office") return visits.list({ ...when, eq: only });
-  if (user.role === "staff") return visits.list({ ...when, eq: { staff_id: user.id, ...only } });
+  if (user.role === "staff") return (await isCleared(user.id)) ? visits.list({ ...when, eq: { staff_id: user.id, ...only } }) : [];
   const ids = (await peopleFor(user)).map((a) => a.person.id).filter((id) => !range.personId || id === range.personId);
   return visits.list({ ...when, in: { person_id: ids } });
 }
@@ -141,7 +143,8 @@ export async function visitFor(user: AppUser, id: string): Promise<{ visit: Visi
   const visit = await visits.get(id);
   if (!visit) return null;
   if (user.role === "staff") {
-    if (visit.staff_id !== user.id) return null;
+    // Every step of a visit goes through here, so someone who isn't approved can't open or start one.
+    if (visit.staff_id !== user.id || !(await isCleared(user.id))) return null;
     const person = await people.get(visit.person_id);
     return person ? { visit, access: { person, mine: false, canBook: false } } : null;
   }

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { prepare } from "@/lib/app/auth";
-import { users } from "@/lib/app/store";
+import { users, type Vetting } from "@/lib/app/store";
 import { isTeam, teamState, type TeamState } from "@/lib/app/team";
 import { shortDay } from "@/lib/app/time";
-import { checkIdeas, firstName } from "@/lib/app/words";
+import { vetLabel, vetState, vettingFor } from "@/lib/app/vetting";
+import { firstName } from "@/lib/app/words";
 import { listAdminUsers } from "@/lib/db";
 import { AdminList, type ListRow } from "../../_components/AdminList";
 import { InviteForm, MemberEditor } from "../../_components/TeamParts";
@@ -20,6 +21,8 @@ const badge: Record<TeamState, { text: string; tone: "lime" | "navy" | "grey" | 
   off: { text: "Switched off", tone: "red" },
 };
 
+const vetBadge = (v: Vetting) => ({ text: vetLabel[vetState(v)], tone: ({ approved: "lime", sent: "navy", collecting: "grey", lapsed: "red", declined: "red" } as const)[vetState(v)] });
+
 /** Everyone who works for AngelCheck. Visitors and office people use the app; only website logins can open this admin. */
 export default async function Team() {
   const me = await requireAdmin();
@@ -28,6 +31,8 @@ export default async function Team() {
   const [everyone, logins] = await Promise.all([ready ? users.list({ in: { role: ["staff", "office"] }, order: ["name", "asc"] }) : [], listAdminUsers()]);
   const withLogin = new Set(logins.filter((l) => l.active).map((l) => l.email.toLowerCase()));
   const team = everyone.filter((u) => isTeam(u) && !withLogin.has(u.email));
+
+  const vets = await vettingFor(team.map((u) => u.id));
 
   const rows: ListRow[] = team.map((u) => {
     const state = teamState(u);
@@ -38,13 +43,13 @@ export default async function Team() {
       title: u.name || u.email,
       subtitle: `${u.email}${seen}`,
       group: role === "office" ? "Office" : "Visitors",
-      badges: [{ text: role === "office" ? "Office" : "Visitor", tone: "grey" }, badge[state]],
+      badges: [{ text: role === "office" ? "Office" : "Visitor", tone: "grey" }, state === "joined" && role === "staff" ? vetBadge(vets.get(u.id)!) : badge[state]],
       sort: { name: (u.name || u.email).toLowerCase(), newest: -Date.parse(u.created_at) },
       body:
         role === "office" && !owner ? (
           <p className="text-[14px] text-navy-900/75">Only an owner can change office people.</p>
         ) : (
-          <MemberEditor owner={owner} allChecks={checkIdeas} m={{ id: u.id, name: u.name, first: firstName(u.name) || "This person", phone: u.phone ?? "", role, state, checks: u.profile.checks ?? [] }} />
+          <MemberEditor owner={owner} m={{ id: u.id, name: u.name, first: firstName(u.name) || "This person", phone: u.phone ?? "", role, state, vetting: role === "staff" ? { text: vetLabel[vetState(vets.get(u.id)!)], ok: vetState(vets.get(u.id)!) === "approved" } : undefined }} />
         ),
     };
   });

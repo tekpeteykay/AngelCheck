@@ -1,7 +1,8 @@
 import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
-import { appKeys, fillLocal, newId, type AppUser, type Family, type Message, type Notice, type Person, type Visit } from "./store";
+import { appKeys, fillLocal, newId, type AppUser, type Family, type Message, type Notice, type Person, type Vetting, type Visit } from "./store";
+import { blankVetting } from "./vetting";
 import { blankUser } from "./auth";
 import { addDays, dayKey, ukTime } from "./time";
 import { blankPerson, newVisit } from "./visits";
@@ -13,6 +14,8 @@ export async function seedDemo() {
   const user = (role: AppUser["role"], name: string, email: string, more: Partial<AppUser> = {}) => blankUser({ role, name, email, ...more });
   const sarah = user("client", "Sarah Whitlock", "sarah@example.com", { phone: "+44 7700 900123" });
   const daniel = user("client", "Daniel Osei", "daniel@example.com", { phone: "+44 7700 900456" });
+  const checked = (how: string, more = {}) => ({ how, on: addDays(dayKey(), -40), note: "", by: "Grace Office", at: new Date(Date.now() - 40 * 86400_000).toISOString(), ...more });
+  const approved = (u: AppUser, work_until: string | null = null): Vetting => ({ ...blankVetting(u.id), status: "approved", work_until, rev: 1, checks: { identity: checked("Passport"), work: checked("Share code on GOV.UK", work_until ? { until: work_until } : {}), dbs: checked("Enhanced"), references: checked("By phone"), training: checked("With us") }, log: [{ at: checked("").at, by: "Grace Office", what: "Approved" }] });
   const checks = ["ID checked", "DBS checked", "References checked", "Safeguarding trained"];
   const amara = user("staff", "Amara Bello", "amara@example.com", {
     phone: "+44 7700 900201",
@@ -75,6 +78,7 @@ export async function seedDemo() {
   const shared: Family = { id: newId(), person_id: margaret.id, email: "james@example.com", name: "James (brother)", can_book: false, created_at: minsAgo(5000) };
   await fillLocal({
     app_users: [sarah, daniel, amara, tom, priya, office],
+    app_vetting: [approved(amara), approved(tom), approved(priya, addDays(dayKey(), 20))],
     app_people: [margaret, george, robert],
     app_family: [shared],
     app_visits: all,

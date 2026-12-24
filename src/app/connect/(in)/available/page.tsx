@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AvailableVisit } from "@/components/app/AvailableVisit";
 import { Live } from "@/components/app/client";
 import { Empty, Heading, Top } from "@/components/app/kit";
 import { requireUser } from "@/lib/app/auth";
 import { openVisitsFor } from "@/lib/app/offers";
+import { isCleared } from "@/lib/app/vetting";
 import { clock, longDay } from "@/lib/app/time";
 
 export const metadata: Metadata = { title: "Available visits" };
 
 export default async function Available() {
   const me = await requireUser("staff");
+  if (!(await isCleared(me.id))) redirect("/connect");
   const list = await openVisitsFor(me);
   const show = (part: NonNullable<typeof list>) => <div className="space-y-3">{part.map((v) => <AvailableVisit key={v.id} v={v} day={longDay(v.starts_at)} time={clock(v.starts_at)} />)}</div>;
   const waiting = list?.filter((v) => v.offered) ?? [];

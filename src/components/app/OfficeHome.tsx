@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { choicesFor } from "@/lib/app/offers";
 import { appKeys, people, users, visits, type AppUser } from "@/lib/app/store";
-import { addDays, clock, dayKey, friendlyDay, ukTime, nowMs } from "@/lib/app/time";
+import { addDays, clock, dayKey, friendlyDay, longDay, ukTime, nowMs } from "@/lib/app/time";
 import { viewVisits } from "@/lib/app/visits";
-import { liveStatuses, minutesLabel } from "@/lib/app/words";
+import { clearedOn, missingChecks, vettingFor } from "@/lib/app/vetting";
+import { firstName, liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
@@ -34,6 +35,16 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   const late = day.filter((v) => v.late);
   const live = day.filter((v) => liveStatuses.includes(v.status));
   const done = day.filter((v) => v.status === "finished").length;
+  // Visitors who need the office: waiting to be checked, running out of right to work, or holding visits without approval.
+  const vets = await vettingFor(staff.map((u) => u.id));
+  const ahead = await visits.list({ in: { staff_id: staff.map((u) => u.id), status: ["confirmed", "on_way", "arrived"] }, gte: { starts_at: from } });
+  const team = staff.map((u) => ({ u, v: vets.get(u.id)!, first: firstName(u.name) }));
+  const unchecked = team.flatMap((p) => {
+    const n = ahead.filter((x) => x.staff_id === p.u.id && (!clearedOn(p.v) || !clearedOn(p.v, dayKey(x.starts_at)))).length;
+    return n ? [{ ...p, n }] : [];
+  });
+  const soon = team.filter((p) => p.v.status === "approved" && p.v.work_until && p.v.work_until <= addDays(today, 28));
+  const toVet = team.filter((p) => p.v.status === "sent" || p.v.status === "collecting").sort((a, b) => Number(b.v.status === "sent") - Number(a.v.status === "sent"));
   const stats: [string, number, string, AppIconName][] = [
     ["Visits today", day.length, "/connect/visits", "diary"],
     ["Done", done, "/connect/visits", "heartCheck"],
@@ -45,10 +56,12 @@ export async function OfficeHome({ me }: { me: AppUser }) {
       <Live every={15} />
       <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
       <div className="cx-in space-y-7">
-        {[...urgent, ...late].length ? (
+        {[...urgent, ...late, ...unchecked, ...soon].length ? (
           <section className="space-y-2">
             {urgent.map((v) => <Alert key={v.id} href={`/connect/visits/${v.id}`} title={v.status === "no_answer" ? `No answer: ${v.person.name}` : `Concern: ${v.person.name}`} text={`${v.staff?.first ?? "Visitor"}, ${clock(v.starts_at)}. Tap to read.`} />)}
             {late.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Running late: ${v.person.name}`} text={`Due at ${clock(v.starts_at)}. ${v.staff ? `Check with ${v.staff.first}.` : "Nobody is assigned."}`} />)}
+            {unchecked.map((p) => <Alert key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} title={`${p.first} has ${p.n} ${p.n === 1 ? "visit" : "visits"} but isn’t approved`} text="Finish their checks, or give the visits to someone else." />)}
+            {soon.map((p) => <Alert key={p.u.id} soft href={`/connect/visitors/${p.u.id}/checks`} title={`Check ${p.first}’s right to work again`} text={p.v.work_until! < today ? "It has run out. They can’t take visits." : `It runs out after ${longDay(p.v.work_until!)}.`} />)}
           </section>
         ) : null}
 
@@ -99,6 +112,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             </div>
           </section>
         ) : null}
+        {toVet.length ? <section><Heading>New visitors</Heading><div className="tray space-y-2">{toVet.slice(0, 6).map((p) => <LinkRow key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} icon="badge" title={p.u.name || p.u.email} sub={p.v.status === "sent" ? `Ready to check. ${vetChecks.length - missingChecks(p.v).length} of ${vetChecks.length} done.` : "Waiting for their details"} />)}</div></section> : null}
         {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
         {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
         <section>
