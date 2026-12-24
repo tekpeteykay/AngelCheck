@@ -9,6 +9,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { EmergencyBanner, ScopeNote } from "@/components/Notices";
 import { Rich, plain } from "@/components/Rich";
 import { ArrowCircle, Container, Cta, IconBadge, Tag } from "@/components/ui";
+import { alternatePhotos, cardPhoto } from "@/lib/service-cards";
 import { getCms, getContent } from "@/lib/cms";
 import { defaults } from "@/lib/cms/defaults";
 import { getPlans } from "@/lib/db";
@@ -38,7 +39,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
   const on = (k: string) => !cms.hidden[`serviceDetail.${k}`];
   const plans = await getPlans();
   const oneOff = plans.filter((p) => p.kind === "one-off" && !p.id.startsWith("welfare") && p.active);
-  const others = c.shared.services.filter((x) => x !== s).slice(0, Math.max(0, c.serviceDetail.others.count ?? 3));
+  const others = alternatePhotos(c.shared.services.filter((x) => x !== s), c.serviceDetail.others.count ?? 3);
   // Tells Google what this service is and where it's offered.
   const jsonLd = {
     "@context": "https://schema.org",
@@ -148,7 +149,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               {others.map((o, n) => (
                 <Link key={n} href={o.href || "/services"} className="group relative block aspect-[16/11] overflow-hidden rounded-[1.5rem] bg-navy-800">
-                  {o.image ? <Media src={o.image} alt={o.imageAlt} sizes="33vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
+                  {cardPhoto(o).src ? <Media {...cardPhoto(o)} sizes="33vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
                   <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 to-transparent" />
                   <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 text-white">
                     <span className="text-[18px] font-medium">{o.title}</span>

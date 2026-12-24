@@ -120,6 +120,9 @@ export type Service = {
   icon: string;
   image: string;
   imageAlt: string;
+  /** Photo for the card grids, where rows of uniforms look repetitive. Empty uses `image`. */
+  cardImage?: string;
+  cardImageAlt?: string;
   tag: string;
   points?: string[];
 };
@@ -157,6 +160,8 @@ export const services: Service[] = [
     icon: "teacup",
     image: "/images/neighbourhood-walk.jpg",
     imageAlt: "An AngelCheck visitor walking arm in arm with an older man through his neighbourhood",
+    cardImage: "/images/smiling-client-at-home.jpg",
+    cardImageAlt: "An older man smiling on his sofa at home",
     tag: "Connection",
     points: [
       "A cup of tea and a proper conversation",
@@ -191,6 +196,8 @@ export const services: Service[] = [
     icon: "keyhouse",
     image: "/images/independent-living-support.jpg",
     imageAlt: "An AngelCheck visitor keeping an older man company as he prepares vegetables in his kitchen",
+    cardImage: "/images/cooking-at-home.jpg",
+    cardImageAlt: "A woman smiling as she cooks in her own kitchen",
     tag: "Everyday routines",
     points: [
       "Help keeping everyday routines on track",
@@ -225,6 +232,8 @@ export const services: Service[] = [
     icon: "blocks",
     image: "/images/corporate-and-institutional-wellbeing.jpg",
     imageAlt: "An AngelCheck team member talking with partners around a meeting table",
+    cardImage: "/images/community-hands-together.jpg",
+    cardImageAlt: "A diverse group of people joining hands over a table",
     tag: "Partnerships",
   },
 ];

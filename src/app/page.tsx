@@ -13,6 +13,7 @@ import { FilmPlayer } from "@/components/FilmPlayer";
 import { EmergencyBanner } from "@/components/Notices";
 import { Rich } from "@/components/Rich";
 import { ArrowCircle, Container, Cta, IconBadge, SectionHeading, Tag } from "@/components/ui";
+import { cardPhoto } from "@/lib/service-cards";
 import { getCms, pageMeta } from "@/lib/cms";
 import { fill } from "@/lib/cms/merge";
 import { publicPricing } from "@/lib/public-data";
@@ -161,7 +162,7 @@ export default async function HomePage() {
               {c.shared.services.map((s, n) => (
                 <Reveal key={s.slug + n} delay={(n % 3) * 120}>
                   <Link href={s.href || "/services"} className="group relative block aspect-[4/5] overflow-hidden rounded-[1.6rem] bg-navy-800">
-                    {s.image ? <Media tall src={s.image} alt={s.imageAlt} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
+                    {cardPhoto(s).src ? <Media tall {...cardPhoto(s)} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" /> : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent" />
                     <span className="absolute left-5 top-5">
                       <IconBadge name={s.icon as IconName} />

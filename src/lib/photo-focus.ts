@@ -16,6 +16,10 @@ const focus: Record<string, { wide: string; tall: string }> = {
   "/images/compassionate-home-care-visit.jpg": { wide: "50% 25%", tall: "50% 50%" },
   "/images/trust-and-safeguarding.jpg": { wide: "5% 20%", tall: "15% 50%" },
   "/images/staff-careers.jpg": { wide: "45% 0%", tall: "45% 50%" },
+  "/images/friends-laughing-together.jpg": { wide: "48% 50%", tall: "50% 50%" },
+  "/images/smiling-client-at-home.jpg": { wide: "40% 30%", tall: "42% 50%" },
+  "/images/cooking-at-home.jpg": { wide: "50% 55%", tall: "50% 75%" },
+  "/images/community-hands-together.jpg": { wide: "40% 60%", tall: "45% 50%" },
   "/images/careers-team.jpg": { wide: "50% 0%", tall: "50% 0%" },
 };
 
