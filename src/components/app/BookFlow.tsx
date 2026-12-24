@@ -11,6 +11,7 @@ import { minutesLabel, taskIdeas } from "@/lib/app/words";
 import { clearDraft, readDraft, writeDraft } from "../forms/draft";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
+import { CameraChoice } from "./Camera";
 import { Btn, Chips, MainButton, Outside, useAct, useToast } from "./client";
 import { Avatar, Cover } from "./kit";
 import { TimePicker } from "./TimePicker";
@@ -18,17 +19,19 @@ import { DayPicker } from "./WeekStrip";
 
 export type Offer = { id: string; kind: PlanKind; name: string; summary: string; allowance: string; minutes: number; price: number; after: { price: number; months: number } | null; days: number; everyWeeks: number; weekdays: boolean; best: boolean };
 type Plan = { token: string; name: string; minutes: number; left: number; total: number };
-type Props = { draft: string; office: boolean; people: (Mini & { town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
+type Props = { draft: string; office: boolean; camera: boolean; people: (Mini & { me: boolean; town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
 
 const pounds = (p: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: p % 100 ? 2 : 0 }).format(p / 100);
 const shots = ["/images/smiling-client-at-home.jpg", "/images/regular-wellbeing-check.jpg", "/images/friends-laughing-together.jpg", "/images/neighbourhood-walk.jpg"];
-const steps = ["who", "what", "when", "extras", "check"] as const;
-type Step = (typeof steps)[number];
+const allSteps = ["who", "what", "when", "extras", "camera", "check"] as const;
+type Step = (typeof allSteps)[number];
 
-type Kept = { who: string; regular: boolean; offerId: string; token: string; minutes: number; date: string; time: string; days: number[]; tasks: string[]; ask: string; staff: string };
+type Kept = { who: string; regular: boolean; offerId: string; token: string; minutes: number; date: string; time: string; days: number[]; tasks: string[]; ask: string; staff: string; camera?: "" | "yes" | "no" };
 
-export function BookFlow({ draft, office, people, offers, plans, visitors, start, pay }: Props) {
+export function BookFlow({ draft, office, camera: filming, people, offers, plans, visitors, start, pay }: Props) {
   const router = useRouter();
+  // The camera question is there only while the office has cameras switched on.
+  const steps = allSteps.filter((s) => s !== "camera" || filming);
   const { busy, act } = useAct();
   const toast = useToast();
   const tomorrow = addDays(dayKey(), 1);
@@ -46,6 +49,7 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
   const [tasks, setTasks] = useState<string[]>([]);
   const [ask, setAsk] = useState("");
   const [staff, setStaff] = useState(start.staff);
+  const [camera, setCamera] = useState<"" | "yes" | "no">("");
   const [agreed, setAgreed] = useState(false);
   const [find, setFind] = useState("");
 
@@ -82,7 +86,9 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
     setTasks(k.tasks);
     setAsk(k.ask);
     setStaff(start.staff || (visitors.some((v) => v.id === k.staff) ? k.staff : ""));
-    setStep(late || start.day ? "when" : (d.step as Step));
+    setCamera(k.camera ?? "");
+    const at = filming && d.step === "check" && !k.camera ? "camera" : !filming && d.step === "camera" ? "extras" : (d.step as Step);
+    setStep(late || start.day ? "when" : at);
     /* eslint-enable react-hooks/set-state-in-effect */
     toast("Welcome back. We kept your choices.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,8 +97,8 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
     // The first run is the empty page, which must not replace what was kept.
     if (!ready2save.current) { ready2save.current = true; return; }
     if (step === "who" || (step === "what" && !office)) return;
-    writeDraft(draft, step, { all: JSON.stringify({ who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff } satisfies Kept) });
-  }, [draft, office, step, who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff]);
+    writeDraft(draft, step, { all: JSON.stringify({ who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff, camera } satisfies Kept) });
+  }, [draft, office, step, who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff, camera]);
 
   const back = () => {
     const i = steps.indexOf(step);
@@ -110,23 +116,24 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
     if (offer.days === 1) return setDays([d]);
     setDays(days.includes(d) ? days.filter((x) => x !== d) : days.length < offer.days ? [...days, d].sort() : days);
   };
-  const send = () => act(() => book({ personId: who, planId: offerId || undefined, planToken: token || undefined, date: firstDay, time, days, tasks, ask, staffId: staff || undefined, agreed, minutes }), () => clearDraft(draft));
+  const send = () => act(() => book({ personId: who, planId: offerId || undefined, planToken: token || undefined, date: firstDay, time, days, tasks, ask, staffId: staff || undefined, agreed, minutes, camera: filming && camera ? camera === "yes" : undefined }), () => clearDraft(draft));
 
   const titles: Record<Step, string> = {
     who: "Who is the visit for?",
     what: "What would you like?",
     when: isPlan ? "Which days suit best?" : "When shall we come?",
     extras: `What would ${person?.first ?? "they"} enjoy?`,
+    camera: "Would you like the visitor to wear a camera?",
     check: "Does this look right?",
   };
-  const ready = step === "when" ? !!time && daysLeft === 0 : true;
+  const ready = step === "when" ? !!time && daysLeft === 0 : step === "camera" ? !!camera : true;
   const chosen = visitors.find((v) => v.id === staff);
 
   return (
     <main className="cx-top min-h-svh px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+8rem)]">
       <header className="flex items-center gap-3">
         <button type="button" onClick={back} aria-label="Back" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="chevronLeft" size={22} /></button>
-        <div role="img" aria-label={`Step ${steps.indexOf(step) + 1} of 5`} className="flex flex-1 gap-1.5">
+        <div role="img" aria-label={`Step ${steps.indexOf(step) + 1} of ${steps.length}`} className="flex flex-1 gap-1.5">
           {steps.map((s, i) => <span key={s} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= steps.indexOf(step) ? "bg-navy-800" : "bg-navy-900/12")} />)}
         </div>
         <Link href="/connect" aria-label="Close" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="close" size={20} /></Link>
@@ -242,6 +249,8 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
           </div>
         ) : null}
 
+        {step === "camera" && person ? <CameraChoice first={person.first} me={person.me} office={office} value={camera} onChange={setCamera} /> : null}
+
         {step === "check" && person ? (
           <div className="space-y-4">
             <div className="glass rounded-[2rem] p-5">
@@ -255,6 +264,7 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
                 {isPlan ? <Line k="Then" v={`${days.length === 5 ? "Every weekday" : days.map((d) => dayNames[d - 1]).join(" and ")}${offer.everyWeeks > 1 ? `, every ${offer.everyWeeks} weeks` : ""}`} /> : null}
                 <Line k="Things to do" v={tasks.length ? tasks.join(", ") : "Nothing special"} change={() => setStep("extras")} />
                 {ask ? <Line k="Your note" v={ask} change={() => setStep("extras")} /> : null}
+                {filming && camera ? <Line k="Body camera" v={camera === "no" ? "No" : person.me ? "Yes, and we’ll ask you at the door" : `Yes, if ${person.first} is happy with it at the door`} change={() => setStep("camera")} /> : null}
                 {chosen ? <Line k="You asked for" v={chosen.first} change={() => setStep("extras")} /> : null}
                 {offer && !office ? <Line k="Price" v={isPlan ? `${pounds(offer.price)} every 4 weeks` : pounds(offer.price)} strong /> : null}
                 {plan ? <Line k="Price" v="Part of your plan" strong /> : null}
@@ -280,7 +290,7 @@ export function BookFlow({ draft, office, people, offers, plans, visitors, start
               <MainButton busy={busy} disabled={!!offer && !office && !agreed} onClick={send}>{offer && !office && pay === "now" ? `Book and pay ${pounds(offer.price)}` : "Book it"}</MainButton>
             ) : (
               <Btn className="w-full" disabled={!ready} onClick={() => setStep(steps[steps.indexOf(step) + 1])}>
-                {step === "when" && daysLeft > 0 ? `Pick ${daysLeft} more ${daysLeft === 1 ? "day" : "days"}` : step === "when" && !time ? "Pick a time" : step === "extras" && !tasks.length && !ask && !staff ? "Skip this" : "Next"}
+                {step === "when" && daysLeft > 0 ? `Pick ${daysLeft} more ${daysLeft === 1 ? "day" : "days"}` : step === "when" && !time ? "Pick a time" : step === "camera" && !camera ? "Pick one" : step === "extras" && !tasks.length && !ask && !staff ? "Skip this" : "Next"}
               </Btn>
             )}
           </div>

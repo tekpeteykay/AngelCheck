@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cameraJobs } from "@/lib/app/camera";
 import { choicesFor } from "@/lib/app/offers";
 import { appKeys, people, users, visits, type AppUser } from "@/lib/app/store";
 import { addDays, clock, dayKey, friendlyDay, longDay, ukTime, nowMs } from "@/lib/app/time";
@@ -45,6 +46,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   });
   const soon = team.filter((p) => p.v.status === "approved" && p.v.work_until && p.v.work_until <= addDays(today, 28));
   const toVet = team.filter((p) => p.v.status === "sent" || p.v.status === "collecting").sort((a, b) => Number(b.v.status === "sent") - Number(a.v.status === "sent"));
+  const filmed = await cameraJobs();
   const stats: [string, number, string, AppIconName][] = [
     ["Visits today", day.length, "/connect/visits", "diary"],
     ["Done", done, "/connect/visits", "heartCheck"],
@@ -56,12 +58,14 @@ export async function OfficeHome({ me }: { me: AppUser }) {
       <Live every={15} />
       <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
       <div className="cx-in space-y-7">
-        {[...urgent, ...late, ...unchecked, ...soon].length ? (
+        {[...urgent, ...late, ...unchecked, ...soon, ...filmed.asked, ...filmed.due].length ? (
           <section className="space-y-2">
             {urgent.map((v) => <Alert key={v.id} href={`/connect/visits/${v.id}`} title={v.status === "no_answer" ? `No answer: ${v.person.name}` : `Concern: ${v.person.name}`} text={`${v.staff?.first ?? "Visitor"}, ${clock(v.starts_at)}. Tap to read.`} />)}
             {late.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Running late: ${v.person.name}`} text={`Due at ${clock(v.starts_at)}. ${v.staff ? `Check with ${v.staff.first}.` : "Nobody is assigned."}`} />)}
             {unchecked.map((p) => <Alert key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} title={`${p.first} has ${p.n} ${p.n === 1 ? "visit" : "visits"} but isn’t approved`} text="Finish their checks, or give the visits to someone else." />)}
             {soon.map((p) => <Alert key={p.u.id} soft href={`/connect/visitors/${p.u.id}/checks`} title={`Check ${p.first}’s right to work again`} text={p.v.work_until! < today ? "It has run out. They can’t take visits." : `It runs out after ${longDay(p.v.work_until!)}.`} />)}
+            {filmed.asked.length ? <Alert soft href="/connect/cameras" title={filmed.asked.length === 1 ? "A question about a recording" : `${filmed.asked.length} questions about recordings`} text="Tap to read and answer." /> : null}
+            {filmed.due.length ? <Alert soft href="/connect/cameras" title={filmed.due.length === 1 ? "A recording to delete" : `${filmed.due.length} recordings to delete`} text="The day to delete it has come." /> : null}
           </section>
         ) : null}
 

@@ -12,6 +12,7 @@ import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
 import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
 import { extraChecks, firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
+import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
 import { isCleared } from "@/lib/app/vetting";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
@@ -333,7 +334,7 @@ export async function uninvite(id: string): Promise<Result> {
 }
 
 // ---------- booking ----------
-export type Booking = { personId: string; planId?: string; planToken?: string; date: string; time: string; days: number[]; tasks: string[]; ask: string; staffId?: string; agreed: boolean; minutes?: number };
+export type Booking = { personId: string; planId?: string; planToken?: string; date: string; time: string; days: number[]; tasks: string[]; ask: string; staffId?: string; agreed: boolean; minutes?: number; camera?: boolean };
 
 export async function book(b: Booking): Promise<Result> {
   const me = await requireUser("client", "office");
@@ -359,6 +360,7 @@ export async function book(b: Booking): Promise<Result> {
   // 1. The office books on someone's behalf. Payment is arranged by the team.
   if (me.role === "office") {
     const v = await visits.insert(newVisit({ ...base, minutes: [30, 60, 90, 120].includes(Number(b.minutes)) ? Number(b.minutes) : 60 }));
+    await wishAtBooking(b.camera, v, me);
     await notify(await followers(person), { title: `A visit is booked for ${who}`, body: `${friendlyTime(starts_at)}. We’ll tell you who is coming.`, url: visitUrl(v), icon: "calendarHeart", email: "quiet" });
     refresh();
     return { ok: true, go: visitUrl(v) };
@@ -371,7 +373,8 @@ export async function book(b: Booking): Promise<Result> {
     if (!plan || plan.status !== "paid") return no("We couldn’t use your plan. Please check your payment under You.");
     if (plan.left < 1) return no(`You’ve used all ${plan.total} visits in your plan for that 4-week period. You can book a one-off visit instead.`);
     const v = await visits.insert(newVisit({ ...base, minutes: plan.minutes, pay_token: plan.token }));
-    await notifyOffice({ title: "New visit to arrange", body: `${person.name}, ${friendlyTime(starts_at)}. Part of a plan.`, url: visitUrl(v), icon: "calendarHeart", email: "daily", visitAt: starts_at });
+    const filmed = await wishAtBooking(b.camera, v, me);
+    await notifyOffice({ title: "New visit to arrange", body: `${person.name}, ${friendlyTime(starts_at)}. Part of a plan.${filmed ? " Body camera wanted." : ""}`, url: visitUrl(v), icon: "calendarHeart", email: "daily", visitAt: starts_at });
     refresh();
     return { ok: true, go: `${visitUrl(v)}?new=1` };
   }
@@ -411,16 +414,19 @@ export async function book(b: Booking): Promise<Result> {
   const link = await createPaymentLink({ enquiry_id: enquiry.id, plan_id: plan.id, customer_email: me.email, customer_name: me.name, founding_offer: founding });
 
   let back = "/connect/visits";
+  let filmed = false;
   if (isPlan) {
     let first = b.date;
     while (!days.includes(weekday(first))) first = addDays(first, 1);
-    await series.insert({ id: newId(), person_id: person.id, booked_by: me.id, plan_id: plan.id, pay_token: link.token, days, time: b.time, every_weeks: rhythm!.everyWeeks, starts_on: first, minutes: spec!.minutes, want_staff_id, tasks, ask, paused: false, filled_to: null, created_at: now() });
+    const s = await series.insert({ id: newId(), person_id: person.id, booked_by: me.id, plan_id: plan.id, pay_token: link.token, days, time: b.time, every_weeks: rhythm!.everyWeeks, starts_on: first, minutes: spec!.minutes, want_staff_id, tasks, ask, paused: false, filled_to: null, created_at: now() });
+    filmed = await wishAtBooking(b.camera, s, me, true);
     back = `/connect/family/${person.id}`;
   } else {
     const v = await visits.insert(newVisit({ ...base, minutes: planMinutes(plan), plan_id: plan.id, pay_token: link.token }));
+    filmed = await wishAtBooking(b.camera, v, me);
     back = visitUrl(v);
   }
-  await notifyOffice({ title: isPlan ? "New plan booked" : "New visit booked", body: `${person.name}: ${plan.name}, from ${friendlyTime(starts_at)}.`, url: back, icon: "calendarHeart" });
+  await notifyOffice({ title: isPlan ? "New plan booked" : "New visit booked", body: `${person.name}: ${plan.name}, from ${friendlyTime(starts_at)}.${filmed ? " Body camera wanted." : ""}`, url: back, icon: "calendarHeart" });
   refresh();
   if (stripe()) {
     try {
@@ -650,6 +656,7 @@ export async function finishVisit(id: string, u: { mood: string; note: string; p
   const check = (await appSettings()).checkUpdates || concern;
   const saved = await visits.update(id, { ...step(c.v, "finished"), update: { mood: u.mood, note, photos, private_note, concern }, update_ok_at: check ? null : now() }, { eq: { status: "arrived" } });
   if (!saved) return no("This visit has already been finished.");
+  await cameraIsOff(id, c.me);
   const who = firstName(c.person.name);
   await notify(await followers(c.person), check ? { title: `${who}’s visit has finished`, body: "We’ll send the full update soon.", url: visitUrl(c.v), icon: "heartCheck", tag: c.v.id } : { title: `${who}’s visit update is ready`, body: `See how the visit with ${firstName(c.me.name)} went.`, url: visitUrl(c.v), icon: "heartCheck", email: "quiet", tag: c.v.id });
   if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes" });
@@ -663,6 +670,7 @@ export async function noAnswer(id: string, note: string): Promise<Result> {
   if (!c) return no("This isn’t one of your visits.");
   const text = cleanMultiline(note, 600);
   if (!(await visits.update(id, { ...step(c.v, "no_answer"), update: { mood: "", note: "", photos: [], private_note: text, concern: true } }, { in: { status: ["confirmed", "on_way", "arrived"] } }))) return no("This visit has already moved on.");
+  await cameraIsOff(id, c.me);
   await notifyOffice({ title: `No answer at ${c.person.name}’s door`, body: `${c.me.name} couldn’t reach them. Please act on this now.${text ? ` “${text}”` : ""}`, url: visitUrl(c.v), icon: "alert", email: "yes" });
   await notify(await followers(c.person), { title: `No answer at ${firstName(c.person.name)}’s door yet`, body: "Our team is looking into it and will be in touch with you.", url: visitUrl(c.v), icon: "door", email: "yes", tag: c.v.id });
   refresh();

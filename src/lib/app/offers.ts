@@ -1,5 +1,6 @@
 import "server-only";
 import { getPaymentLink, ignoreMissingApp } from "../db";
+import { wantingCamera } from "./camera";
 import { offers, people, users, visits, type AppUser, type Offer, type Visit } from "./store";
 import { addDays, clock, dayKey, ukTime, weekday } from "./time";
 import { clearedOn, isCleared, vettingFor, vettingOf } from "./vetting";
@@ -17,6 +18,8 @@ export type OpenVisit = {
   /** The family wrote something as well. It can name people, so it waits until the visit is theirs. */
   hasNote: boolean;
   wanted: boolean;
+  /** The family would like the visitor to wear a body camera. */
+  camera: boolean;
   offered: boolean;
   /** Why they can't go, such as another visit at the same time. */
   clash: string | null;
@@ -52,6 +55,7 @@ export async function openVisitsFor(me: AppUser): Promise<OpenVisit[] | null> {
   if (!mine) return null;
   const open = await stillOpen(await visits.list({ eq: { status: "requested", staff_id: null }, gte: { starts_at: new Date().toISOString() }, order: ["starts_at", "asc"], limit: 100 }));
   const [ps, diary] = await Promise.all([people.list({ in: { id: [...new Set(open.map((v) => v.person_id))] }, eq: { archived: false } }), visitsOn(daysOf(open), me.id)]);
+  const filmed = await wantingCamera(open);
   const mayGo = await vettingOf(me.id);
   return open.flatMap((v) => {
     if (!clearedOn(mayGo, dayOf(v))) return [];
@@ -67,6 +71,7 @@ export async function openVisitsFor(me: AppUser): Promise<OpenVisit[] | null> {
         tasks: v.tasks.map((t) => t.label),
         hasNote: !!v.ask,
         wanted: v.want_staff_id === me.id,
+        camera: filmed.has(v.id),
         offered: mine.some((o) => o.visit_id === v.id),
         clash: clash ? `You have a visit at ${clock(clash.starts_at)} that day` : null,
       },

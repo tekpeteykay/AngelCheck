@@ -3,14 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppIcon } from "@/components/app/AppIcon";
 import { Live, Outside, YourTime } from "@/components/app/client";
+import { FamilyCameraCard, OfficeCameraCard, StaffCamera } from "@/components/app/Camera";
 import { ClientVisitButtons, PayButton, RateVisit } from "@/components/app/ClientVisit";
 import { Avatar, Cover, Fact, photoUrl, Stars, Status, StepBars, Timeline } from "@/components/app/kit";
 import { AssignVisitor, CheckUpdate, Offers } from "@/components/app/OfficeVisit";
 import { PushCard } from "@/components/app/PushToggle";
 import { StaffVisit } from "@/components/app/StaffVisit";
 import { requireUser } from "@/lib/app/auth";
+import { answerBy, cameraJobs, cameraOf, familyView, isOn } from "@/lib/app/camera";
 import { choicesFor } from "@/lib/app/offers";
-import { appKeys, users, type Person, type Visit } from "@/lib/app/store";
+import { appKeys, cameraSettings, users, type Camera, type CameraSettings, type Person, type Visit } from "@/lib/app/store";
 import { addDays, clock, dayKey, longDay } from "@/lib/app/time";
 import { viewVisits, visitFor } from "@/lib/app/visits";
 import { firstName, liveStatuses, minutesLabel, moodLabel } from "@/lib/app/words";
@@ -29,11 +31,14 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   const { person } = access;
   const live = liveStatuses.includes(v.status);
   const open = v.status === "requested" || v.status === "confirmed";
+  const [filming, cam] = await Promise.all([cameraSettings(), cameraOf(visit)]);
+  // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
+  const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
   const doneTasks = v.tasks.filter((t) => t.done_at).length;
 
   return (
     <main className="cx-page !px-0">
-      {me.role !== "staff" ? <Live every={live ? 8 : 30} /> : null}
+      {me.role !== "staff" ? <Live every={live ? 8 : 30} /> : v.status === "arrived" && showCamera ? <Live every={10} /> : null}
       <div className="melt flex min-h-[23rem] flex-col justify-between !rounded-t-none rounded-b-[2.4rem] px-[1.15rem] pb-6" style={{ "--melt": "36%" } as React.CSSProperties}>
         <Cover src={v.cover} priority />
         <div className="cx-top flex items-center justify-between">
@@ -60,7 +65,8 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           </div>
         ) : null}
 
-        {me.role === "staff" ? <StaffVisit v={v} today={dayKey(v.starts_at) === dayKey()} phone={me.phone} /> : null}
+        {me.role === "staff" && showCamera && (open || live) ? <StaffCamera id={v.id} first={v.person.first} here={v.status === "arrived"} c={{ wanted: cam.wanted && (filming.on || isOn(cam)), said: cam.said, on: isOn(cam), spans: cam.spans }} cameras={filming.cameras} /> : null}
+        {me.role === "staff" ? <StaffVisit v={v} today={dayKey(v.starts_at) === dayKey()} phone={me.phone} cameraOn={isOn(cam)} /> : null}
         {me.role === "office" ? <OfficePart visit={visit} person={person} /> : null}
 
         {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-navy-900/75">This visit was cancelled{visit.cancel_reason && me.role !== "staff" ? `: “${visit.cancel_reason}”` : ""}.{v.payment === "paid" ? " Our team will be in touch about your payment." : ""}</p></Card> : null}
@@ -96,6 +102,11 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
             </ul>
           </Card>
         ) : null}
+
+        {me.role !== "staff" && showCamera ? (
+          <FamilyCameraCard id={v.id} first={v.person.first} me={v.person.me} repeats={v.repeats} live={v.status === "arrived"} canChange={access.canBook && (open || live) && (filming.on || cam.wanted)} over={!open && !live} office={me.role === "office"} c={familyView(cam, me)} />
+        ) : null}
+        {me.role === "office" && cam.spans.length ? <Recording cam={cam} settings={filming} first={v.person.first} /> : null}
 
         {v.staff && me.role !== "staff" ? (
           <Link href={`/connect/visitors/${v.staff.id}`} className="glass tap flex items-center gap-4 rounded-[1.9rem] p-4">
@@ -166,6 +177,12 @@ function StaffFacts({ person, visit }: { person: Person; visit: Visit }) {
       {today && person.emergency_phone ? <Fact icon="phone" label={`Emergency contact${person.emergency_name ? `: ${person.emergency_name}` : ""}`}><a href={`tel:${person.emergency_phone}`} className="font-semibold underline">{person.emergency_phone}</a></Fact> : null}
     </>
   );
+}
+
+async function Recording({ cam, settings, first }: { cam: Camera; settings: CameraSettings; first: string }) {
+  const names = await users.list({ in: { id: [...new Set([cam.worn_by, ...cam.asks.map((a) => a.by)].filter((x): x is string => !!x))] } });
+  const name = (id: string | null) => names.find((u) => u.id === id)?.name ?? "Someone who has left";
+  return <OfficeCameraCard id={cam.id} first={first} on={isOn(cam)} o={{ camera: cam.camera, wornBy: name(cam.worn_by), deleteOn: cam.delete_on!, deletedAt: cam.deleted_at, due: (await cameraJobs([cam])).due.length > 0, asks: cam.asks.map((a) => ({ ...a, who: name(a.by), until: answerBy(a.at) })), log: cam.log, hasLink: !!settings.url }} />;
 }
 
 async function OfficePart({ visit, person }: { visit: Visit; person: Person }) {
