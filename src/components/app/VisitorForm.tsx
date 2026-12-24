@@ -4,7 +4,7 @@ import { useState } from "react";
 import { saveVisitor } from "@/app/connect/actions";
 import type { Profile } from "@/lib/app/store";
 import { dayNames } from "@/lib/app/time";
-import { checkIdeas } from "@/lib/app/words";
+import { extraChecks } from "@/lib/app/words";
 import { AppIcon } from "./AppIcon";
 import { ActForm, Field, FormChips, Sheet } from "./client";
 
@@ -25,7 +25,7 @@ export function VisitorForm({ user, office, onDone }: { user?: { id: string; nam
         <Field name="interests" label="Enjoys" placeholder="Baking, crosswords, gardening" defaultValue={p.interests?.join(", ")} hint="Put a comma between each one." />
         <Field name="languages" label="Speaks" placeholder="English, Punjabi" defaultValue={p.languages?.join(", ")} />
         <div><p className="mb-2 px-1 text-[14.5px] font-semibold text-navy-900">Usually works</p><FormChips many name="days" options={dayNames.map((d, i) => ({ value: String(i + 1), label: d.slice(0, 3) }))} initial={(p.days ?? []).map(String)} /></div>
-        {office ? <div><p className="mb-1 px-1 text-[14.5px] font-semibold text-navy-900">Checks done</p><p className="mb-2.5 px-1 text-[14px] text-navy-900/65">Families see these, so only tick what you’ve seen proof of.</p><FormChips many name="checks" options={checkIdeas.map((c) => ({ value: c, label: c }))} initial={p.checks ?? []} /></div> : null}
+        {office ? <div><p className="mb-1 px-1 text-[14.5px] font-semibold text-navy-900">Extra training</p><p className="mb-2.5 px-1 text-[14px] text-navy-900/65">Families see this, so only tick what you’ve seen proof of.</p><FormChips many name="checks" options={extraChecks.map((c) => ({ value: c, label: c }))} initial={p.checks ?? []} /></div> : null}
       </div>
     </ActForm>
   );

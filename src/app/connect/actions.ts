@@ -11,7 +11,8 @@ import { offerId, openVisitFor, takeOffers } from "@/lib/app/offers";
 import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
 import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
-import { firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
+import { extraChecks, firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
+import { isCleared } from "@/lib/app/vetting";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
 import { checkVisitPostcode, fullPostcode } from "@/lib/coverage";
@@ -88,7 +89,7 @@ export async function joinTeam(token: string, a: { name: string; phone: string; 
       : user.profile;
   await users.update(user.id, { name, phone, profile, prefs: { ...user.prefs, invite: undefined } });
   await startSession(user);
-  await notifyOffice({ title: `${name} has joined the team`, body: user.role === "staff" ? "You can give them visits now." : "They can help look after visits now.", url: user.role === "staff" ? `/connect/visitors/${user.id}` : "/connect", icon: "halo" });
+  await notifyOffice({ title: `${name} has joined the team`, body: user.role === "staff" ? "Next, they send their details so you can do your checks." : "They can help look after visits now.", url: user.role === "staff" ? `/connect/visitors/${user.id}` : "/connect", icon: "halo" });
   return { ok: true, go: "/connect?install=1" };
 }
 
@@ -558,7 +559,7 @@ export async function moveVisit(id: string, date: string, time: string): Promise
   const starts_at = ukTime(date, time).toISOString();
   if (starts_at === v.starts_at) return no("That’s the same time as before.");
   // The office keeps the visitor; when a family moves a visit, the office finds out who is free.
-  const keep = me.role === "office" && !!v.staff_id;
+  const keep = me.role === "office" && !!v.staff_id && (await isCleared(v.staff_id)) && (await isCleared(v.staff_id, date));
   const moved = await visits.update(id, { starts_at, status: keep ? "confirmed" : "requested", want_staff_id: v.staff_id ?? v.want_staff_id, staff_id: keep ? v.staff_id : null, reminded_at: null }, { in: { status: ["requested", "confirmed"] } });
   if (!moved) return no("This visit has already started, so it can’t be moved.");
   const person = c.access.person;
@@ -714,6 +715,7 @@ export async function assign(id: string, staffId: string, offered = false): Prom
   const staff = await users.get(staffId);
   if (!found || staff?.role !== "staff" || !staff.active) return no("Please choose a visitor.");
   const { visit: v, access } = found;
+  if (!(await isCleared(staffId)) || !(await isCleared(staffId, dayKey(v.starts_at)))) return no(`${firstName(staff.name)} can’t be given this visit until their checks are complete.`);
   if (v.staff_id === staffId) return no(`${firstName(staff.name)} is already going.`);
   if (offered) {
     const offer = await offers.first({ eq: { id: offerId(v.id, staffId) } });
@@ -762,7 +764,8 @@ export async function saveVisitor(f: FormData): Promise<Result> {
     interests: words("interests"),
     languages: words("languages"),
     days: pick("days").map(Number).filter((d) => d >= 1 && d <= 7).sort(),
-    checks: me.role === "office" ? pick("checks") : old?.profile.checks ?? [],
+    // The main ticks come from the recorded checks. Only extra training can be ticked by hand.
+    checks: [...(old?.profile.checks ?? []).filter((c) => me.role !== "office" || !extraChecks.includes(c)), ...(me.role === "office" ? pick("checks").filter((c) => extraChecks.includes(c)) : [])],
   };
   if (me.role === "staff") {
     await users.update(id, { profile });

@@ -60,7 +60,7 @@ export function JoinSteps({ token, id, by, visitor, ...known }: { token: string;
     name: visitor ? "Families and the office will see your name." : "The team and families will see your name.",
     phone: "The office uses it if they need you about a visit.",
     days: "Pick as many as you like. You can change them later.",
-    about: "They love to know who’s coming. A sentence or two is plenty, or leave it for now.",
+    about: "They love to know who’s coming. A sentence or two is plenty, or leave it for now. Next, we’ll ask for a few details for our checks.",
   };
   return (
     <form noValidate className="mt-8 flex min-h-[60svh] flex-col" onSubmit={(e) => { e.preventDefault(); if (!busy) next(); }}>

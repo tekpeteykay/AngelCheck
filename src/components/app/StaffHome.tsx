@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { openVisitsFor } from "@/lib/app/offers";
-import { appKeys, type AppUser } from "@/lib/app/store";
+import { appKeys, type AppUser, type Vetting } from "@/lib/app/store";
 import { addDays, clock, dayKey, friendlyDay, ukTime } from "@/lib/app/time";
 import { staffStats, viewVisits, visitsFor } from "@/lib/app/visits";
-import { liveStatuses, minutesLabel } from "@/lib/app/words";
+import { clearedOn, vetState, vettingOf } from "@/lib/app/vetting";
+import { liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
+import { LiquidButton } from "../LiquidButton";
 import { AppIcon } from "./AppIcon";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
@@ -11,7 +13,38 @@ import { Avatar, Cover, Empty, Glow, Heading, RatingPill, Status, StepBars, Visi
 import { PushCard } from "./PushToggle";
 import { HelpButton } from "./StaffVisit";
 
+/** Before they're approved: what to do next, and nothing about anybody's visits. */
+function BeingChecked({ me, v, publicKey }: { me: AppUser; v: Vetting; publicKey: string }) {
+  const state = vetState(v);
+  const words = {
+    collecting: v.ask ? ["We need one more thing", "Please have another look at your details."] : ["Let’s get you ready to visit", "We check everyone who visits people at home. Have your ID handy. It takes about 5 minutes."],
+    sent: ["We’re doing your checks", "Thank you for your details. We’ll be in touch about seeing your original documents, and tell you when you’re approved."],
+    lapsed: ["We need to check your right to work again", "The date we have has passed, so you can’t take visits just now. Please email the office."],
+  }[state === "lapsed" || state === "sent" ? state : "collecting"];
+  return (
+    <main className="cx-page">
+      <Live every={60} />
+      <HomeTop me={me} line={state === "collecting" ? "Nearly part of the team" : "Your checks"} />
+      <div className="cx-in space-y-7">
+        <section className="mist-navy rounded-[2.1rem] p-6">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-lime-500 text-navy-900"><AppIcon name="badge" size={27} /></span>
+          <h2 className="mt-5 text-[27px] font-semibold leading-tight">{words[0]}</h2>
+          <p className="mb-6 mt-2 text-[16.5px] leading-relaxed text-white/85">{words[1]}</p>
+          {state === "collecting" ? <LiquidButton href="/connect/checks">{v.ask ? "Open my details" : "Send my details"}</LiquidButton> : null}
+          {state === "lapsed" ? <a href="mailto:hello@angelcheck.org" className="btn btn-white">Email the office</a> : null}
+        </section>
+        {state === "sent" ? (
+          <section><Heading>How it’s going</Heading><ul className="tray space-y-2">{vetChecks.map((c) => <li key={c.key} className="leaf flex items-center gap-3.5 p-4"><span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${v.checks[c.key] ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/50"}`}><AppIcon name={v.checks[c.key] ? "tick" : "clock"} size={17} /></span><span className="flex-1 font-display text-[16px] font-semibold text-navy-900">{c.title}</span><span className="text-[14px] text-navy-900/65">{v.checks[c.key] ? "Done" : "Not yet"}</span></li>)}</ul></section>
+        ) : null}
+        <PushCard publicKey={publicKey} text="Hear straight away when you’re approved." />
+      </div>
+    </main>
+  );
+}
+
 export async function StaffHome({ me }: { me: AppUser }) {
+  const v = await vettingOf(me.id);
+  if (!clearedOn(v)) return <BeingChecked me={me} v={v} publicKey={(await appKeys()).vapidPublic} />;
   const today = dayKey();
   const [rows, stats, keys, open] = await Promise.all([visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys(), openVisitsFor(me)]);
   const all = (await viewVisits(rows, me)).filter((v) => v.status !== "cancelled");

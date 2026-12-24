@@ -6,6 +6,7 @@ import { Avatar, Empty, Top } from "@/components/app/kit";
 import { requireUser } from "@/lib/app/auth";
 import { people, users, visits } from "@/lib/app/store";
 import { addDays, clock, dayKey, ukTime } from "@/lib/app/time";
+import { vetLabel, vetState, vettingFor } from "@/lib/app/vetting";
 import { firstName } from "@/lib/app/words";
 
 export const metadata: Metadata = { title: "People" };
@@ -23,7 +24,10 @@ export default async function Team({ searchParams }: PageProps<"/connect/team">)
     users.list({ eq: { role: "client" }, order: ["name", "asc"] }),
     people.list({ eq: { archived: false }, order: ["name", "asc"] }),
   ]);
+  const vets = await vettingFor(staff.map((u) => u.id));
   const doing = (id: string) => {
+    const state = vetState(vets.get(id)!);
+    if (state !== "approved") return { live: false, text: vetLabel[state] };
     const mine = day.filter((v) => v.staff_id === id && v.status !== "cancelled");
     const name = (v: (typeof day)[number]) => firstName(folk.find((p) => p.id === v.person_id)?.name ?? "someone");
     const now = mine.find((v) => v.status === "arrived");
@@ -52,7 +56,7 @@ export default async function Team({ searchParams }: PageProps<"/connect/team">)
               <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-navy-900">{u.name}</span><span className="mt-0.5 flex items-center gap-2 text-[14.5px] text-navy-900/70">{d.live ? <span className="live-dot" /> : null}{u.active ? d.text : "Switched off"}</span></span>
               <AppIcon name="chevronRight" size={19} className="text-navy-900/50" />
             </Link>
-          ); })}</div> : <Empty icon="people" title={q ? "Nobody found" : "Add your first visitor"} text={q ? "Try a different name." : "They’ll get an email with how to sign in."} />
+          ); })}</div> : <Empty icon="people" title={q ? "Nobody found" : "Add your first visitor"} text={q ? "Try a different name." : "They’ll get an email with a link to join."} />
         ) : shownClients.length ? <div className="tray space-y-2">{shownClients.map((c) => { const own = folk.filter((p) => p.owner_id === c.id); return (
           <Link key={c.id} href={`/connect/clients/${c.id}`} className={`leaf tap flex items-center gap-3.5 p-3.5 ${c.active ? "" : "opacity-60"}`}>
             <Avatar who={c} size={54} />

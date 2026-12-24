@@ -5,6 +5,7 @@ import { siteUrl } from "../stripe";
 import { EMAIL_RE } from "../validation";
 import { blankUser, joinToken } from "./auth";
 import { newId, notices, now, people, pushes, users, visits, type AppUser, type Profile } from "./store";
+import { changeVetting, vettingOf } from "./vetting";
 import { firstName } from "./words";
 
 /**
@@ -52,7 +53,7 @@ export async function addTeamMember(input: { role: TeamRole; email: string; name
     user = { ...old, ...set, prefs, active: true, session_version: old.session_version + 1 };
     await users.update(old.id, { ...set, prefs, active: true, session_version: user.session_version });
   } else user = await users.insert(blankUser({ email, ...set, prefs }));
-  await notices.insert({ id: newId(), user_id: user.id, title: "Welcome to the AngelCheck team", body: role === "staff" ? "Your visits will show on your home screen." : "You can look after visits, visitors and clients here.", url: "/connect", icon: "halo", read_at: null, created_at: now() });
+  await notices.insert({ id: newId(), user_id: user.id, title: "Welcome to the AngelCheck team", body: role === "staff" ? "Send us your details for our checks. Once the office approves you, your visits will show on your home screen." : "You can look after visits, visitors and clients here.", url: "/connect", icon: "halo", read_at: null, created_at: now() });
   return sendInvite(user, by);
 }
 
@@ -68,6 +69,11 @@ export async function switchAccess(u: AppUser, active: boolean): Promise<string 
   const busy = active ? null : await stillBusy(u);
   if (busy) return busy;
   await users.update(u.id, { active, session_version: u.session_version + 1 });
+  if (active && u.role === "staff") {
+    // Someone turned down before starts their checks again.
+    const v = await vettingOf(u.id);
+    if (v.status === "declined") await changeVetting(v, { status: "collecting", checks: {}, work_until: null, warned: null }, { name: "AngelCheck" }, "Access switched back on, checks start again");
+  }
   if (!active) await pushes.remove({ eq: { user_id: u.id } });
   return null;
 }

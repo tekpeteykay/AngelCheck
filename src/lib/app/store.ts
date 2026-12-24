@@ -4,7 +4,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import * as webpush from "web-push";
 import { ignoreMissingApp, liveWithoutDatabase, NO_DB_MESSAGE, sb } from "../db";
-import type { VisitStatus } from "./words";
+import type { VetKey, VisitStatus } from "./words";
 
 /**
  * Data for AngelCheck Connect (the app at /connect). Like the website's data layer, it uses Supabase
@@ -124,7 +124,35 @@ export type Notice = { id: string; user_id: string; title: string; body: string;
 export type Push = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; created_at: string };
 export type Code = { id: string; code_hash: string; tries: number; expires_at: string };
 
+/** `on` is the day it was done, or the date on the certificate. */
+export type VetRecord = { how: string; on: string; until?: string; note: string; by: string; at: string };
+export type VetDetails = {
+  legal_name?: string;
+  birth?: string;
+  address?: string;
+  postcode?: string;
+  id_photo?: string;
+  work_route?: string;
+  share_code?: string;
+  dbs?: string;
+  referees?: { name: string; how: string; contact: string }[];
+  sent_at?: string;
+};
+export type Vetting = {
+  id: string;
+  status: "collecting" | "sent" | "approved" | "declined";
+  details: VetDetails;
+  checks: Partial<Record<VetKey, VetRecord>>;
+  log: { at: string; by: string; what: string }[];
+  ask: string;
+  work_until: string | null;
+  warned: number | null;
+  rev: number;
+  created_at: string;
+};
+
 type Tables = {
+  app_vetting: Vetting;
   app_users: AppUser;
   app_people: Person;
   app_family: Family;
@@ -301,6 +329,7 @@ export const reads = table("app_reads");
 export const notices = table("app_notices");
 export const pushes = table("app_push");
 export const codes = table("app_codes");
+export const vetting = table("app_vetting");
 
 export const newId = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -379,10 +408,10 @@ export async function appReady(): Promise<boolean> {
 
 // ---------- private photos ----------
 const BUCKET = "app-photos";
-/** Photo names start with what they belong to (u = user, p = person, v = visit), which decides who may see them. */
-export const PHOTO_NAME = /^([upv])_([0-9a-f-]{36})_[0-9a-f]{16}\.jpg$/;
+/** Photo names start with what they belong to (u = user, p = person, v = visit, d = ID photo a visitor sent), which decides who may see them. */
+export const PHOTO_NAME = /^([upvd])_([0-9a-f-]{36})_[0-9a-f]{16}\.jpg$/;
 
-export async function savePhoto(kind: "u" | "p" | "v", id: string, bytes: Buffer): Promise<string> {
+export async function savePhoto(kind: "u" | "p" | "v" | "d", id: string, bytes: Buffer): Promise<string> {
   const name = `${kind}_${id}_${crypto.randomBytes(8).toString("hex")}.jpg`;
   const client = sb();
   if (client) {
@@ -420,13 +449,14 @@ export async function appDataFor(email: string) {
   if (!user) return invited.length ? { invited } : null;
   const ownPeople = await people.list({ eq: { owner_id: user.id } });
   const ids = ownPeople.map((p) => p.id);
-  const [visitRows, sent, inbox, offered] = await Promise.all([
+  const [visitRows, sent, inbox, offered, checks] = await Promise.all([
     visits.list({ in: { person_id: ids } }),
     messages.list({ eq: { from_id: user.id } }),
     notices.list({ eq: { user_id: user.id } }),
     offers.list({ eq: { user_id: user.id } }).catch(ignoreMissingApp),
+    vetting.get(user.id).catch(ignoreMissingApp),
   ]);
-  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], invited };
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, invited };
 }
 
 /** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
@@ -437,13 +467,15 @@ export async function eraseAppData(email: string): Promise<boolean> {
   if (!user) return false;
   const own = await people.list({ eq: { owner_id: user.id } });
   const their = await visits.list({ in: { person_id: own.map((p) => p.id) } });
-  await deletePhotos([user.photo, ...own.map((p) => p.photo), ...their.flatMap((v) => v.update?.photos ?? [])]);
+  const checks = await vetting.get(user.id).catch(ignoreMissingApp);
+  await deletePhotos([user.photo, checks?.details.id_photo, ...own.map((p) => p.photo), ...their.flatMap((v) => v.update?.photos ?? [])]);
   if (!sb()) {
     // Supabase clears the linked rows by itself; the local file needs telling.
     for (const p of own) {
       for (const t of [visits, series, messages, family, reads] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
     }
     await people.remove({ eq: { owner_id: user.id } });
+    await vetting.remove({ eq: { id: user.id } });
     for (const v of their) await offers.remove({ eq: { visit_id: v.id } });
     for (const t of [notices, pushes, reads, offers] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
   }
@@ -452,7 +484,7 @@ export async function eraseAppData(email: string): Promise<boolean> {
 }
 
 export async function exportAppData(): Promise<Record<string, unknown[]>> {
-  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages };
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting };
   const out: Record<string, unknown[]> = {};
   const client = sb();
   for (const [name, t] of Object.entries(all)) {

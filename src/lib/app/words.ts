@@ -35,7 +35,29 @@ export const moods = [
 ] as const;
 export const moodLabel = (id: string) => moods.find((m) => m.id === id)?.label ?? "Doing okay";
 
-export const checkIdeas = ["ID checked", "DBS checked", "References checked", "Safeguarding trained", "First aid trained", "Dementia aware"];
+/** What the office must record before a visitor can be approved. `badge` is what families see once it's done. */
+export const vetChecks = [
+  { key: "identity", title: "Identity", badge: "ID checked", ask: "What did you look at?", ways: ["Passport", "Driving licence", "Other photo ID"], dated: "When did you see it?", confirm: "I’ve held the original, and the photo is them.", help: "Compare the original with the person in front of you. The photo they sent only helps you get ready." },
+  { key: "work", title: "Right to work in the UK", badge: "", ask: "How did you check?", ways: ["Share code on GOV.UK", "Original documents", "Digital identity service"], dated: "When did you check?", confirm: "I did this check myself and kept a dated copy.", help: "Do this for everyone, before their first visit. A photo or scan of a document doesn’t count. Keep the copy while they’re with you and for 2 years after." },
+  { key: "dbs", title: "DBS", badge: "DBS checked", ask: "Which level is it?", ways: ["Basic", "Standard", "Enhanced", "Enhanced with adults’ barred list"], dated: "Date on the certificate", confirm: "I’ve seen the original certificate and it’s suitable for this work.", help: "Look at the original paper certificate, not a copy. There’s no need to keep a copy here." },
+  { key: "references", title: "References", badge: "References checked", ask: "How did they reply?", ways: ["By phone", "In writing", "Both"], dated: "When did you hear from the second one?", confirm: "I’ve heard from both referees and I’m happy with what they said.", help: "Check each referee is who they say they are." },
+  { key: "training", title: "Safeguarding training", badge: "Safeguarding trained", ask: "How did they do it?", ways: ["With us", "Certificate from elsewhere"], dated: "When did they finish?", confirm: "I’ve seen proof they finished it.", help: "They should know how to spot a worry and who to tell." },
+] as const;
+export type VetKey = (typeof vetChecks)[number]["key"];
+/** Extra training the office can tick by hand. */
+export const extraChecks = ["First aid trained", "Dementia aware"];
+
+export const workRoutes = [
+  { value: "passport", label: "I have a British or Irish passport" },
+  { value: "share", label: "I have a share code" },
+  { value: "other", label: "I have other documents" },
+];
+export const dbsAnswers = [
+  { value: "have", label: "I have a certificate" },
+  { value: "service", label: "I’m on the Update Service" },
+  { value: "need", label: "I need one" },
+];
+export const labelOf = (list: { value: string; label: string }[], value = "") => list.find((x) => x.value === value)?.label ?? "";
 
 export const relationships = ["Mum", "Dad", "Grandparent", "Partner", "Brother or sister", "Son or daughter (18+)", "Friend", "Neighbour", "Me"];
 

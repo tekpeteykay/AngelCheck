@@ -5,7 +5,7 @@ import { requireAdmin, type AdminSession } from "@/lib/admin-auth";
 import { prepare } from "@/lib/app/auth";
 import { users, type AppUser } from "@/lib/app/store";
 import { addTeamMember, cancelInvite, inviteLink, isTeam, sendInvite, stillBusy, switchAccess } from "@/lib/app/team";
-import { checkIdeas, firstName } from "@/lib/app/words";
+import { firstName } from "@/lib/app/words";
 import { logActivity } from "@/lib/db";
 import { rateLimited } from "@/lib/spam";
 import { clean, normalisePhone } from "@/lib/validation";
@@ -77,8 +77,7 @@ export async function saveMember(f: FormData): Promise<TeamResult> {
     const busy = await stillBusy(u);
     if (busy) return no(busy);
   }
-  const checks = role === "staff" && u.role === "staff" ? checkIdeas.filter((c) => f.getAll("checks").includes(c)) : (u.profile.checks ?? []);
-  await users.update(u.id, { name, phone, role, profile: { ...u.profile, checks }, prefs: { ...u.prefs, office: role === "office" } });
+  await users.update(u.id, { name, phone, role, prefs: { ...u.prefs, office: role === "office" } });
   await logActivity(actor(me), role !== u.role ? `Team member moved to ${role === "office" ? "office" : "visitors"}` : "Team member updated", u.email);
   return done("Saved.");
 }

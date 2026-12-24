@@ -1,7 +1,8 @@
 import { followers } from "@/lib/app/visits";
-import { notify } from "@/lib/app/notify";
+import { notify, notifyOffice } from "@/lib/app/notify";
 import { now, people, users, visits } from "@/lib/app/store";
-import { addDays, clock, dayKey, ukTime } from "@/lib/app/time";
+import { addDays, clock, dayKey, longDay, ukTime } from "@/lib/app/time";
+import { dueWorkWarnings } from "@/lib/app/vetting";
 import { firstName } from "@/lib/app/words";
 import { teamSummary } from "@/lib/app/summary";
 import { ignoreMissingApp } from "@/lib/db";
@@ -14,11 +15,27 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Not allowed", { status: 401 });
   const reminded = await remind().catch(ignoreMissingApp);
+  const work = await warnAboutWork().catch((e) => {
+    console.error("[connect] right to work reminders failed", e);
+    return 0;
+  });
   const summary = await teamSummary().catch((e) => {
     console.error("[connect] summary failed", e);
     return false;
   });
-  return Response.json({ ok: true, reminded, summary });
+  return Response.json({ ok: true, reminded, work, summary });
+}
+
+/** Tells the office 8 weeks, 4 weeks and 1 week before a visitor's right to work runs out, and when it has. */
+async function warnAboutWork() {
+  const due = await dueWorkWarnings();
+  for (const { user, until, ended } of due)
+    await notifyOffice({
+      title: ended ? `${user.name}’s right to work date has passed` : `${user.name}’s right to work needs checking again`,
+      body: ended ? "They can’t be given visits until you’ve done a new check." : `It runs out after ${longDay(until)}. Do a new check before then so they can keep visiting.`,
+      url: `/connect/visitors/${user.id}/checks`, icon: "alert", email: "yes",
+    });
+  return due.length;
 }
 
 async function remind() {

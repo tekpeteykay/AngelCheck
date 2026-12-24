@@ -90,9 +90,11 @@ export function InviteForm({ owner }: { owner: boolean }) {
   );
 }
 
-export type Member = { id: string; name: string; first: string; phone: string; role: "staff" | "office"; state: "off" | "expired" | "invited" | "waiting" | "joined"; checks: string[] };
+export type Member = { id: string; name: string; first: string; phone: string; role: "staff" | "office"; state: "off" | "expired" | "invited" | "waiting" | "joined";
+  /** Where their checks have got to. Visitors only. */
+  vetting?: { text: string; ok: boolean } };
 
-export function MemberEditor({ m, owner, allChecks }: { m: Member; owner: boolean; allChecks: string[] }) {
+export function MemberEditor({ m, owner }: { m: Member; owner: boolean }) {
   const { busy, result, run } = useTeam();
   const [sure, setSure] = useState<"off" | "back" | null>(null);
   const pending = m.state === "invited" || m.state === "expired";
@@ -110,14 +112,11 @@ export function MemberEditor({ m, owner, allChecks }: { m: Member; owner: boolea
           <label className={label}>Phone<input name="phone" type="tel" defaultValue={m.phone} className="field mt-1.5 !py-2.5" /></label>
         </div>
         {owner ? <Kinds initial={m.role} name="role" /> : null}
-        {m.role === "staff" ? (
-          <fieldset>
-            <legend className={label}>Checks done</legend>
-            <p className="mt-0.5 text-[13px] text-navy-900/70">Families see these, so only tick what you’ve seen proof of.</p>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-              {allChecks.map((c) => <label key={c} className="flex cursor-pointer items-center gap-2 text-[14px]"><input type="checkbox" name="checks" value={c} defaultChecked={m.checks.includes(c)} className="h-4 w-4" /> {c}</label>)}
-            </div>
-          </fieldset>
+        {m.vetting ? (
+          <p className={`rounded-2xl px-4 py-3 text-[14px] ${m.vetting.ok ? "bg-lime-300" : "bg-white"} text-navy-900`}>
+            <strong className="font-semibold">Checks: {m.vetting.text}</strong>{m.vetting.ok ? ". " : ". They can’t be given visits yet. "}
+            <a href={`/connect/visitors/${m.id}/checks`} target="_blank" rel="noreferrer" className="font-semibold text-navy-700 underline">Open their checks in the app</a>
+          </p>
         ) : null}
         <button disabled={busy} className={`${btnNavy} disabled:opacity-60`}>Save</button>
       </form>
