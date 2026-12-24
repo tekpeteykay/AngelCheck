@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { useEffect, useState } from "react";
 import type { Content } from "@/lib/cms/defaults";
+import { useT } from "./Language";
 import { Rich } from "./Rich";
 
 const KEY = "ac_cookie_consent_v1";
@@ -18,6 +19,7 @@ function read(): Consent | null {
 }
 
 export function CookieBanner({ text }: { text: Content["settings"]["cookies"] }) {
+  const t = useT();
   const [consent, setConsent] = useState<Consent | null>(null);
   const [show, setShow] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -58,7 +60,7 @@ export function CookieBanner({ text }: { text: Content["settings"]["cookies"] })
         </>
       ) : null}
       {show ? (
-        <div role="dialog" aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-md rounded-[1.5rem] bg-white p-5 sm:left-5 sm:right-auto sm:mx-0 text-navy-900 shadow-[0_20px_60px_-15px_rgba(5,13,43,0.45)] sm:bottom-5 sm:p-6">
+        <div role="dialog" aria-label={t("Cookie preferences")} className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-md rounded-[1.5rem] bg-white p-5 sm:start-5 sm:end-auto sm:mx-0 text-navy-900 shadow-[0_20px_60px_-15px_rgba(5,13,43,0.45)] sm:bottom-5 sm:p-6">
           <p className="font-display text-[18px] font-medium">{text.title}</p>
           <p className="mt-2 text-[14px] leading-relaxed text-navy-900/70">
             <Rich text={text.text} />
@@ -66,11 +68,11 @@ export function CookieBanner({ text }: { text: Content["settings"]["cookies"] })
           {custom ? (
             <div className="mt-4 space-y-3 rounded-2xl bg-mist p-4 text-[14px]">
               <label className="flex items-center justify-between gap-4">
-                <span><strong>Essential</strong> · always on</span>
+                <span><Rich text={t("**Essential** · always on")} /></span>
                 <input type="checkbox" checked disabled className="h-5 w-5 accent-[#0c1f5b]" />
               </label>
               <label className="flex items-center justify-between gap-4">
-                <span><strong>Analytics</strong> · Google Analytics 4</span>
+                <span><Rich text={t("**Analytics** · Google Analytics 4")} /></span>
                 <input type="checkbox" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} className="h-5 w-5 accent-[#0c1f5b]" />
               </label>
             </div>

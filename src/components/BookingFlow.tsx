@@ -6,7 +6,6 @@ import { PhoneField } from "./forms/PhoneField";
 import { AddressFinder } from "./forms/AddressFinder";
 import { PostcodeLookup, type PostcodeInfo } from "./forms/PostcodeLookup";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
@@ -15,6 +14,8 @@ import { HumanCheck, resetHumanChecks } from "./forms/HumanCheck";
 import type { Content } from "@/lib/cms/defaults";
 import { fill } from "@/lib/cms/merge";
 import type { CoverageArea } from "@/lib/coverage";
+import { useLang, useT } from "./Language";
+import { localePath } from "@/lib/i18n/config";
 import { Rich } from "./Rich";
 import { checkCoverage } from "@/lib/coverage";
 import { CountrySelect } from "./forms/FormKit";
@@ -40,6 +41,8 @@ export function BookingFlow({
   /** True when UK address search is switched on (IDEAL_POSTCODES_API_KEY). */
   addressSearch?: boolean;
 }) {
+  const t = useT();
+  const lang = useLang();
   const relationships = useFormText().options.relationships;
   const tabs: { key: Tab; label: string }[] = [
     { key: "subscription", label: text.tabPlans },
@@ -90,15 +93,15 @@ export function BookingFlow({
     const f = formRef.current!;
     const v = (n: string) => f.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value.trim() ?? "";
     const e: Record<string, string> = {};
-    if (v("full_name").length < 2) e.full_name = "Please enter your full name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v("email"))) e.email = "Please enter a valid email address.";
-    if (!v("phone")) e.phone = "Please enter a phone number.";
-    else if (!isValidPhoneNumber(v("phone"))) e.phone = "That phone number isn’t valid. Check the number of digits.";
-    if (relationship !== "myself" && v("person_name").length < 2) e.person_name = "Please enter their name.";
-    if (v("address_line").length < 3) e.address_line = "Please enter the visit address.";
-    if (v("town").length < 2) e.town = "Please enter the town.";
-    if (!coverage || coverage.status === "invalid") e.postcode = "Please enter a full UK postcode.";
-    else if (coverage.status === "not-covered") e.postcode = `${coverage.district} is outside our launch areas.`;
+    if (v("full_name").length < 2) e.full_name = t("Please enter your full name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v("email"))) e.email = t("Please enter a valid email address.");
+    if (!v("phone")) e.phone = t("Please enter a phone number.");
+    else if (!isValidPhoneNumber(v("phone"))) e.phone = t("That phone number isn’t valid. Check the number of digits.");
+    if (relationship !== "myself" && v("person_name").length < 2) e.person_name = t("Please enter their name.");
+    if (v("address_line").length < 3) e.address_line = t("Please enter the visit address.");
+    if (v("town").length < 2) e.town = t("Please enter the town.");
+    if (!coverage || coverage.status === "invalid") e.postcode = t("Please enter a full UK postcode.");
+    else if (coverage.status === "not-covered") e.postcode = t("{district} is outside our launch areas.", { district: coverage.district });
     setErrors(e);
     if (Object.keys(e).length) {
       f.querySelector<HTMLElement>(`#${Object.keys(e)[0]}, [name="${Object.keys(e)[0]}"]:not([type="hidden"])`)?.focus();
@@ -116,30 +119,31 @@ export function BookingFlow({
     setStatus("sending");
     setErrors({});
     try {
-      const res = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const res = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, _lang: lang }) });
       const json = await res.json();
       resetHumanChecks();
       if (!res.ok || !json.ok) {
         setStatus("error");
-        setMessage(json.error || "Something went wrong.");
-        setErrors(json.errors || {});
+        // The server answers in English.
+        setMessage(t(json.error || "Something went wrong. Please try again."));
+        setErrors(Object.fromEntries(Object.entries<string>(json.errors || {}).map(([k, v]) => [k, t(v)])));
         const keys = Object.keys(json.errors || {});
         if (keys.some((k) => k === "plan_id")) go(1);
         else if (keys.some((k) => step2Fields.includes(k))) go(2);
         return;
       }
-      window.location.href = json.redirect;
+      window.location.href = localePath(json.redirect, lang);
     } catch {
       setStatus("error");
-      setMessage("We couldn’t reach the server. Please check your connection and try again.");
+      setMessage(t("We couldn’t reach the server. Please check your connection and try again."));
     }
   }
 
   const err = (n: string) => (errors[n] ? <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">{errors[n]}</p> : null);
-  const label = (t: string, req = true) => (
+  const label = (words: string, req = true) => (
     <span className="mb-2 block text-[13.5px] font-semibold text-navy-900">
-      {t}
-      {req ? <span className="text-lime-600"> *</span> : <span className="font-normal text-navy-900/65"> (optional)</span>}
+      {words}
+      {req ? <span className="text-lime-600"> *</span> : <span className="font-normal text-navy-900/65"> {t("(optional)")}</span>}
     </span>
   );
 
@@ -158,12 +162,12 @@ export function BookingFlow({
         className="relative rounded-[1.75rem] bg-white p-5 sm:p-8"
       >
         <HumanCheck />
-        <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <div aria-hidden className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
           <input type="text" name="ac_hp" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" />
         </div>
 
         {/* Stepper */}
-        <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Booking steps">
+        <ol className="mb-8 grid grid-cols-3 gap-2" aria-label={t("Booking steps")}>
           {[text.step1, text.step2, text.step3].map((s, n) => {
             const i = n + 1;
             const done = step > i;
@@ -175,7 +179,7 @@ export function BookingFlow({
                   onClick={() => go(i)}
                   aria-current={step === i ? "step" : undefined}
                   className={cx(
-                    "flex w-full items-center gap-2 rounded-full p-1.5 pr-3 text-left text-[13px] font-semibold transition sm:text-[14px]",
+                    "flex w-full items-center gap-2 rounded-full p-1.5 pe-3 text-start text-[13px] font-semibold transition sm:text-[14px]",
                     step === i ? "bg-navy-800 text-white" : done ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/65",
                   )}
                 >
@@ -190,23 +194,23 @@ export function BookingFlow({
         </ol>
 
         {/* Step 1 */}
-        <section hidden={step !== 1} aria-label="Choose service">
+        <section hidden={step !== 1} aria-label={t("Choose service")}>
           <h2 className="text-[26px] font-medium text-navy-900">{text.chooseTitle}</h2>
           <div role="tablist" className="mt-5 flex flex-wrap gap-2">
-            {tabs.map((t) => (
+            {tabs.map((x) => (
               <button
-                key={t.key}
+                key={x.key}
                 type="button"
                 role="tab"
-                aria-selected={tab === t.key}
-                onClick={() => setTab(t.key)}
-                className={cx("rounded-full px-4 py-2 text-[14px] font-semibold transition", tab === t.key ? "bg-navy-800 text-white" : "bg-mist text-navy-900 hover:bg-mist-200")}
+                aria-selected={tab === x.key}
+                onClick={() => setTab(x.key)}
+                className={cx("rounded-full px-4 py-2 text-[14px] font-semibold transition", tab === x.key ? "bg-navy-800 text-white" : "bg-mist text-navy-900 hover:bg-mist-200")}
               >
-                {t.label}
+                {x.label}
               </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label="Services" className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div role="radiogroup" aria-label={t("Services")} className="mt-5 grid gap-3 sm:grid-cols-2">
             {plans
               .filter((p) => p.kind === tab)
               .map((p) => {
@@ -230,9 +234,9 @@ export function BookingFlow({
                       <span className="mt-1 text-[13.5px] text-navy-900/65">{p.allowance}</span>
                       <span className="mt-4 font-display text-[28px] font-semibold text-navy-900">
                         {gbp(price)}
-                        <span className="ml-1 text-[13px] font-normal text-navy-900/65">{p.kind === "one-off" ? "one-off" : "/ 4 weeks"}</span>
+                        <span className="ms-1 text-[13px] font-normal text-navy-900/65">{p.kind === "one-off" ? t("one-off") : t("/ 4 weeks")}</span>
                       </span>
-                      {foundingRemaining > 0 && p.introPence ? <span className="text-[12.5px] text-navy-900/65">Standard {gbp(p.standardPence)}</span> : null}
+                      {foundingRemaining > 0 && p.introPence ? <span className="text-[12.5px] text-navy-900/65">{t("Standard {price}", { price: gbp(p.standardPence) })}</span> : null}
                     </span>
                   </label>
                 );
@@ -240,25 +244,24 @@ export function BookingFlow({
           </div>
           {err("plan_id")}
           <p className="mt-5 text-[13.5px] text-navy-900/70">
-            Need a welfare check? Those are screened first, so please{" "}
-            <Link href="/welfare-checks#request" className="font-semibold text-navy-800 underline">request one here</Link>.
+            <Rich text={t("Need a welfare check? Those are screened first, so please [request one here](/welfare-checks#request).")} linkClassName="font-semibold text-navy-800 underline" />
           </p>
         </section>
 
         {/* Step 2 */}
-        <section hidden={step !== 2} aria-label="Your details" className="space-y-6">
+        <section hidden={step !== 2} aria-label={t("Your details")} className="space-y-6">
           <div>
             <h2 className="text-[26px] font-medium text-navy-900">{text.detailsTitle}</h2>
             <p className="mt-1 text-[14.5px] text-navy-900/70">{text.detailsText}</p>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="block">{label("Full name")}<input name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />{err("full_name")}</label>
-            <label className="block">{label("Email")}<input name="email" type="email" inputMode="email" autoComplete="email" aria-invalid={!!errors.email} className="field" />{err("email")}</label>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <label className="block">{label(t("Full name"))}<input name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />{err("full_name")}</label>
+            <label className="block">{label(t("Email"))}<input name="email" type="email" inputMode="email" autoComplete="email" aria-invalid={!!errors.email} className="field" />{err("email")}</label>
             <div>
-              {label("Phone")}
+              {label(t("Phone"))}
               <PhoneField error={errors.phone} required />
             </div>
-            <div><label htmlFor="country">{label("Your country")}</label><CountrySelect /></div>
+            <div><label htmlFor="country">{label(t("Your country"))}</label><CountrySelect /></div>
           </div>
 
           <div>
@@ -274,9 +277,9 @@ export function BookingFlow({
             {err("relationship")}
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {relationship !== "myself" ? (
-              <label className="block sm:col-span-2">{label("Their full name")}<input name="person_name" aria-invalid={!!errors.person_name} className="field" />{err("person_name")}</label>
+              <label className="block sm:col-span-2">{label(t("Their full name"))}<input name="person_name" aria-invalid={!!errors.person_name} className="field" />{err("person_name")}</label>
             ) : null}
             {addressMode === "search" ? (
               <div className="sm:col-span-2">
@@ -303,78 +306,87 @@ export function BookingFlow({
                 hint={text.postcodeHint}
                 notFound={text.postcodeNotFound}
                 invalid={!!errors.postcode}
-                label={label("Postcode")}
+                label={label(t("Postcode"))}
                 below={
                   coverage?.status === "not-covered" ? (
                     <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
-                      {coverage.district} is outside our launch areas: {areas.map((a) => a.name).join(", ")}.{" "}
-                      <Link href={`/contact?area=${coverage.district}#coverage`} className="underline">Register interest</Link> and we’ll tell you when we reach you.
+                      <Rich
+                        text={t("{district} is outside our launch areas: {areas}. [Register interest](/contact?area={district}#coverage) and we’ll tell you when we reach you.", { district: coverage.district, areas: areas.map((a) => a.name).join(", ") })}
+                        linkClassName="underline"
+                      />
                     </p>
                   ) : errors.postcode ? (
                     err("postcode")
                   ) : coverage?.status === "covered" ? (
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> In our {coverage.area} coverage area</p>
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> {t("In our {area} coverage area", { area: coverage.area })}</p>
                   ) : undefined
                 }
               />
             </div>
             <label className="block sm:col-span-2">
               <span className="flex items-baseline justify-between gap-3">
-                {label("House number and street")}
+                {label(t("House number and street"))}
                 {addressSearch ? (
                   <button type="button" onClick={() => setAddressMode("search")} className="cursor-pointer text-[13px] font-semibold text-navy-800 underline">
                     {text.addressSearchAgain}
                   </button>
                 ) : null}
               </span>
-              <input name="address_line" autoComplete="address-line1" placeholder="e.g. 14 High Street" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={!!errors.address_line} className="field" />
+              <input name="address_line" autoComplete="address-line1" placeholder={t("e.g. 14 High Street")} value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={!!errors.address_line} className="field" />
               {err("address_line")}
             </label>
-            <label className="block">{label("Town")}<input name="town" autoComplete="address-level2" value={town} onChange={(e) => setTown(e.target.value)} aria-invalid={!!errors.town} className="field" />{err("town")}</label>
+            <label className="block">{label(t("Town"))}<input name="town" autoComplete="address-level2" value={town} onChange={(e) => setTown(e.target.value)} aria-invalid={!!errors.town} className="field" />{err("town")}</label>
             <label className="block">{label(text.countyLabel, false)}<input name="county" autoComplete="address-level1" value={county} onChange={(e) => setCounty(e.target.value)} className="field" /></label>
             </div>
-            <label className="block">{label("Preferred start date", false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!errors.start_date} className="field" />{err("start_date")}</label>
+            <label className="block">{label(t("Preferred start date"), false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!errors.start_date} className="field" />{err("start_date")}</label>
             <label className="block sm:col-span-2">
-              {label("Anything we should know?", false)}
-              <textarea name="notes" rows={3} placeholder="Preferred days, interests, access notes. Please no medical details." className="field resize-y" />
+              {label(t("Anything we should know?"), false)}
+              <textarea name="notes" rows={3} placeholder={t("Preferred days, interests, access notes. Please no medical details.")} className="field resize-y" />
             </label>
           </div>
         </section>
 
         {/* Step 3 */}
-        <section hidden={step !== 3} aria-label="Review and pay" className="space-y-5">
+        <section hidden={step !== 3} aria-label={t("Review and pay")} className="space-y-5">
           <h2 className="text-[26px] font-medium text-navy-900">{text.reviewTitle}</h2>
           <dl className="divide-y divide-navy-900/8 rounded-[1.3rem] bg-mist px-5">
-            <Row k="Service" v={`${plan.name} · ${plan.allowance}`} />
-            <Row k="Pay today" v={`${gbp(today)} including VAT`} />
+            <Row k={t("Service")} v={`${plan.name} · ${plan.allowance}`} />
+            <Row k={t("Pay today")} v={t("{price} including VAT", { price: gbp(today) })} />
             {recurring ? (
               <>
-                <Row k="Billing" v={`Every 4 weeks (${BILLING_PERIODS_PER_YEAR} payments a year)`} />
-                {founding ? <Row k="Founding offer" v={`${gbp(plan.introPence!)} per 4 weeks for your first ${FOUNDING_OFFER_MONTHS} months`} /> : null}
-                <Row k="Then" v={`${gbp(plan.standardPence)} per 4 weeks · ${gbp(plan.standardPence * BILLING_PERIODS_PER_YEAR)} a year`} />
+                <Row k={t("Billing")} v={t("Every 4 weeks ({periods} payments a year)", { periods: BILLING_PERIODS_PER_YEAR })} />
+                {founding ? <Row k={t("Founding offer")} v={t("{price} per 4 weeks for your first {months} months", { price: gbp(plan.introPence!), months: FOUNDING_OFFER_MONTHS })} /> : null}
+                <Row k={t("Then")} v={t("{price} per 4 weeks · {annual} a year", { price: gbp(plan.standardPence), annual: gbp(plan.standardPence * BILLING_PERIODS_PER_YEAR) })} />
               </>
             ) : null}
-            <Row k="Cancel" v="According to our terms and your statutory consumer rights" />
+            <Row k={t("Cancel")} v={t("According to our terms and your statutory consumer rights")} />
           </dl>
           <div className="space-y-3">
             <CheckBox name="consent" error={errors.consent}>
-              The person receiving visits knows about and agrees to them, or I am booking for myself. <span className="text-lime-600">*</span>
+              {t("The person receiving visits knows about and agrees to them, or I am booking for myself.")} <span className="text-lime-600">*</span>
             </CheckBox>
             <CheckBox name="terms" error={errors.terms}>
-              I accept the <Link href="/legal/terms-and-conditions" target="_blank" className="font-semibold underline">terms</Link> and{" "}
-              <Link href="/legal/cancellation-policy" target="_blank" className="font-semibold underline">cancellation policy</Link>
-              {recurring ? ", and understand this plan renews every 4 weeks until cancelled" : ""}. <span className="text-lime-600">*</span>
+              <Rich
+                newTab
+                text={
+                  recurring
+                    ? t("I accept the [terms](/legal/terms-and-conditions) and [cancellation policy](/legal/cancellation-policy), and understand this plan renews every 4 weeks until cancelled.")
+                    : t("I accept the [terms](/legal/terms-and-conditions) and [cancellation policy](/legal/cancellation-policy).")
+                }
+                linkClassName="font-semibold underline"
+              />{" "}
+              <span className="text-lime-600">*</span>
             </CheckBox>
-            <CheckBox name="marketing">Send me occasional AngelCheck news (optional).</CheckBox>
+            <CheckBox name="marketing">{t("Send me occasional AngelCheck news (optional).")}</CheckBox>
           </div>
           {status === "error" ? <p role="alert" className="rounded-2xl bg-[#d2373c]/10 px-4 py-3 text-[14px] font-medium text-[#a3242a]">{message}</p> : null}
-          <p className="flex items-center gap-2 text-[13px] text-navy-900/70"><Icon name="lockHeart" size={16} /> You’ll pay on Stripe’s secure checkout. AngelCheck never sees your card details.</p>
+          <p className="flex items-center gap-2 text-[13px] text-navy-900/70"><Icon name="lockHeart" size={16} /> {t("You’ll pay on Stripe’s secure checkout. AngelCheck never sees your card details.")}</p>
         </section>
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-navy-900/8 pt-6">
           {step > 1 ? (
             <button type="button" onClick={() => go(step - 1)} className="inline-flex items-center gap-2 rounded-full px-4 py-3 text-[14.5px] font-semibold text-navy-800 hover:bg-mist">
-              <Icon name="arrowLeft" size={18} /> Back
+              <Icon name="arrowLeft" size={18} /> {t("Back")}
             </button>
           ) : <span />}
           <LiquidButton
@@ -404,12 +416,14 @@ export function BookingFlow({
           </div>
           {recurring ? (
             <p className="mt-2 text-[12.5px] text-white/55">
-              {founding ? `${gbp(plan.introPence!)} every 4 weeks for ${FOUNDING_OFFER_MONTHS} months, then ${gbp(plan.standardPence)}.` : `${gbp(plan.standardPence)} every 4 weeks.`} Cancel any time under our terms.
+              {founding
+                ? t("{intro} every 4 weeks for {months} months, then {price}. Cancel any time under our terms.", { intro: gbp(plan.introPence!), months: FOUNDING_OFFER_MONTHS, price: gbp(plan.standardPence) })
+                : t("{price} every 4 weeks. Cancel any time under our terms.", { price: gbp(plan.standardPence) })}
             </p>
           ) : (
             <p className="mt-2 text-[12.5px] text-white/55">{text.singlePayment}</p>
           )}
-          {founding ? <p className="mt-4 rounded-xl bg-lime-500 px-3 py-2 text-[12.5px] font-semibold text-navy-900">Founding customer price · {foundingRemaining} places left</p> : null}
+          {founding ? <p className="mt-4 rounded-xl bg-lime-500 px-3 py-2 text-[12.5px] font-semibold text-navy-900">{t("Founding customer price · {remaining} places left", { remaining: foundingRemaining })}</p> : null}
         </div>
         <div className="rounded-[1.5rem] bg-lime-500 p-5 text-[13.5px] text-navy-900">
           <p className="font-semibold">{text.afterTitle}</p>
@@ -440,7 +454,7 @@ function CheckBox({ name, error, children }: { name: string; error?: string; chi
         </span>
         <span className="text-[14px] leading-relaxed text-navy-900/75">{children}</span>
       </label>
-      {error ? <p className="mt-1.5 pl-9 text-[13px] font-medium text-[#d2373c]">{error}</p> : null}
+      {error ? <p className="mt-1.5 ps-9 text-[13px] font-medium text-[#d2373c]">{error}</p> : null}
     </div>
   );
 }

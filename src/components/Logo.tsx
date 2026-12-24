@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { AnimatedLogo } from "./AnimatedLogo";
 
 const DARK_LOGO = "/brand/ac-logo-v2-dark.png";

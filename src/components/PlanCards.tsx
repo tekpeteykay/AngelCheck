@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
 import { Icon } from "./Icon";
+import { useT } from "./Language";
 import type { Content } from "@/lib/cms/defaults";
 import { fill } from "@/lib/cms/merge";
 import { cx } from "./ui";
@@ -24,6 +25,7 @@ export function PlanCards({
   allowToggle?: boolean;
   dark?: boolean;
 }) {
+  const t = useT();
   const foundingAvailable = foundingRemaining > 0 && plans.some((p) => p.introPence);
   const [founding, setFounding] = useState(foundingAvailable);
 
@@ -31,7 +33,7 @@ export function PlanCards({
     <div>
       {allowToggle && foundingAvailable ? (
         <div className="mb-8 flex flex-col items-center gap-3">
-          <div role="radiogroup" aria-label="Price view" className={cx("inline-flex rounded-full p-1.5", dark ? "bg-white/10" : "bg-navy-800/8")}>
+          <div role="radiogroup" aria-label={t("Price view")} className={cx("inline-flex rounded-full p-1.5", dark ? "bg-white/10" : "bg-navy-800/8")}>
             {[
               { v: true, l: text.foundingToggle },
               { v: false, l: text.standardToggle },
@@ -108,7 +110,7 @@ export function PlanCards({
                 <Link
                   href={`/book?plan=${p.id}`}
                   className={cx(
-                    "flex h-12 items-center justify-between rounded-full pl-6 pr-1.5 text-[14.5px] font-semibold transition",
+                    "flex h-12 items-center justify-between rounded-full ps-6 pe-1.5 text-[14.5px] font-semibold transition",
                     hl ? "bg-navy-900 text-white hover:bg-navy-800" : "bg-lime-500 text-navy-900 hover:bg-lime-400",
                   )}
                 >

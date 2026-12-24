@@ -2,12 +2,14 @@
 
 import { Rich } from "../Rich";
 import { asOptions, SelectField } from "./SelectField";
+import { useT } from "../Language";
 import { useFormText } from "./FormText";
 import { cx } from "../ui";
 import { Check, CountrySelect, Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
 
 export function WelfareForm() {
   const t = useFormText();
+  const tr = useT();
   const w = t.welfare;
   const { state, errors, submit, reset } = useFormSubmit("/api/forms/welfare");
 
@@ -32,7 +34,7 @@ export function WelfareForm() {
       <Honeypot />
       <fieldset className="space-y-5">
         <legend className="font-display text-[19px] font-medium text-navy-900">{w.aboutYou}</legend>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label={w.fullName} name="full_name" required error={errors.full_name}>
             <input id="full_name" name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />
           </Field>
@@ -50,7 +52,7 @@ export function WelfareForm() {
 
       <fieldset className="space-y-5">
         <legend className="font-display text-[19px] font-medium text-navy-900">{w.aboutConcern}</legend>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label={w.firstName} name="person_first_name" hint={w.firstNameHint}>
             <input id="person_first_name" name="person_first_name" className="field" />
           </Field>
@@ -61,7 +63,7 @@ export function WelfareForm() {
             <input id="service_area" name="service_area" placeholder={w.areaPlaceholder} aria-invalid={!!errors.service_area} className="field" />
           </Field>
           <Field label={w.lastContact} name="last_contact">
-            <SelectField name="last_contact" options={[{ value: "", label: w.lastContactNone }, ...asOptions(t.options.lastContact)]} />
+            <SelectField name="last_contact" options={[{ value: "", label: w.lastContactNone }, ...asOptions(t.options.lastContact, tr)]} />
           </Field>
           <Field label={w.tried} name="tried" className="sm:col-span-2">
             <input id="tried" name="tried" placeholder={w.triedPlaceholder} className="field" />

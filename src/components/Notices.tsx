@@ -1,4 +1,4 @@
-import { getCms } from "@/lib/cms";
+import { getCms } from "@/lib/i18n/site";
 import { Icon } from "./Icon";
 import { Rich } from "./Rich";
 import { cx } from "./ui";

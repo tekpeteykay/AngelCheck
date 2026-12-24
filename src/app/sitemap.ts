@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getCms } from "@/lib/cms";
+import { languages, localePath } from "@/lib/i18n/config";
 
 // Built from the CMS, so services and legal pages added in /admin are listed for Google too.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -10,5 +11,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const legal = c.legal.pages.items.filter((p) => p.slug).map((p) => `/legal/${p.slug}`);
   const latest = Object.values(edited).sort().pop();
   const lastModified = latest ? new Date(latest) : new Date();
-  return [...new Set([...fixed, ...services, ...legal])].map((p) => ({ url: `${base}${p}`, lastModified, changeFrequency: "monthly", priority: p === "" ? 1 : 0.7 }));
+  return [...new Set([...fixed, ...services, ...legal])].map((p) => ({ url: `${base}${p}`, lastModified, changeFrequency: "monthly", priority: p === "" ? 1 : 0.7, alternates: { languages: Object.fromEntries(languages.map((l) => [l.code, `${base}${localePath(p || "/", l.code).replace(/^\/$/, "")}`])) } }));
 }

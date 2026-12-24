@@ -75,6 +75,7 @@ export default async function Privacy({ searchParams }: PageProps<"/admin/privac
           Download everything the website stores: requests, payments, prices, all website text and team logins (without passwords). Keep the file somewhere private, as it contains personal data.
           {storageMode() === "supabase" ? " A weekly encrypted backup can also run automatically from GitHub (see the README)." : ""}
         </p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- an API download, not a page */}
         <a href="/api/admin/backup" className={`${btnLime} mt-4`}>Download a backup</a>
       </section>
 

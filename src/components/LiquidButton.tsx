@@ -7,7 +7,7 @@
 // rendered once in the root layout) on a background layer only, so the text
 // and arrow stay sharp.
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 

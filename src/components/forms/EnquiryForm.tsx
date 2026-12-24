@@ -50,7 +50,7 @@ export function EnquiryForm({
           <Rich text={fill(e2.planNote, { plan: plan.name })} />
         </div>
       ) : null}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label={t.common.fullName} name="full_name" required error={errors.full_name} dark={dark}>
           <input id="full_name" name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className={cx("field", dark && "field-dark")} />
         </Field>

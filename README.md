@@ -134,6 +134,16 @@ Day to day, use `/admin`. In code, the starting content lives here:
 - Icons: `src/components/Icon.tsx` (a custom set drawn for AngelCheck, not from an icon library)
 - Photos: `public/images` (AngelCheck photography plus four stock photos listed in `CREDITS.md`). `src/lib/photo-focus.ts` lists them and says where to crop each one
 
+## Languages
+
+The flag menu at the top offers English, French, Spanish, German, Portuguese, Arabic (right to left) and Chinese. English keeps the short addresses (`/about`); the others have their own (`/fr/about`). A visitor's choice is remembered for a year in the `ac_lang` cookie.
+
+- Public pages live in `src/app/[lang]/`. The admin, emails and API stay in English, and form answers reach the team in English.
+- Translations are in `src/lib/i18n/<code>.json`, keyed by the exact English text: `content` for text from the CMS defaults, `ui` for text in the code (`t("…")`).
+- Text with no translation shows in English. So when English text changes, in the CMS or in `defaults.ts`, add the new wording and its translations to each file.
+- To add a language: add it to `src/lib/i18n/config.ts` and `dictionaries.ts`, then create its JSON file.
+- Legal pages stay in English, with a translated note that says so.
+
 ## Before go-live (from the brief)
 
 Confirm the company name and number, phone, office and hours, domain and email addresses, VAT, cancellation and refund terms, real coverage, social links, and the legal page wording.

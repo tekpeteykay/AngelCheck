@@ -88,7 +88,7 @@ export function FilmPlayer({
           onClick={toggle}
           aria-label={playing ? pauseLabel : playLabel}
           aria-pressed={playing}
-          className="absolute right-3 top-3 grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/85 text-navy-900 backdrop-blur hover:bg-white"
+          className="absolute end-3 top-3 grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/85 text-navy-900 backdrop-blur hover:bg-white"
         >
           <Icon name={playing ? "pause" : "play"} size={20} />
         </button>

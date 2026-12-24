@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { Content } from "@/lib/cms/defaults";
 import { Rich } from "./Rich";
 import { Icon } from "./Icon";
@@ -40,7 +40,7 @@ export function Footer({ settings }: { settings: Content["settings"] }) {
               <ul className="mt-7 space-y-2.5 text-[14.5px]">
                 {contacts.map((c) => (
                   <li key={c.email} className="flex items-center gap-3 text-white/75">
-                    <Icon name="mail" size={18} className="text-lime-400" />
+                    <Icon name="mail" size={18} className="shrink-0 text-lime-400" />
                     <span className="text-white/45">{c.label}:</span>
                     <a href={`mailto:${c.email}`} className="hover:text-lime-400">{c.email}</a>
                   </li>

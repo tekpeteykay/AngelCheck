@@ -1,11 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { searchSite, type SearchEntry } from "@/lib/search-index";
 import { checkCoverage, type CoverageArea } from "@/lib/coverage";
+import { localePath } from "@/lib/i18n/config";
 import { Icon } from "./Icon";
+import { useLang, useT } from "./Language";
+import { Rich } from "./Rich";
 import { cx } from "./ui";
 
 export function SearchOverlay({
@@ -23,6 +26,8 @@ export function SearchOverlay({
   placeholder: string;
   suggestions: string[];
 }) {
+  const t = useT();
+  const lang = useLang();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -46,7 +51,7 @@ export function SearchOverlay({
 
   const go = (r: SearchEntry) => {
     onClose();
-    router.push(r.href);
+    router.push(localePath(r.href, lang));
   };
 
   const grouped = results.reduce<Record<string, SearchEntry[]>>((acc, r) => {
@@ -61,7 +66,7 @@ export function SearchOverlay({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Search AngelCheck"
+        aria-label={t("Search the site")}
         className={cx(
           "relative mx-auto mt-[max(4vh,1rem)] w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden rounded-[1.75rem] bg-mist shadow-2xl transition-all duration-300",
           open ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0",
@@ -76,7 +81,7 @@ export function SearchOverlay({
         >
           <Icon name="search" size={22} className="text-navy-700" />
           <label htmlFor="site-search" className="sr-only">
-            Search
+            {t("Search")}
           </label>
           <input
             ref={input}
@@ -100,7 +105,7 @@ export function SearchOverlay({
             placeholder={placeholder}
             className="h-12 w-full bg-transparent text-navy-900 placeholder:text-navy-900/40 focus:outline-none"
           />
-          <button type="button" onClick={onClose} className="rounded-full bg-mist px-3 py-1.5 text-[12px] font-semibold text-navy-800" aria-label="Close search">
+          <button type="button" onClick={onClose} className="rounded-full bg-mist px-3 py-1.5 text-[12px] font-semibold text-navy-800" aria-label={t("Close search")}>
             Esc
           </button>
         </form>
@@ -117,22 +122,20 @@ export function SearchOverlay({
             >
               <Icon name="pin" />
               <span className="text-[14.5px]">
-                {coverage.status === "covered" ? (
-                  <>
-                    <strong>{coverage.district}</strong> is in our planned {coverage.area} coverage. Check availability →
-                  </>
-                ) : (
-                  <>
-                    <strong>{coverage.district}</strong> isn’t in our planned launch areas yet. Register your interest →
-                  </>
-                )}
+                <Rich
+                  text={
+                    coverage.status === "covered"
+                      ? t("**{district}** is in our planned {area} coverage. Check availability", { district: coverage.district, area: coverage.area })
+                      : t("**{district}** isn’t in our planned launch areas yet. Register your interest", { district: coverage.district })
+                  }
+                />
               </span>
             </Link>
           ) : null}
 
           {!q ? (
             <div className="p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-navy-700/70">Popular searches</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-navy-700/70">{t("Popular searches")}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {suggestions.map((s) => (
                   <button key={s} type="button" onClick={() => {
@@ -146,15 +149,15 @@ export function SearchOverlay({
             </div>
           ) : results.length === 0 && !coverage ? (
             <div className="p-6 text-center text-navy-900/70">
-              <p>No results for “{q}”.</p>
+              <p>{t("No results for “{query}”.", { query: q })}</p>
               <Link href="/contact" onClick={onClose} className="mt-3 inline-block font-semibold text-navy-800 underline underline-offset-4">
-                Ask our team instead
+                {t("Ask our team instead")}
               </Link>
             </div>
           ) : (
             Object.entries(grouped).map(([group, list]) => (
               <div key={group} className="mb-2">
-                <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-navy-700/70">{group}</p>
+                <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-navy-700/70">{t(group)}</p>
                 <ul>
                   {list.map((r) => {
                     idx++;

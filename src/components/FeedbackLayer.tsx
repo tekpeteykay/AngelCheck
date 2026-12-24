@@ -392,6 +392,7 @@ export function FeedbackLayer() {
               {hidden ? "Show" : "Hide"}<span className="hidden sm:inline"> pins</span>
             </button>
             {admin ? (
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- the admin is a separate app shell, so it always loads in full
               <a href="/admin/feedback" className={`${btn} bg-white/10 hover:bg-white/20`}>
                 All<span className="hidden sm:inline"> feedback</span>
               </a>

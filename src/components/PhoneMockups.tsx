@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Icon, iconNames, type IconName } from "./Icon";
 import type { Content } from "@/lib/cms/defaults";
+import { getT } from "@/lib/i18n/site";
 
 function Phone({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
@@ -13,9 +14,10 @@ function Phone({ children, className = "" }: { children: React.ReactNode; classN
   );
 }
 
-export function PhoneMockups({ t, logo }: { t: Content["technology"]["phones"]; logo?: string }) {
+export async function PhoneMockups({ t, logo }: { t: Content["technology"]["phones"]; logo?: string }) {
+  const translate = await getT();
   return (
-    <div className="relative flex justify-center gap-5" aria-label="Illustrative app screens. Fictional sample only." role="img">
+    <div className="relative flex justify-center gap-5" aria-label={translate("Illustrative app screens. Fictional sample only.")} role="img">
       <Phone className="z-10 rotate-[-4deg]">
         <div className="bg-navy-800 px-5 pb-6 pt-10 text-white">
           <Image src={logo || "/brand/ac-logo-v2-dark.png"} alt="" width={1531} height={546} className="h-6 w-auto" />
@@ -34,7 +36,7 @@ export function PhoneMockups({ t, logo }: { t: Content["technology"]["phones"]; 
           <div className="rounded-full bg-navy-800 py-3 text-center text-[13px] font-semibold text-white">{t.familyButton}</div>
         </div>
       </Phone>
-      <Phone className="-ml-16 mt-12 hidden rotate-[5deg] sm:block">
+      <Phone className="-ms-16 mt-12 hidden rotate-[5deg] sm:block">
         <div className="bg-lime-500 px-5 pb-6 pt-10 text-navy-900">
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-navy-900/70">{t.staffApp}</p>
           <p className="mt-4 font-display text-[19px]">{t.staffTitle}</p>

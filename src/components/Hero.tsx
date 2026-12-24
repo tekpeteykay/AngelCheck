@@ -3,10 +3,15 @@
 import { Media } from "@/components/Media";
 import { useCallback, useEffect, useRef, useState, type TouchEvent as RTouchEvent } from "react";
 import type { Content } from "@/lib/cms/defaults";
+import { isRtl } from "@/lib/i18n/config";
 import { Icon, type IconName } from "./Icon";
+import { useLang, useT } from "./Language";
 import { Cta, cx } from "./ui";
 
 export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
+  const t = useT();
+  // Cards run right to left in Arabic, so sideways positions and swipes are mirrored.
+  const flow = isRtl(useLang()) ? -1 : 1;
   const slides = hero.slides.filter((s) => s.image);
   const DURATION = Math.max(2, hero.slideSeconds || 6.5) * 1000;
   const [i, setI] = useState(0);
@@ -33,17 +38,17 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
       if (!view || !track || !card) return;
       const max = Math.max(0, track.scrollWidth - view.clientWidth);
       const first = track.children[0] as HTMLElement;
-      setOffset(Math.min(card.offsetLeft - first.offsetLeft, max));
+      setOffset(flow * Math.min(flow * (card.offsetLeft - first.offsetLeft), max));
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [i, slides.length]);
+  }, [i, slides.length, flow]);
 
   const onDown = (e: RTouchEvent<HTMLDivElement>) => {
     if (window.innerWidth >= 640 || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    gesture.current = { x: t.clientX, y: t.clientY, id: t.identifier, horizontal: null, moved: false, last: t.clientX };
+    const p = e.touches[0];
+    gesture.current = { x: p.clientX, y: p.clientY, id: p.identifier, horizontal: null, moved: false, last: p.clientX };
   };
   const onMove = (e: RTouchEvent<HTMLDivElement>) => {
     const g = gesture.current;
@@ -56,13 +61,14 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
     if (!g.horizontal) return;
     g.moved = true;
     // a little resistance at the ends
-    const atEdge = (dx > 0 && i === 0) || (dx < 0 && i === slides.length - 1);
+    const forward = dx * flow < 0;
+    const atEdge = forward ? i === slides.length - 1 : i === 0;
     setDrag(atEdge ? dx * 0.3 : dx);
   };
   const onUp = () => {
     const g = gesture.current;
     if (!g) return;
-    const dx = g.last - g.x;
+    const dx = (g.last - g.x) * flow;
     gesture.current = null;
     setDrag(null);
     if (!g.moved) return;
@@ -84,7 +90,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
   }, [i, paused, goTo, tick, DURATION, slides.length, drag]);
 
   return (
-    <section aria-roledescription="carousel" aria-label="AngelCheck introduction" className="p-2 sm:p-3">
+    <section aria-roledescription="carousel" aria-label={t("AngelCheck introduction")} className="p-2 sm:p-3">
       <div className="hero-fill relative isolate flex flex-col overflow-hidden rounded-[1.6rem] bg-navy-900 sm:rounded-[2rem] lg:max-h-[900px]">
         {slides.map((s, n) => (
           <div
@@ -110,7 +116,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
         <div className="flex flex-1 flex-col justify-center px-6 pb-8 pt-28 sm:px-12 sm:pb-10 sm:pt-32 lg:px-16">
           <h1 className="animate-fade-up font-display text-[40px] font-medium leading-[1.08] text-white sm:text-[54px] lg:text-[64px]">
             <span className="flex items-center gap-6">
-              <span className="sm:whitespace-nowrap">{hero.line1}</span>
+              <span className="sm:pe-8">{hero.line1}</span>
             </span>
             <span className="flex items-center gap-6">
               <span className="text-lime-400">{hero.line2}</span>
@@ -124,7 +130,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
         </div>
 
         {/* Vertical progress like the reference (01 — 03) */}
-        <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-3 text-[11px] font-semibold text-white/80 sm:flex lg:right-10">
+        <div className="absolute end-6 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-3 text-[11px] font-semibold text-white/80 sm:flex lg:end-10">
           <span>{String(i + 1).padStart(2, "0")}</span>
           <span className="relative h-28 w-[2px] overflow-hidden rounded bg-white/25">
             <span
@@ -137,7 +143,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? "Play slideshow" : "Pause slideshow"}
+            aria-label={paused ? t("Play slideshow") : t("Pause slideshow")}
             className="mt-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/30 text-white transition hover:bg-white/15"
           >
             <Icon name={paused ? "play" : "pause"} size={13} />
@@ -157,7 +163,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
           <div
             ref={trackRef}
             role="tablist"
-            aria-label="Choose a story"
+            aria-label={t("Choose a story")}
             className={cx("hero-track flex gap-3 sm:grid sm:grid-cols-3", drag !== null && "is-dragging")}
             style={{ transform: `translate3d(${-offset + (drag ?? 0)}px,0,0)` }}
           >
@@ -168,7 +174,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
                 aria-selected={n === i}
                 onClick={() => goTo(n)}
                 className={cx(
-                  "group relative flex w-[82%] shrink-0 items-center gap-3 overflow-hidden rounded-[1.1rem] px-4 py-3.5 text-left backdrop-blur-md transition-[background-color,color,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-auto sm:scale-100 sm:opacity-100",
+                  "group relative flex w-[82%] shrink-0 items-center gap-3 overflow-hidden rounded-[1.1rem] px-4 py-3.5 text-start backdrop-blur-md transition-[background-color,color,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-auto sm:scale-100 sm:opacity-100",
                   n === i ? "bg-white text-navy-900" : "scale-[0.94] bg-white/15 text-white opacity-80 hover:bg-white/25",
                 )}
               >
@@ -185,7 +191,7 @@ export function Hero({ hero }: { hero: Content["home"]["hero"] }) {
                   <span className="block truncate text-[13.5px] font-semibold">{s.caption}</span>
                 </span>
                 {n === i && !paused ? (
-                  <span key={tick} style={{ animationDuration: `${DURATION}ms` }} className="absolute bottom-0 left-0 h-[3px] w-full origin-left animate-[progressX_linear_both] bg-lime-500" />
+                  <span key={tick} style={{ animationDuration: `${DURATION}ms` }} className="absolute bottom-0 start-0 h-[3px] w-full origin-left animate-[progressX_linear_both] bg-lime-500" />
                 ) : null}
               </button>
             ))}
