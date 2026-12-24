@@ -574,3 +574,8 @@ select.field {
 [dir="rtl"] .icon-directional {
   scale: -1 1;
 }
+
+/* The "keep it on your phone" card on the AngelCheck Connect page */
+@keyframes ac-pop {
+  from { opacity: 0; transform: translateY(32px); filter: blur(8px); }
+}

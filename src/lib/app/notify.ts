@@ -1,0 +1,83 @@
+import "server-only";
+import crypto from "crypto";
+import { after } from "next/server";
+import * as webpush from "web-push";
+import { sendAppEmail, sendAppTeamEmail } from "../email";
+import { siteUrl } from "../stripe";
+import { appKeys, newId, notices, now, pushes, users, type AppUser } from "./store";
+
+/**
+ * Tells people about something: always in the app's notification list, as a pop-up on their phone if they
+ * switched that on, and by email when it matters. Email wording leaves out private details.
+ */
+export type Note = {
+  title: string;
+  body: string;
+  url: string;
+  icon?: string;
+  /** "yes" = always email, "quiet" = email only people whose phone can't get a pop-up, "no" = never. */
+  email?: "yes" | "quiet" | "no";
+  button?: string;
+  /** Newer pop-ups with the same tag replace older ones. */
+  tag?: string;
+};
+
+export const pushId = (endpoint: string) => crypto.createHash("sha256").update(endpoint).digest("hex");
+
+/** Sends to everyone listed. Returns once the notices are saved; pop-ups and emails go out after the page has answered. */
+export async function notify(to: (string | null | undefined)[], note: Note) {
+  const ids = [...new Set(to.filter((x): x is string => !!x))];
+  if (!ids.length) return;
+  try {
+    const list = (await users.list({ in: { id: ids } })).filter((u) => u.active);
+    await Promise.all(list.map((u) => notices.insert({ id: newId(), user_id: u.id, title: note.title, body: note.body, url: note.url, icon: note.icon ?? "bell", read_at: null, created_at: now() })));
+    after(() => Promise.all(list.map((u) => deliver(u, note))));
+  } catch (e) {
+    console.error("[connect] notify failed", e); // a visit must never fail because a message about it did
+  }
+}
+
+async function deliver(u: AppUser, note: Note) {
+  try {
+    const popped = u.prefs.push === false ? 0 : await push(u.id, note);
+    const mode = note.email ?? "no";
+    if (u.prefs.email === false || mode === "no" || (mode === "quiet" && popped)) return;
+    await sendAppEmail({ to: u.email, name: u.name, title: note.title, text: note.body, url: `${siteUrl()}${note.url}`, button: note.button ?? "Open AngelCheck Connect" });
+  } catch (e) {
+    console.error("[connect] delivery failed", e);
+  }
+}
+
+/** Returns how many of the person's phones took the pop-up. */
+export async function push(userId: string, note: Note): Promise<number> {
+  const subs = await pushes.list({ eq: { user_id: userId } });
+  if (!subs.length) return 0;
+  const k = await appKeys();
+  const payload = JSON.stringify({ title: note.title, body: note.body, url: note.url, tag: note.tag });
+  const sent = await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+          TTL: 6 * 3600,
+          urgency: "high",
+          timeout: 8000,
+          vapidDetails: { subject: "mailto:hello@angelcheck.org", publicKey: k.vapidPublic, privateKey: k.vapidPrivate },
+        });
+        return 1;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await pushes.remove({ eq: { id: s.id } }); // the app was removed from that phone
+        else console.error("[connect] push failed", code ?? e);
+        return 0;
+      }
+    }),
+  );
+  return sent.reduce<number>((a, b) => a + b, 0);
+}
+
+/** Tells the office. Emails go once to the team addresses set in the website admin, not to each login. */
+export async function notifyOffice(note: Note) {
+  const office = await users.list({ eq: { role: "office", active: true } });
+  await notify(office.map((u) => u.id), { ...note, email: "no" });
+  if (note.email === "yes") after(() => sendAppTeamEmail({ title: note.title, text: note.body, url: `${siteUrl()}${note.url}` }));
+}

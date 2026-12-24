@@ -31,9 +31,9 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
 ];
 
-// Every public page address without a language in front: not the admin, APIs, files or billing links.
+// Every public page address without a language in front: not the admin, the app (/connect), APIs, files or billing links.
 const codes = languages.map((l) => l.code);
-const page = `/:path((?!(?:${codes.join("|")}|admin|api|_next)(?:/|$)|billing/.|.*\\.).+)`;
+const page = `/:path((?!(?:${codes.join("|")}|admin|connect|api|_next)(?:/|$)|billing/.|.*\\.).+)`;
 const others = codes.filter((c) => c !== defaultLang).join("|");
 
 const nextConfig: NextConfig = {
@@ -80,6 +80,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The app asks where a visitor's phone is once, when they arrive at a visit. Nothing else on the site can.
+      { source: "/connect/:path*", headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" }] },
       { source: "/admin/:path*", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },

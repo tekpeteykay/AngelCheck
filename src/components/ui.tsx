@@ -28,7 +28,9 @@ export function Tag({ children, tone = "light", className }: { children: ReactNo
 }
 
 type CtaProps = {
-  href: string;
+  /** Left out for a button that does something on the page (with onClick). */
+  href?: string;
+  onClick?: () => void;
   children: ReactNode;
   variant?: "lime" | "navy" | "white" | "ghost";
   size?: "md" | "sm";

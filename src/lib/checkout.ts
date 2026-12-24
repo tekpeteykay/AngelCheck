@@ -14,8 +14,11 @@ export async function foundingApplies(link: PaymentLink, plan: Plan) {
   return claimFoundingPlace(link.token, FOUNDING_CUSTOMER_LIMIT);
 }
 
-/** Creates a hosted Stripe Checkout session for a payment link. Returns the Stripe URL. */
-export async function createCheckoutSession(link: PaymentLink, plan: Plan, lang: Lang = "en"): Promise<string> {
+/**
+ * Creates a hosted Stripe Checkout session for a payment link. Returns the Stripe URL.
+ * `back` sends the customer to the app afterwards instead of the website.
+ */
+export async function createCheckoutSession(link: PaymentLink, plan: Plan, lang: Lang = "en", back?: { success: string; cancel: string }): Promise<string> {
   const s = stripe();
   if (!s) throw new Error("STRIPE_NOT_CONFIGURED");
   const founding = await foundingApplies(link, plan);
@@ -24,8 +27,8 @@ export async function createCheckoutSession(link: PaymentLink, plan: Plan, lang:
     customer_email: link.customer_email,
     client_reference_id: link.token,
     metadata: { token: link.token, plan_id: plan.id, founding: String(founding) },
-    success_url: `${siteUrl()}${localePath("/checkout/success", lang)}?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${siteUrl()}${localePath(`/checkout/${encodeURIComponent(link.token)}`, lang)}?cancelled=1`,
+    success_url: back ? `${siteUrl()}${back.success}` : `${siteUrl()}${localePath("/checkout/success", lang)}?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: back ? `${siteUrl()}${back.cancel}` : `${siteUrl()}${localePath(`/checkout/${encodeURIComponent(link.token)}`, lang)}?cancelled=1`,
     locale: language(lang).stripe,
     billing_address_collection: "required",
     // Short expiry so an unpaid founding place is released quickly (30 minutes is Stripe's minimum).

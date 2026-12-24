@@ -416,3 +416,50 @@ export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
   // A file may be the reason it was refused, so send the message without the files rather than lose it.
   return send({ ...mail([...m.files.map((f) => f.filename), ...m.notAttached]), idempotencyKey: `inbox-alert-no-files/${m.id}` });
 }
+
+// ---------- AngelCheck Connect (the app) ----------
+
+/** The 6-digit code for signing in to the app. The code is in the subject so it can be read from the phone's notification. */
+export async function sendAppCode(to: string, code: string, minutes: number) {
+  const c = await getContent();
+  const lines = [`Your AngelCheck Connect code is:`, `It works for ${minutes} minutes. Type it into the app to sign in.`, "Didn’t ask for this? You can ignore this email. Never share this code with anyone. AngelCheck will never ask you for it."];
+  return send({
+    to: [to],
+    subject: `${code} is your AngelCheck code`,
+    html: layout(
+      `<p style="margin:0 0 10px">${esc(lines[0])}</p><p style="margin:0 0 14px;font-size:34px;font-weight:bold;letter-spacing:8px;color:#081540">${code}</p>${lines.slice(1).map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}`,
+      rich(c.settings.emails.footerNote, siteBase()),
+    ),
+    text: [lines[0], code, ...lines.slice(1)].join("\n\n"),
+  });
+}
+
+type AppMail = { title: string; text: string; url: string };
+
+/** News from the app: a visit is confirmed, finished, changed… Never throws. */
+export async function sendAppEmail(m: AppMail & { to: string; name: string; button: string }) {
+  try {
+    const c = await getContent();
+    const hello = `Hello ${greetingName(m.name) || "there"},`;
+    await send({
+      to: [m.to],
+      subject: m.title,
+      html: layout(`<p style="margin:0 0 14px">${esc(hello)}</p><p style="margin:0 0 8px;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:0">${esc(m.text)}</p>${button(m.url, m.button)}`, `You can turn these emails off in the app, under You. ${rich(c.settings.emails.footerNote, siteBase())}`),
+      text: [hello, m.title, m.text, m.url].join("\n\n"),
+      replyTo: c.settings.contact.emails[0]?.email,
+    });
+  } catch (e) {
+    console.error("[email] app email failed", e);
+  }
+}
+
+/** App news for the office, sent to the bookings addresses in Settings › Emails. Never throws. */
+export async function sendAppTeamEmail(m: AppMail) {
+  try {
+    const to = await teamAddresses("Online booking");
+    if (!to.length) return;
+    await send({ to, subject: `AngelCheck Connect: ${m.title}`, html: layout(`<p style="margin:0 0 8px;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:0">${esc(m.text)}</p>${button(m.url, "Open in the app")}`, "Sent by AngelCheck Connect."), text: [m.title, m.text, m.url].join("\n\n") });
+  } catch (e) {
+    console.error("[email] app team email failed", e);
+  }
+}

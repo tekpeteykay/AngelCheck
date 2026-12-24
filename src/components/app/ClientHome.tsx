@@ -1,0 +1,209 @@
+import Link from "next/link";
+import { LiquidButton } from "@/components/LiquidButton";
+import { bringFromWebsite, fillFor, peopleFor, plansOf, viewVisits, visitsFor, type VisitView } from "@/lib/app/visits";
+import { appKeys, series, type AppUser } from "@/lib/app/store";
+import { clock, friendlyDay, longDay, nowMs } from "@/lib/app/time";
+import { firstName, liveStatuses, moodLabel } from "@/lib/app/words";
+import { getPaymentLink } from "@/lib/db";
+import { AppIcon } from "./AppIcon";
+import { Carousel } from "./Carousel";
+import { Live } from "./client";
+import { HomeTop } from "./HomeTop";
+import { Avatar, Cover, Glow, Heading, Status, StepBars, VisitRow, photoUrl } from "./kit";
+import { PushCard } from "./PushToggle";
+import { WeekStrip } from "./WeekStrip";
+
+export async function ClientHome({ me }: { me: AppUser }) {
+  await bringFromWebsite(me);
+  await fillFor(me);
+  const day = 86400_000;
+  const [list, rows, keys, plans] = await Promise.all([peopleFor(me), visitsFor(me, { from: nowMs() - 45 * day, to: nowMs() + 60 * day }), appKeys(), plansOf(me)]);
+  const all = await viewVisits(rows, me);
+  const live = all.filter((v) => liveStatuses.includes(v.status));
+  const soon = all.filter((v) => (v.status === "requested" || v.status === "confirmed") && Date.parse(v.starts_at) > nowMs() - 3 * 3600_000);
+  const update = all.filter((v) => v.update && v.status === "finished").at(-1);
+  const waiting = (await Promise.all((await series.list({ in: { person_id: list.map((a) => a.person.id) } })).map(async (s) => ({ s, link: await getPaymentLink(s.pay_token) })))).filter((x) => x.link?.status === "pending" && x.link.customer_email === me.email);
+  const problem = plans.find((p) => p.status === "past_due");
+
+  if (!list.length)
+    return (
+      <main className="cx-page">
+        <HomeTop me={me} line="Let’s get you started" />
+        <div className="cx-in space-y-5">
+          <div className="glow">
+            <Glow src="/images/friends-laughing-together.jpg" />
+            <div className="melt flex min-h-[27rem] flex-col justify-end p-6" style={{ "--melt": "34%" } as React.CSSProperties}>
+              <Cover src="/images/friends-laughing-together.jpg" priority />
+              <h2 className="text-[30px] font-semibold leading-[1.12]">Who would you like us to visit?</h2>
+              <p className="mt-2 text-[16px] leading-relaxed text-white/85">Tell us a little about them. Then choose a day, and we’ll find the right person to pop round.</p>
+              <div className="mt-5"><LiquidButton href="/connect/family/new?next=book">Add someone</LiquidButton></div>
+            </div>
+          </div>
+          <ol className="tray space-y-2">
+            {[["person", "Tell us about them", "What they enjoy, and how to reach them"], ["diary", "Pick a day and time", "A one-off visit, or regular ones"], ["heartCheck", "Follow along", "See when we arrive, and how it went"]].map(([icon, a, b]) => (
+              <li key={a} className="leaf flex items-center gap-3.5 p-3.5">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-800 text-lime-400"><AppIcon name={icon} size={21} /></span>
+                <span><span className="block font-display text-[16px] font-semibold text-navy-900">{a}</span><span className="block text-[14px] text-navy-900/65">{b}</span></span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </main>
+    );
+
+  const line = live[0] ? "A visit is happening now" : soon[0] ? `Next visit: ${friendlyDay(soon[0].starts_at)}, ${clock(soon[0].starts_at)}` : "No visits booked yet";
+  return (
+    <main className="cx-page">
+      <Live every={live.length ? 10 : 45} />
+      <HomeTop me={me} line={line} />
+      <div className="cx-in space-y-7">
+        {live.map((v) => <LiveCard key={v.id} v={v} />)}
+
+        {problem ? (
+          <Link href="/connect/you" className="tap flex items-center gap-3 rounded-[1.6rem] bg-[#fff1cf] p-4 text-[15px] font-medium text-[#5a3e00]"><AppIcon name="card" size={22} className="shrink-0" /> Your last payment didn’t go through. Tap to fix it.</Link>
+        ) : null}
+        {waiting.map(({ s }) => (
+          <Link key={s.id} href={`/connect/family/${s.person_id}`} className="tap flex items-center gap-3 rounded-[1.6rem] bg-[#fff1cf] p-4 text-[15px] font-medium text-[#5a3e00]"><AppIcon name="card" size={22} className="shrink-0" /> One thing left: pay for {firstName(list.find((a) => a.person.id === s.person_id)?.person.name ?? "the")}’s plan to start the visits.</Link>
+        ))}
+        <PushCard publicKey={keys.vapidPublic} text="Know the moment a visit starts and finishes." />
+
+        {soon.length ? (
+          <section>
+            <Heading action={{ href: "/connect/visits", text: "See all" }}>Coming up</Heading>
+            <Carousel label="Upcoming visits">{soon.slice(0, 5).map((v) => <SoonCard key={v.id} v={v} small={live.length > 0} />)}</Carousel>
+          </section>
+        ) : !live.length ? (
+          <section className="glow">
+            <Glow src="/images/neighbourhood-walk.jpg" />
+            <div className="melt flex min-h-[23rem] flex-col justify-end p-6" style={{ "--melt": "36%" } as React.CSSProperties}>
+              <Cover src="/images/neighbourhood-walk.jpg" priority />
+              <h2 className="text-[27px] font-semibold leading-tight">Shall we pop round?</h2>
+              <p className="mt-1.5 text-[16px] text-white/85">Pick a day for {firstName(list[0].person.name)}. It takes about a minute.</p>
+              <div className="mt-5"><LiquidButton href="/connect/book">Book a visit</LiquidButton></div>
+            </div>
+          </section>
+        ) : null}
+
+        {update ? (
+          <section>
+            <Heading>Latest update</Heading>
+            <Link href={`/connect/visits/${update.id}`} className="mist-lime tap block rounded-[2rem] p-5 text-navy-900">
+              <span className="flex items-center gap-3">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/75"><AppIcon name={update.update!.mood} size={27} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[17px] font-semibold">{update.person.first}: {moodLabel(update.update!.mood).toLowerCase()}</span>
+                  <span className="block text-[14px] text-navy-900/70">{update.staff ? `${update.staff.first}, ` : ""}{friendlyDay(update.starts_at)}</span>
+                </span>
+              </span>
+              {update.update!.photos[0] ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={photoUrl(update.update!.photos[0])} alt="" className="mt-4 h-44 w-full rounded-[1.4rem] object-cover" />
+              ) : null}
+              <span className="mt-4 line-clamp-3 text-[16px] leading-relaxed">“{update.update!.note}”</span>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-[14.5px] font-semibold">{update.rating ? "Read it again" : "Read it and say thank you"} <AppIcon name="arrowRight" size={17} /></span>
+            </Link>
+          </section>
+        ) : null}
+
+        <section>
+          <Heading>Your week</Heading>
+          <WeekStrip visits={all.map((v) => ({ id: v.id, at: v.starts_at, off: v.status === "cancelled" }))} empty="Nothing on this day." bookLink>
+            {all.filter((v) => v.status !== "cancelled").map((v) => <VisitRow key={v.id} v={v} />)}
+          </WeekStrip>
+        </section>
+
+        <section>
+          <Heading>Your people</Heading>
+          <div className="no-scrollbar -mx-[1.15rem] flex gap-3 overflow-x-auto px-[1.15rem] pb-1">
+            {list.map(({ person }) => (
+              <Link key={person.id} href={`/connect/family/${person.id}`} className="glass tap flex w-[8.6rem] shrink-0 flex-col items-center rounded-[1.8rem] px-3 pb-4 pt-4 text-center">
+                <Avatar who={person} size={76} />
+                <span className="mt-3 w-full truncate font-display text-[16px] font-semibold text-navy-900">{firstName(person.name)}</span>
+                <span className="w-full truncate text-[13.5px] text-navy-900/60">{person.relationship || person.town}</span>
+              </Link>
+            ))}
+            <Link href="/connect/family/new" className="tap flex w-[8.6rem] shrink-0 flex-col items-center justify-center rounded-[1.8rem] border-2 border-dashed border-navy-900/20 px-3 text-center text-navy-900">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white"><AppIcon name="plus" size={22} /></span>
+              <span className="mt-2.5 text-[14.5px] font-semibold">Add someone</span>
+            </Link>
+          </div>
+        </section>
+
+        {plans.filter((p) => p.total).map((p) => (
+          <section key={p.token} className="mist-navy flex items-center gap-4 rounded-[2rem] p-5">
+            <Ring value={p.total - p.left} of={p.total} />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[18px] font-semibold">{p.name} plan</h2>
+              <p className="mt-0.5 text-[14.5px] leading-snug text-white/80">{p.left ? `${p.left} of ${p.total} visits still to book before ${friendlyDay(p.renews)}` : `All ${p.total} visits booked until ${friendlyDay(p.renews)}`}</p>
+            </div>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function Ring({ value, of }: { value: number; of: number }) {
+  const r = 27;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-flex h-16 w-16 shrink-0 items-center justify-center" aria-hidden>
+      <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="6" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#b5e618" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(c * Math.min(value, of)) / of} ${c}`} />
+      </svg>
+      <span className="font-display text-[17px] font-semibold">{value}/{of}</span>
+    </span>
+  );
+}
+
+/** A visit happening right now: big photo, glass panel, and how far along it is. */
+export function LiveCard({ v }: { v: VisitView }) {
+  const here = v.status === "arrived";
+  const done = v.tasks.filter((t) => t.done_at).length;
+  const last = v.tasks.filter((t) => t.done_at).sort((a, b) => a.done_at!.localeCompare(b.done_at!)).at(-1);
+  const name = v.staff?.first ?? "Your visitor";
+  return (
+    <div className="glow">
+      <Glow src={v.cover} />
+      <Link href={`/connect/visits/${v.id}`} className="melt tap flex min-h-[29rem] flex-col justify-between p-3" style={{ "--melt": "70%" } as React.CSSProperties}>
+        <Cover src={v.cover} priority />
+        <span className="flex items-start justify-between p-2">
+          <Status status={v.status} glass />
+          {v.staff ? <Avatar who={v.staff} size={52} className="ring-[3px] ring-white/70" /> : null}
+        </span>
+        <span className="glass-clear block rounded-[1.8rem] p-5">
+          <span className="block font-display text-[25px] font-semibold leading-[1.15]">{here ? (v.person.me ? `${name} is with you now` : `${name} is with ${v.person.first} now`) : `${name} is on the way${v.person.me ? "" : ` to ${v.person.first}`}`}</span>
+          <span className="mb-4 mt-1.5 block text-[15.5px] text-white/85">{here ? (last ? `Just done: ${last.label.toLowerCase()}` : `Arrived at ${clock(v.times.arrived!)}`) : v.eta ? `About ${v.eta} minutes away` : `Due at ${clock(v.starts_at)}`}</span>
+          <StepBars status={v.status} dark />
+          <span className="mt-4 flex items-center justify-between">
+            <span className="text-[15px] font-medium">{here && v.tasks.length ? `${done} of ${v.tasks.length} things done` : "Follow the visit"}</span>
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/75"><AppIcon name="arrowRight" size={20} /></span>
+          </span>
+        </span>
+      </Link>
+    </div>
+  );
+}
+
+function SoonCard({ v, small }: { v: VisitView; small?: boolean }) {
+  return (
+    <div className="glow">
+      <Glow src={v.cover} />
+      <Link href={`/connect/visits/${v.id}`} className={`melt flex flex-col justify-between p-5 ${small ? "min-h-[24rem]" : "min-h-[27rem]"}`} style={{ "--melt": "46%" } as React.CSSProperties}>
+        <Cover src={v.cover} priority={!small} />
+        <span><Status status={v.status} late={v.late} glass /></span>
+        <span className="flex flex-col items-center text-center">
+          <span className="mb-3 flex -space-x-3">
+            {v.person.photo ? null : <Avatar who={v.person} size={56} className="ring-[3px] ring-white/80" />}
+            {v.staff ? <Avatar who={v.staff} size={56} className="ring-[3px] ring-white/80" /> : null}
+          </span>
+          <span className="font-display text-[27px] font-semibold leading-[1.12]">{v.title}</span>
+          <span className="mt-2 text-[16px] text-white/90">{longDay(v.starts_at)}, {clock(v.starts_at)}</span>
+          <span className="text-[15px] text-white/75">{v.staff ? `with ${v.staff.name}` : v.person.town}</span>
+        </span>
+      </Link>
+    </div>
+  );
+}
+

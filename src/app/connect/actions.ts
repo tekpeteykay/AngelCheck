@@ -1,0 +1,755 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { after } from "next/server";
+import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, getUser, prepare, requireUser, sendCode, startSession } from "@/lib/app/auth";
+import { notify, notifyOffice, push, pushId } from "@/lib/app/notify";
+import { appSettings, deletePhotos, family, messages, newId, notices, now, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
+import { addDays, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
+import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
+import { firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
+import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
+import { getContent } from "@/lib/cms";
+import { checkCoverage } from "@/lib/coverage";
+import { countFoundingCustomers, createPaymentLink, getAdminUserByEmail, getPaymentLink, getPlan, insertEnquiry, updateEnquiryStatus, updatePaymentLink } from "@/lib/db";
+import { sendSubmissionEmails } from "@/lib/email";
+import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
+import { rateLimited } from "@/lib/spam";
+import { stripe } from "@/lib/stripe";
+import { clean, cleanMultiline, EMAIL_RE, normalisePhone } from "@/lib/validation";
+
+// Everything the app's buttons do. Each action checks who is asking and what they may touch,
+// because an action can be called directly, without the screen it belongs to.
+
+export type Result = { ok: true; go?: string; message?: string } | { ok: false; error: string };
+const no = (error: string): Result => ({ ok: false, error });
+const refresh = () => revalidatePath("/connect", "layout");
+const visitUrl = (v: Pick<Visit, "id">) => `/connect/visits/${v.id}`;
+const str = (f: FormData, k: string, max = 200) => clean(f.get(k), max);
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+const isTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+async function visitorIp() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+}
+
+// ---------- signing in ----------
+export async function askForCode(raw: string): Promise<{ ok: true; code?: string } | { ok: false; error: string }> {
+  const email = clean(raw, 160).toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, error: "Please check your email address." };
+  const busy = { ok: false as const, error: "Too many tries. Please wait a few minutes and try again." };
+  if (await rateLimited(await visitorIp(), 12, 15 * 60_000, "app-code-ip")) return busy;
+  if (await rateLimited(email, 4, 15 * 60_000, "app-code")) return busy;
+  if (!(await prepare())) return { ok: false, error: "The app isn’t quite ready yet. Please try again soon." };
+  const r = await sendCode(email);
+  return r.sent ? { ok: true, code: r.code } : { ok: false, error: "We couldn’t send your code just now. Please try again in a moment." };
+}
+
+export async function signIn(email: string, code: string): Promise<{ ok: true; go: string } | { ok: false; error: string } | { ok: false; needsApp: string }> {
+  const who = clean(email, 160).toLowerCase();
+  if (await rateLimited(await visitorIp(), 30, 15 * 60_000, "app-try-ip")) return { ok: false, error: "Too many tries. Please wait a few minutes and try again." };
+  const r = await checkCode(who, clean(code, 10).replace(/\D/g, ""));
+  return r.ok ? { ok: true, go: await afterSignIn(who) } : r;
+}
+
+export async function signInWithAuthenticator(email: string, ticket: string, code: string) {
+  const who = clean(email, 160).toLowerCase();
+  if (await rateLimited(who, 8, 15 * 60_000, "app-totp")) return { ok: false as const, error: "Too many tries. Please wait a few minutes and try again." };
+  const r = await checkAuthenticator(who, clean(ticket, 200), clean(code, 10));
+  if (r.ok) return { ok: true as const, go: await afterSignIn(who) };
+  return { ok: false as const, error: "error" in r ? r.error : "Please start again with your email." };
+}
+
+async function afterSignIn(email: string) {
+  let user = await users.first({ eq: { email } });
+  if (user) await bringFromWebsite(user);
+  user = await users.first({ eq: { email } });
+  return user?.name ? "/connect" : "/connect/hello";
+}
+
+export async function demoSignIn(email: string) {
+  if (!demoMode()) return;
+  await prepare();
+  const user = await users.first({ eq: { email } });
+  if (user) await startSession(user);
+  redirect("/connect");
+}
+
+export async function signOut(endpoint?: string) {
+  const me = await getUser();
+  // This phone stops getting pop-ups meant for the person who just left.
+  if (me && endpoint) await pushes.remove({ eq: { id: pushId(clean(endpoint, 1000)), user_id: me.id } });
+  await endSession();
+  redirect("/connect/sign-in");
+}
+
+export async function signOutEverywhere() {
+  const me = await requireUser();
+  await users.update(me.id, { session_version: me.session_version + 1 });
+  await pushes.remove({ eq: { user_id: me.id } });
+  await endSession();
+  redirect("/connect/sign-in");
+}
+
+// ---------- you ----------
+export async function saveMe(f: FormData): Promise<Result> {
+  const me = await getUser();
+  if (!me) redirect("/connect/sign-in");
+  const name = str(f, "name", 80);
+  if (name.length < 2) return no("Please tell us your name.");
+  const rawPhone = str(f, "phone", 30);
+  const phone = rawPhone ? normalisePhone(/^0/.test(rawPhone) ? `+44${rawPhone.slice(1)}` : rawPhone) : null;
+  if (rawPhone && !phone) return no("That phone number doesn’t look right. Start with + and your country code, or 0 for a UK number.");
+  await users.update(me.id, { name, phone });
+  refresh();
+  return { ok: true, go: f.get("first") ? "/connect" : undefined, message: "Saved" };
+}
+
+export async function savePrefs(prefs: { push?: boolean; email?: boolean }): Promise<Result> {
+  const me = await requireUser();
+  await users.update(me.id, { prefs: { ...me.prefs, ...(typeof prefs.push === "boolean" ? { push: prefs.push } : {}), ...(typeof prefs.email === "boolean" ? { email: prefs.email } : {}) } });
+  refresh();
+  return { ok: true };
+}
+
+export async function askToDelete(): Promise<Result> {
+  const me = await requireUser();
+  await notifyOffice({ title: "Someone asked to delete their account", body: `${me.name} would like their account and details deleted. An owner can do this in the website admin, under Privacy.`, url: "/connect", icon: "lockHeart", email: "yes" });
+  return { ok: true, message: "Thank you. Our team will delete your details and email you when it’s done." };
+}
+
+const JPEG = (b: Buffer) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+async function readPhotoField(f: FormData, k = "photo"): Promise<Buffer | null> {
+  const file = f.get(k);
+  if (!(file instanceof File) || !file.size || file.size > 3_500_000) return null;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  return JPEG(bytes) ? bytes : null;
+}
+
+/** A profile picture for yourself, a visitor (office), or someone you look after. */
+export async function setPhoto(kind: "u" | "p", id: string, f: FormData): Promise<Result> {
+  const me = await requireUser();
+  const bytes = await readPhotoField(f);
+  if (!bytes) return no("We couldn’t use that photo. Please try another one.");
+  if (kind === "u") {
+    if (id !== me.id && me.role !== "office") return no("You can’t change this photo.");
+    const u = await users.get(id);
+    if (!u) return no("We couldn’t find that person.");
+    await users.update(id, { photo: await savePhoto("u", id, bytes) });
+    await deletePhotos([u.photo]);
+  } else {
+    const a = await personFor(me, id);
+    if (!a || (!a.mine && me.role !== "office")) return no("You can’t change this photo.");
+    await people.update(id, { photo: await savePhoto("p", id, bytes) });
+    await deletePhotos([a.person.photo]);
+  }
+  refresh();
+  return { ok: true, message: "Photo saved" };
+}
+
+// ---------- people receiving visits ----------
+export async function savePerson(f: FormData): Promise<Result> {
+  const me = await requireUser("client", "office");
+  const id = str(f, "id", 40);
+  const old = id ? await personFor(me, id) : null;
+  if (id && (!old || (!old.mine && me.role !== "office"))) return no("You can’t change these details.");
+  let owner = old?.person.owner_id ?? me.id;
+  if (!id && me.role === "office") {
+    const client = await users.get(str(f, "owner", 40));
+    if (client?.role !== "client") return no("Please choose the client first.");
+    owner = client.id;
+  }
+  const relationship = str(f, "relationship", 40);
+  const name = str(f, "name", 80) || (relationship === "Me" ? me.name : "");
+  const address_line = str(f, "address_line", 160);
+  const town = str(f, "town", 80);
+  const postcode = str(f, "postcode", 12).toUpperCase();
+  if (name.length < 2) return no("Please add their name.");
+  if (address_line.length < 3 || town.length < 2) return no("Please add the address we should visit.");
+  const cover = checkCoverage(postcode, (await getContent()).settings.coverage.areas);
+  if (cover.status === "invalid") return no("Please check the postcode.");
+  if (cover.status === "not-covered") return no(`We don’t visit ${cover.district} yet. We’re starting in the West Midlands and growing.`);
+  if (!id && f.get("agreed") !== "on") return no("Please confirm they’re happy to have visits.");
+  const moved = !old || old.person.postcode !== postcode;
+  const row: Partial<Person> = {
+    name,
+    relationship,
+    address_line,
+    town,
+    postcode,
+    phone: str(f, "phone", 30) || null,
+    likes: cleanMultiline(f.get("likes"), 600),
+    good_to_know: cleanMultiline(f.get("good_to_know"), 600),
+    entry_notes: cleanMultiline(f.get("entry_notes"), 400),
+    emergency_name: str(f, "emergency_name", 80),
+    emergency_phone: str(f, "emergency_phone", 30),
+    ...(moved ? await findPlace(postcode) : {}),
+  };
+  if (old) {
+    await people.update(id, row);
+    refresh();
+    return { ok: true, go: `/connect/family/${id}`, message: "Saved" };
+  }
+  const made = await people.insert(blankPerson({ ...row, owner_id: owner, name }));
+  const photo = await readPhotoField(f);
+  if (photo) await people.update(made.id, { photo: await savePhoto("p", made.id, photo) });
+  refresh();
+  return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${made.id}` : `/connect/family/${made.id}` };
+}
+
+export async function archivePerson(id: string): Promise<Result> {
+  const me = await requireUser("client", "office");
+  const a = await personFor(me, id);
+  if (!a || (!a.mine && me.role !== "office")) return no("You can’t remove this person.");
+  const open = await visits.list({ eq: { person_id: id }, in: { status: openStatuses } });
+  if (open.length) return no("Please cancel their upcoming visits first.");
+  for (const s of await series.list({ eq: { person_id: id } })) await series.update(s.id, { paused: true });
+  await people.update(id, { archived: true });
+  refresh();
+  return { ok: true, go: "/connect" };
+}
+
+export async function invite(personId: string, f: FormData): Promise<Result> {
+  const me = await requireUser("client");
+  const a = await personFor(me, personId);
+  if (!a?.mine) return no("Only the person who added them can invite others.");
+  const email = str(f, "email", 160).toLowerCase();
+  const name = str(f, "name", 60);
+  if (!EMAIL_RE.test(email)) return no("Please check their email address.");
+  if (email === me.email) return no("That’s your own email.");
+  if (await rateLimited(me.id, 10, 86400_000, "app-invite")) return no("That’s a lot of invites today. Please try again tomorrow.");
+  const old = await family.first({ eq: { person_id: personId, email } });
+  if (old) return no("They’ve already been invited.");
+  await family.insert({ id: newId(), person_id: personId, email, name, can_book: f.get("can_book") === "on", created_at: now() });
+  const known = await users.first({ eq: { email } });
+  const who = firstName(a.person.name);
+  const title = `${firstName(me.name)} invited you to follow ${who}’s visits`;
+  const body = "Open AngelCheck Connect and sign in with this email address. You’ll see upcoming visits and how they went.";
+  if (known) await notify([known.id], { title, body, url: "/connect", icon: "heartCheck", email: "yes" });
+  else after(async () => (await import("@/lib/email")).sendAppEmail({ to: email, name, title, text: body, url: `${(await import("@/lib/stripe")).siteUrl()}/connect`, button: "Open AngelCheck Connect" }));
+  refresh();
+  return { ok: true, message: "Invite sent" };
+}
+
+export async function uninvite(id: string): Promise<Result> {
+  const me = await requireUser("client");
+  const row = await family.get(id);
+  if (!row || !(await personFor(me, row.person_id))?.mine) return no("You can’t change this.");
+  await family.remove({ eq: { id } });
+  refresh();
+  return { ok: true, message: "Removed" };
+}
+
+// ---------- booking ----------
+export type Booking = { personId: string; planId?: string; planToken?: string; date: string; time: string; days: number[]; tasks: string[]; ask: string; staffId?: string; agreed: boolean; minutes?: number };
+
+export async function book(b: Booking): Promise<Result> {
+  const me = await requireUser("client", "office");
+  const a = await personFor(me, clean(b.personId, 40));
+  if (!a?.canBook) return no("You can’t book for this person.");
+  const person = a.person;
+  if (!isDate(b.date) || !isTime(b.time)) return no("Please choose a day and a time.");
+  const today = dayKey();
+  if (b.date < (me.role === "office" ? today : addDays(today, 1))) return no("Please choose a day from tomorrow onwards.");
+  if (b.date > addDays(today, 180)) return no("Please choose a day within the next 6 months.");
+  if (b.time < "08:00" || b.time > "19:00") return no("Please choose a time between 8 in the morning and 7 in the evening.");
+  const tasks = (Array.isArray(b.tasks) ? b.tasks : []).map((t) => clean(t, 80)).filter(Boolean).slice(0, 10);
+  const ask = cleanMultiline(b.ask, 600);
+  const wanted = b.staffId ? await users.get(b.staffId) : null;
+  const want_staff_id = wanted?.role === "staff" && wanted.active ? wanted.id : null;
+  const starts_at = ukTime(b.date, b.time).toISOString();
+  const base = { person_id: person.id, booked_by: me.id, starts_at, tasks: tasks.map((label) => ({ label, done_at: null })), ask, want_staff_id };
+  const who = firstName(person.name);
+
+  // 1. The office books on someone's behalf. Payment is arranged by the team.
+  if (me.role === "office") {
+    const v = await visits.insert(newVisit({ ...base, minutes: [30, 60, 90, 120].includes(Number(b.minutes)) ? Number(b.minutes) : 60 }));
+    await notify(await followers(person), { title: `A visit is booked for ${who}`, body: `${friendlyTime(starts_at)}. We’ll tell you who is coming.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+    refresh();
+    return { ok: true, go: visitUrl(v) };
+  }
+  if (await rateLimited(me.id, 20, 60 * 60_000, "app-book")) return no("That’s a lot of bookings at once. Please try again a little later.");
+
+  // 2. A visit that's already part of their paid plan.
+  if (b.planToken) {
+    const plan = (await plansOf(me, Date.parse(starts_at))).find((p) => p.token === b.planToken);
+    if (!plan || plan.status !== "paid") return no("We couldn’t use your plan. Please check your payment under You.");
+    if (plan.left < 1) return no(`You’ve used all ${plan.total} visits in your plan for that 4-week period. You can book a one-off visit instead.`);
+    const v = await visits.insert(newVisit({ ...base, minutes: plan.minutes, pay_token: plan.token }));
+    await notifyOffice({ title: "New visit to arrange", body: `${person.name}, ${friendlyTime(starts_at)}. Part of a plan.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+    refresh();
+    return { ok: true, go: `${visitUrl(v)}?new=1` };
+  }
+
+  // 3. Something new to pay for: a one-off visit or a plan.
+  const plan = await getPlan(clean(b.planId, 60));
+  if (!plan || plan.deletedAt || !isBookable(plan)) return no("Please choose a visit.");
+  if (b.agreed !== true) return no("Please tick the box to agree before you book.");
+  const spec = planSpec(plan);
+  const isPlan = plan.kind !== "one-off";
+  if (isPlan && !spec) return no("Please message our team to set up this plan.");
+  const rhythm = spec ? planRhythm(spec) : null;
+  const days = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number))].filter((d) => d >= 1 && d <= (spec?.weekdays ? 5 : 7)).sort();
+  if (rhythm && days.length !== rhythm.days) return no(`Please choose ${rhythm.days} ${rhythm.days === 1 ? "day" : "days"} of the week.`);
+
+  const founding = !!plan.introPence && (await countFoundingCustomers()) < FOUNDING_CUSTOMER_LIMIT;
+  const record = {
+    type: "booking" as const,
+    full_name: me.name,
+    email: me.email,
+    phone: me.phone,
+    country: null,
+    service_area: person.postcode,
+    service: plan.kind === "one-off" ? "one-off-visit" : plan.kind === "international" ? "international-plan" : "regular-visits",
+    relationship: person.relationship || null,
+    plan_id: plan.id,
+    message: ask || null,
+    marketing_opt_in: false,
+    payload: { booked_in: "AngelCheck Connect", person_name: person.name, address_line: person.address_line, town: person.town, postcode: person.postcode, start_date: b.date, time: b.time, ...(days.length && isPlan ? { days: days.join(",") } : {}), founding },
+  };
+  const enquiry = await insertEnquiry(record);
+  after(() => sendSubmissionEmails({ ...record, ref: enquiry.ref }));
+  const link = await createPaymentLink({ enquiry_id: enquiry.id, plan_id: plan.id, customer_email: me.email, customer_name: me.name, founding_offer: founding });
+
+  let back = "/connect/visits";
+  if (isPlan) {
+    let first = b.date;
+    while (!days.includes(weekday(first))) first = addDays(first, 1);
+    await series.insert({ id: newId(), person_id: person.id, booked_by: me.id, plan_id: plan.id, pay_token: link.token, days, time: b.time, every_weeks: rhythm!.everyWeeks, starts_on: first, minutes: spec!.minutes, want_staff_id, tasks, ask, paused: false, filled_to: null, created_at: now() });
+    back = `/connect/family/${person.id}`;
+  } else {
+    const v = await visits.insert(newVisit({ ...base, minutes: planMinutes(plan), plan_id: plan.id, pay_token: link.token }));
+    back = visitUrl(v);
+  }
+  await notifyOffice({ title: isPlan ? "New plan booked" : "New visit booked", body: `${person.name}: ${plan.name}, from ${friendlyTime(starts_at)}.`, url: back, icon: "calendarHeart" });
+  refresh();
+  if (stripe()) {
+    try {
+      return { ok: true, go: await createCheckoutSession(link, plan, "en", payUrls(back)) };
+    } catch (e) {
+      console.error("[connect] checkout", e); // the booking is saved, with a Pay now button
+    }
+  }
+  return { ok: true, go: `${back}?new=1` };
+}
+
+const payUrls = (back: string) => ({ success: `/connect/paid?session_id={CHECKOUT_SESSION_ID}&back=${encodeURIComponent(back)}`, cancel: back });
+
+/** Only for something this person booked, or that was booked for someone they can book for. */
+async function payable(me: AppUser, token: string) {
+  const link = await getPaymentLink(clean(token, 80));
+  return link && link.customer_email.toLowerCase() === me.email ? link : null;
+}
+
+export async function payNow(token: string, back: string): Promise<Result> {
+  const me = await requireUser("client");
+  const link = await payable(me, token);
+  const plan = link && (await getPlan(link.plan_id));
+  if (!link || !plan) return no("Only the person who booked can pay for this.");
+  if (link.status !== "pending") return no("This has already been paid. Thank you.");
+  const to = /^\/connect\/[\w/-]*$/.test(back) ? back : "/connect";
+  if (stripe()) {
+    if (await rateLimited(me.id, 15, 10 * 60_000, "checkout")) return no("Please wait a few minutes and try again.");
+    try {
+      return { ok: true, go: await createCheckoutSession(link, plan, "en", payUrls(to)) };
+    } catch (e) {
+      console.error("[connect] checkout", e);
+      return no("We couldn’t open the payment page. Please try again in a moment.");
+    }
+  }
+  if (simulationAllowed()) {
+    await updatePaymentLink(link.token, { status: "paid", paid_at: now(), stripe_session_id: "simulated" });
+    for (const s of await series.list({ eq: { pay_token: link.token } })) await fillSeries(s);
+    refresh();
+    return { ok: true, message: "Test payment done" };
+  }
+  return no("Paying in the app isn’t switched on yet. Our team will be in touch about payment.");
+}
+
+export async function openBilling(token: string): Promise<Result> {
+  const me = await requireUser("client");
+  const link = await payable(me, token);
+  const s = stripe();
+  if (!link?.stripe_customer_id || !s) return no("There’s nothing to manage here yet. Message our team if you need help.");
+  try {
+    const { siteUrl } = await import("@/lib/stripe");
+    return { ok: true, go: (await s.billingPortal.sessions.create({ customer: link.stripe_customer_id, return_url: `${siteUrl()}/connect/you` })).url };
+  } catch (e) {
+    console.error("[connect] billing", e);
+    return no("We couldn’t open your payment page. Please try again in a moment.");
+  }
+}
+
+export async function pauseSeries(id: string, paused: boolean): Promise<Result> {
+  const me = await requireUser("client", "office");
+  const s = await series.get(id);
+  if (!s || !(await personFor(me, s.person_id))?.canBook) return no("You can’t change these visits.");
+  await series.update(id, { paused, ...(paused ? { filled_to: null } : {}) });
+  if (paused) {
+    const from = ukTime(addDays(dayKey(), 1), "00:00").toISOString();
+    for (const v of await visits.list({ eq: { series_id: id }, gte: { starts_at: from }, in: { status: ["requested", "confirmed"] } })) await stopVisit(v, me, "Regular visits paused", false);
+  } else {
+    await fillSeries({ ...s, paused: false, filled_to: null });
+  }
+  const person = (await people.get(s.person_id))!;
+  await notifyOffice({ title: paused ? "Regular visits paused" : "Regular visits started again", body: person.name, url: `/connect/family/${person.id}`, icon: "calendarHeart", email: "yes" });
+  refresh();
+  return { ok: true, message: paused ? "Visits paused" : "Visits are back on" };
+}
+
+/** Office: put a plan's visits in the diary before it has been paid online (for example, paid by bank transfer). */
+export async function startSeries(id: string): Promise<Result> {
+  await requireUser("office");
+  const s = await series.get(id);
+  if (!s) return no("We couldn’t find those visits.");
+  const n = await fillSeries(s, true);
+  refresh();
+  return { ok: true, message: n ? `${n} visits added` : "Nothing new to add" };
+}
+
+// ---------- changing a visit ----------
+const step = (v: Visit, to: VisitStatus) => ({ status: to, times: { ...v.times, [to]: now() } });
+
+async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true): Promise<boolean> {
+  const done = await visits.update(v.id, { ...step(v, "cancelled"), cancel_reason: reason }, { in: { status: ["requested", "confirmed"] } });
+  if (!done) return false;
+  const person = (await people.get(v.person_id))!;
+  const when = friendlyTime(v.starts_at);
+  await notify([v.staff_id], { title: `Visit cancelled: ${firstName(person.name)}`, body: `${when}. You don’t need to go.`, url: visitUrl(v), icon: "close", email: "yes" });
+  if (tell) {
+    const others = (await followers(person)).filter((id) => id !== by.id);
+    await notify(others, { title: `${firstName(person.name)}’s visit is cancelled`, body: `${when}.`, url: visitUrl(v), icon: "close", email: "yes" });
+    if (by.role !== "office") await notifyOffice({ title: "Visit cancelled", body: `${person.name}, ${when}.${reason ? ` “${reason}”` : ""}`, url: visitUrl(v), icon: "close", email: "yes" });
+  }
+  return true;
+}
+
+async function changeable(id: string) {
+  const me = await requireUser("client", "office");
+  const found = await visitFor(me, id);
+  return found?.access.canBook ? { me, ...found } : null;
+}
+
+export async function cancelVisit(id: string, reason: string): Promise<Result> {
+  const c = await changeable(id);
+  if (!c) return no("You can’t cancel this visit.");
+  if (!(await stopVisit(c.visit, c.me, clean(reason, 200)))) return no("This visit has already started, so it can’t be cancelled here. Please message us.");
+  // A one-off booking that was never paid shouldn't stay in the office's list as something to chase.
+  const link = c.visit.pay_token && !c.visit.series_id ? await getPaymentLink(c.visit.pay_token) : null;
+  if (link?.status === "pending") {
+    await updatePaymentLink(link.token, { status: "cancelled" });
+    if (link.enquiry_id) await updateEnquiryStatus(link.enquiry_id, "closed");
+  }
+  refresh();
+  return { ok: true, message: "Visit cancelled" };
+}
+
+export async function moveVisit(id: string, date: string, time: string): Promise<Result> {
+  const c = await changeable(id);
+  if (!c) return no("You can’t change this visit.");
+  if (!isDate(date) || !isTime(time) || time < "08:00" || time > "19:00") return no("Please choose a day and a time.");
+  if (date < addDays(dayKey(), c.me.role === "office" ? 0 : 1) || date > addDays(dayKey(), 180)) return no("Please choose a day from tomorrow onwards.");
+  const { visit: v, me } = c;
+  const starts_at = ukTime(date, time).toISOString();
+  if (starts_at === v.starts_at) return no("That’s the same time as before.");
+  // The office keeps the visitor; when a family moves a visit, the office finds out who is free.
+  const keep = me.role === "office" && !!v.staff_id;
+  const moved = await visits.update(id, { starts_at, status: keep ? "confirmed" : "requested", want_staff_id: v.staff_id ?? v.want_staff_id, staff_id: keep ? v.staff_id : null, reminded_at: null }, { in: { status: ["requested", "confirmed"] } });
+  if (!moved) return no("This visit has already started, so it can’t be moved.");
+  const person = c.access.person;
+  const words = `Was ${friendlyTime(v.starts_at)}. Now ${friendlyTime(starts_at)}.`;
+  await notify([v.staff_id], { title: `${firstName(person.name)}’s visit has moved`, body: keep ? words : `${words} The office will confirm who is going.`, url: keep ? visitUrl(v) : "/connect", icon: "clock", email: "yes" });
+  await notify((await followers(person)).filter((x) => x !== me.id), { title: `${firstName(person.name)}’s visit has moved`, body: words, url: visitUrl(v), icon: "clock", email: "yes" });
+  if (me.role !== "office") await notifyOffice({ title: "Visit moved, please confirm", body: `${person.name}. ${words}`, url: visitUrl(v), icon: "clock", email: "yes" });
+  refresh();
+  return { ok: true, message: "New time saved" };
+}
+
+export async function rateVisit(id: string, rating: number, note: string): Promise<Result> {
+  const me = await requireUser("client");
+  const found = await visitFor(me, id);
+  if (!found || found.visit.status !== "finished") return no("You can rate a visit once it has finished.");
+  if (![1, 2, 3, 4, 5].includes(rating)) return no("Please choose from 1 to 5 stars.");
+  const text = cleanMultiline(note, 500);
+  await visits.update(id, { rating, rating_note: text || null });
+  if (rating <= 2) await notifyOffice({ title: `A family gave ${rating} ${rating === 1 ? "star" : "stars"}`, body: `${found.access.person.name}.${text ? ` “${text}”` : ""}`, url: visitUrl(found.visit), icon: "alert", email: "yes" });
+  else await notify([found.visit.staff_id], { title: `${rating} stars from ${firstName(me.name)}`, body: "Thank you for a lovely visit.", url: visitUrl(found.visit), icon: "heartCheck" });
+  refresh();
+  return { ok: true, message: "Thank you" };
+}
+
+// ---------- the visitor's day ----------
+async function myVisit(id: string) {
+  const me = await requireUser("staff");
+  const found = await visitFor(me, id);
+  return found ? { me, v: found.visit, person: found.access.person } : null;
+}
+
+export async function setOff(id: string, eta: number): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c) return no("This isn’t one of your visits.");
+  if (dayKey(c.v.starts_at) !== dayKey()) return no("You can set off on the day of the visit.");
+  const eta_minutes = Math.min(120, Math.max(5, Math.round(Number(eta)) || 15));
+  if (!(await visits.update(id, { ...step(c.v, "on_way"), eta_minutes }, { eq: { status: "confirmed" } }))) return no("This visit has already moved on.");
+  await notify(await followers(c.person), { title: `${firstName(c.me.name)} is on the way to ${firstName(c.person.name)}`, body: `About ${eta_minutes} minutes away.`, url: visitUrl(c.v), icon: "pinCheck", tag: c.v.id });
+  refresh();
+  return { ok: true };
+}
+
+export async function arrive(id: string, here: { lat: number; lng: number; accuracy: number } | null): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c) return no("This isn’t one of your visits.");
+  if (dayKey(c.v.starts_at) !== dayKey()) return no("You can arrive on the day of the visit.");
+  let place: Visit["place"] = null;
+  if (here && [here.lat, here.lng, here.accuracy].every(Number.isFinite) && c.person.lat !== null && c.person.lng !== null) {
+    const metres = metresBetween(here, { lat: c.person.lat, lng: c.person.lng });
+    // A postcode covers a whole street and phones drift, so "near" is generous. Only the distance is kept, never the position.
+    place = { near: metres < 400 + Math.min(300, Math.max(0, here.accuracy)), metres };
+  }
+  if (!(await visits.update(id, { ...step(c.v, "arrived"), place }, { in: { status: ["confirmed", "on_way"] } }))) return no("This visit has already moved on.");
+  await notify(await followers(c.person), { title: `${firstName(c.me.name)} is with ${firstName(c.person.name)}`, body: "The visit has started. You can follow along in the app.", url: visitUrl(c.v), icon: "door", tag: c.v.id });
+  if (place && !place.near) await notifyOffice({ title: "Arrival looks far away", body: `${c.me.name} checked in ${(place.metres / 1000).toFixed(1)} km from ${c.person.name}’s postcode.`, url: visitUrl(c.v), icon: "alert" });
+  refresh();
+  return { ok: true };
+}
+
+export async function tickTask(id: string, index: number, done: boolean): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c || c.v.status !== "arrived") return no("You can tick these off during the visit.");
+  if (!c.v.tasks[index]) return no("We couldn’t find that.");
+  await visits.update(id, { tasks: c.v.tasks.map((t, i) => (i === index ? { ...t, done_at: done ? now() : null } : t)) });
+  refresh();
+  return { ok: true };
+}
+
+export async function addVisitPhoto(id: string, f: FormData): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
+  const c = await myVisit(id);
+  if (!c || c.v.status !== "arrived") return { ok: false, error: "You can add photos during the visit." };
+  if (await rateLimited(id, 12, 86400_000, "app-photo")) return { ok: false, error: "That’s plenty of photos for one visit." };
+  const bytes = await readPhotoField(f);
+  return bytes ? { ok: true, name: await savePhoto("v", id, bytes) } : { ok: false, error: "We couldn’t use that photo. Please try another one." };
+}
+
+export async function finishVisit(id: string, u: { mood: string; note: string; photos: string[]; private_note: string; concern: boolean }): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c) return no("This isn’t one of your visits.");
+  const note = cleanMultiline(u.note, 1500);
+  if (!moods.some((m) => m.id === u.mood)) return no("Please choose how they were today.");
+  if (note.length < 10) return no("Please write a sentence or two for the family.");
+  const private_note = cleanMultiline(u.private_note, 1500);
+  const concern = u.concern === true;
+  if (concern && private_note.length < 5) return no("Please tell the office what you’re worried about.");
+  const photos = (Array.isArray(u.photos) ? u.photos : []).filter((p) => typeof p === "string" && p.startsWith(`v_${id}_`)).slice(0, 4);
+  const check = (await appSettings()).checkUpdates || concern;
+  const saved = await visits.update(id, { ...step(c.v, "finished"), update: { mood: u.mood, note, photos, private_note, concern }, update_ok_at: check ? null : now() }, { eq: { status: "arrived" } });
+  if (!saved) return no("This visit has already been finished.");
+  const who = firstName(c.person.name);
+  await notify(await followers(c.person), check ? { title: `${who}’s visit has finished`, body: "We’ll send the full update soon.", url: visitUrl(c.v), icon: "heartCheck", tag: c.v.id } : { title: `${who}’s visit update is ready`, body: `See how the visit with ${firstName(c.me.name)} went.`, url: visitUrl(c.v), icon: "heartCheck", email: "yes", tag: c.v.id });
+  if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes" });
+  else if (check) await notifyOffice({ title: "A visit update is ready to check", body: `${c.me.name} has finished with ${c.person.name}.`, url: visitUrl(c.v), icon: "heartCheck" });
+  refresh();
+  return { ok: true };
+}
+
+export async function noAnswer(id: string, note: string): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c) return no("This isn’t one of your visits.");
+  const text = cleanMultiline(note, 600);
+  if (!(await visits.update(id, { ...step(c.v, "no_answer"), update: { mood: "", note: "", photos: [], private_note: text, concern: true } }, { in: { status: ["confirmed", "on_way", "arrived"] } }))) return no("This visit has already moved on.");
+  await notifyOffice({ title: `No answer at ${c.person.name}’s door`, body: `${c.me.name} couldn’t reach them. Please act on this now.${text ? ` “${text}”` : ""}`, url: visitUrl(c.v), icon: "alert", email: "yes" });
+  await notify(await followers(c.person), { title: `No answer at ${firstName(c.person.name)}’s door yet`, body: "Our team is looking into it and will be in touch with you.", url: visitUrl(c.v), icon: "door", email: "quiet", tag: c.v.id });
+  refresh();
+  return { ok: true };
+}
+
+export async function needHelp(id: string | null, note: string): Promise<Result> {
+  const me = await requireUser("staff");
+  const c = id ? await myVisit(id) : null;
+  if (await rateLimited(me.id, 10, 60 * 60_000, "app-help")) return no("The office has your messages. In danger? Call 999.");
+  await notifyOffice({ title: `${me.name} needs help now`, body: `${c ? `At ${c.person.name}’s, ${c.person.address_line}, ${c.person.postcode}. ` : ""}${me.phone ? `Call ${me.phone}. ` : ""}${cleanMultiline(note, 300)}`, url: c ? visitUrl(c.v) : `/connect/visitors/${me.id}`, icon: "alert", email: "yes" });
+  return { ok: true, message: "The office has been told. Keep your phone close." };
+}
+
+// ---------- the office ----------
+export async function assign(id: string, staffId: string): Promise<Result> {
+  const me = await requireUser("office");
+  const found = await visitFor(me, id);
+  const staff = await users.get(staffId);
+  if (!found || staff?.role !== "staff" || !staff.active) return no("Please choose a visitor.");
+  const { visit: v, access } = found;
+  if (v.staff_id === staffId) return no(`${firstName(staff.name)} is already going.`);
+  if (!(await visits.update(id, { staff_id: staffId, ...step(v, "confirmed") }, { in: { status: ["requested", "confirmed"] } }))) return no("This visit has already started.");
+  const who = firstName(access.person.name);
+  const when = friendlyTime(v.starts_at);
+  await notify([staffId], { title: `New visit for you: ${who}`, body: `${when}, ${minutesLabel(v.minutes)}, ${access.person.town}.`, url: visitUrl(v), icon: "calendarHeart", email: "yes" });
+  await notify([v.staff_id], { title: `Visit changed: ${who}`, body: `${when}. Someone else is going now.`, url: "/connect", icon: "clock", email: "yes" });
+  await notify(await followers(access.person), { title: `${firstName(staff.name)} is confirmed for ${who}`, body: `${when}. Your visit is all set.`, url: visitUrl(v), icon: "tick", email: "yes" });
+  refresh();
+  return { ok: true, message: `${firstName(staff.name)} is going` };
+}
+
+export async function approveUpdate(id: string, mood: string, note: string): Promise<Result> {
+  const me = await requireUser("office");
+  const found = await visitFor(me, id);
+  if (!found?.visit.update || found.visit.status !== "finished") return no("There’s no update to share.");
+  const text = cleanMultiline(note, 1500);
+  if (text.length < 10 || !moods.some((m) => m.id === mood)) return no("Please keep a sentence or two for the family.");
+  const first = await visits.update(id, { update: { ...found.visit.update, mood, note: text }, update_ok_at: now() }, { eq: { update_ok_at: null } });
+  if (!first) return no("This update has already been shared.");
+  const who = firstName(found.access.person.name);
+  await notify(await followers(found.access.person), { title: `${who}’s visit update is ready`, body: "See how the visit went.", url: visitUrl(found.visit), icon: "heartCheck", email: "yes" });
+  refresh();
+  return { ok: true, message: "Shared with the family" };
+}
+
+export async function saveVisitor(f: FormData): Promise<Result> {
+  const me = await requireUser("staff", "office");
+  const id = str(f, "id", 40);
+  const pick = (k: string, max = 12) => [...new Set(f.getAll(k).map((x) => clean(x, 40)).filter(Boolean))].slice(0, max);
+  const words = (k: string) => str(f, k, 300).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  const old = id ? await users.get(id) : null;
+  if (id && old?.role !== "staff") return no("We couldn’t find that visitor.");
+  // Visitors change their own profile. Only the office can say which checks have been done.
+  if (me.role === "staff" && id !== me.id) return no("You can only change your own profile.");
+  const profile: Profile = {
+    about: cleanMultiline(f.get("about"), 500),
+    interests: words("interests"),
+    languages: words("languages"),
+    days: pick("days").map(Number).filter((d) => d >= 1 && d <= 7).sort(),
+    checks: me.role === "office" ? pick("checks") : old?.profile.checks ?? [],
+  };
+  if (me.role === "staff") {
+    await users.update(id, { profile });
+    refresh();
+    return { ok: true, message: "Profile saved" };
+  }
+  const name = str(f, "name", 80);
+  const rawPhone = str(f, "phone", 30);
+  const phone = rawPhone ? normalisePhone(/^0/.test(rawPhone) ? `+44${rawPhone.slice(1)}` : rawPhone) : null;
+  if (name.length < 2) return no("Please add their name.");
+  if (rawPhone && !phone) return no("That phone number doesn’t look right.");
+  if (old) {
+    await users.update(id, { name, phone, profile });
+    refresh();
+    return { ok: true, go: `/connect/visitors/${id}`, message: "Saved" };
+  }
+  const made = await addUser("staff", str(f, "email", 160), name, phone, profile);
+  return "error" in made ? no(made.error) : { ok: true, go: `/connect/visitors/${made.id}`, message: "Added, and invited by email" };
+}
+
+async function addUser(role: "staff" | "client", rawEmail: string, name: string, phone: string | null, profile: Profile = {}): Promise<{ id: string } | { error: string }> {
+  const email = rawEmail.toLowerCase();
+  if (!EMAIL_RE.test(email)) return { error: "Please check the email address." };
+  if ((await getAdminUserByEmail(email))?.active) return { error: "That email belongs to an office login. Please use a different one." };
+  const old = await users.first({ eq: { email } });
+  if (old) {
+    // Someone who only looked round the app can become a visitor; a real client can't.
+    if (role !== "staff" || old.role !== "client" || (await people.list({ eq: { owner_id: old.id }, limit: 1 })).length) return { error: "Someone is already using that email in the app." };
+    await users.update(old.id, { role: "staff", name, phone, profile, active: true });
+  }
+  const user = old ?? (await users.insert(blankUser({ email, name, role, phone, profile })));
+  await notify([user.id], { title: role === "staff" ? "Welcome to the AngelCheck team app" : "Your AngelCheck Connect account is ready", body: `Open AngelCheck Connect and sign in with this email address (${email}). We’ll send you a code, so there’s no password to remember.`, url: "/connect", icon: "halo", email: "yes" });
+  refresh();
+  return { id: user.id };
+}
+
+export async function addClient(f: FormData): Promise<Result> {
+  await requireUser("office");
+  const name = str(f, "name", 80);
+  const rawPhone = str(f, "phone", 30);
+  const phone = rawPhone ? normalisePhone(/^0/.test(rawPhone) ? `+44${rawPhone.slice(1)}` : rawPhone) : null;
+  if (name.length < 2) return no("Please add their name.");
+  if (rawPhone && !phone) return no("That phone number doesn’t look right.");
+  const made = await addUser("client", str(f, "email", 160), name, phone);
+  return "error" in made ? no(made.error) : { ok: true, go: `/connect/family/new?owner=${made.id}` };
+}
+
+export async function setActive(id: string, active: boolean): Promise<Result> {
+  await requireUser("office");
+  const u = await users.get(id);
+  if (!u || u.role === "office") return no("Office logins are managed in the website admin.");
+  if (!active && u.role === "staff") {
+    const ahead = await visits.list({ eq: { staff_id: id }, in: { status: ["confirmed", "on_way", "arrived"] } });
+    if (ahead.length) return no(`${firstName(u.name)} still has ${ahead.length} ${ahead.length === 1 ? "visit" : "visits"}. Please give those to someone else first.`);
+  }
+  await users.update(id, { active, session_version: u.session_version + 1 });
+  if (!active) await pushes.remove({ eq: { user_id: id } });
+  refresh();
+  return { ok: true, message: active ? "Switched on" : "Switched off" };
+}
+
+export async function setCheckUpdates(on: boolean): Promise<Result> {
+  await requireUser("office");
+  await saveAppSettings({ checkUpdates: on });
+  refresh();
+  return { ok: true };
+}
+
+// ---------- messages ----------
+export async function sendMessage(personId: string, raw: string): Promise<Result> {
+  const me = await requireUser();
+  const a = await personFor(me, personId);
+  if (!a) return no("You can’t write in this chat.");
+  const text = cleanMultiline(raw, 1500);
+  if (!text) return no("Please write a message first.");
+  if (await rateLimited(me.id, 60, 10 * 60_000, "app-message")) return no("Please slow down a little and try again.");
+  await messages.insert({ id: newId(), person_id: personId, from_id: me.id, text, created_at: now() });
+  await markRead(personId);
+  // Whoever is visiting this week is part of the chat, along with the family and the office.
+  const near = await visits.list({ eq: { person_id: personId }, gte: { starts_at: new Date(Date.now() - 2 * 86400_000).toISOString() }, lt: { starts_at: new Date(Date.now() + 7 * 86400_000).toISOString() } });
+  const staff = near.filter((v) => v.status !== "cancelled").map((v) => v.staff_id);
+  const note = { title: `${firstName(me.name)} · ${firstName(a.person.name)}’s chat`, body: text.length > 120 ? `${text.slice(0, 117)}…` : text, url: `/connect/messages/${personId}`, icon: "chat", tag: `chat-${personId}` };
+  const to = [...(await followers(a.person)), ...staff].filter((x) => x && x !== me.id);
+  // Emails don't quote the message, and go only to people without pop-ups.
+  after(async () => {
+    const list = await users.list({ in: { id: to as string[] } });
+    const { sendAppEmail } = await import("@/lib/email");
+    const { siteUrl } = await import("@/lib/stripe");
+    for (const u of list.filter((x) => x.active)) {
+      const popped = u.prefs.push === false ? 0 : await push(u.id, note);
+      if (!popped && u.prefs.email !== false && !(await rateLimited(`${u.id}:${personId}`, 1, 30 * 60_000, "app-message-mail"))) await sendAppEmail({ to: u.email, name: u.name, title: `New message from ${firstName(me.name)}`, text: `You have a new message in ${firstName(a.person.name)}’s chat.`, url: `${siteUrl()}${note.url}`, button: "Read the message" });
+    }
+  });
+  if (me.role === "client") {
+    const office = await users.list({ eq: { role: "office", active: true } });
+    after(() => Promise.all(office.map((u) => push(u.id, note))));
+    // With nobody from the office in the chat yet, the team still hears about it by email.
+    if (!staff.length && !(await rateLimited(personId, 1, 30 * 60_000, "app-message-team"))) await notifyOffice({ title: `New message from ${me.name}`, body: `In ${a.person.name}’s chat.`, url: note.url, icon: "chat", email: "yes" });
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function markRead(personId: string) {
+  const me = await requireUser();
+  if (!(await personFor(me, personId))) return;
+  await reads.put({ id: `${me.id}:${personId}`, user_id: me.id, person_id: personId, read_at: now() });
+}
+
+// ---------- notifications ----------
+export async function readNotices() {
+  const me = await requireUser();
+  for (const n of await notices.list({ eq: { user_id: me.id, read_at: null }, limit: 100 })) await notices.update(n.id, { read_at: now() });
+  refresh();
+}
+
+export async function savePush(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<Result> {
+  const me = await requireUser();
+  const endpoint = clean(sub?.endpoint, 1000);
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return no("Your phone didn’t give us what we need. Please try again.");
+  }
+  // Our server will send to this address, so only the phone makers' own push services are accepted.
+  if (url.protocol !== "https:" || !/(^|\.)(googleapis\.com|push\.apple\.com|mozilla\.com|windows\.com|mozaws\.net)$/.test(url.hostname)) return no("This browser’s notifications aren’t supported.");
+  await pushes.put({ id: pushId(endpoint), user_id: me.id, endpoint, p256dh: clean(sub.keys?.p256dh, 200), auth: clean(sub.keys?.auth, 100), created_at: now() });
+  await users.update(me.id, { prefs: { ...me.prefs, push: true } });
+  after(() => push(me.id, { title: "Notifications are on", body: "We’ll let you know here when something happens.", url: "/connect" }));
+  refresh();
+  return { ok: true };
+}

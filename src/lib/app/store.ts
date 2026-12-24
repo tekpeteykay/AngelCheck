@@ -1,0 +1,463 @@
+import "server-only";
+import crypto from "crypto";
+import { promises as fs } from "fs";
+import path from "path";
+import * as webpush from "web-push";
+import { ignoreMissingApp, liveWithoutDatabase, NO_DB_MESSAGE, sb } from "../db";
+import type { VisitStatus } from "./words";
+
+/**
+ * Data for AngelCheck Connect (the app at /connect). Like the website's data layer, it uses Supabase
+ * when the keys are set and a JSON file in .data/ on a developer's computer.
+ */
+
+export type Role = "client" | "staff" | "office";
+export type Profile = {
+  about?: string;
+  interests?: string[];
+  languages?: string[];
+  /** Ticked by the office only. */
+  checks?: string[];
+  /** Weekdays the visitor works: 1 = Monday … 7 = Sunday. */
+  days?: number[];
+};
+export type AppUser = {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  role: Role;
+  photo: string | null;
+  profile: Profile;
+  prefs: { push?: boolean; email?: boolean };
+  active: boolean;
+  session_version: number;
+  created_at: string;
+  last_seen_at: string | null;
+};
+export type Person = {
+  id: string;
+  owner_id: string;
+  name: string;
+  relationship: string;
+  photo: string | null;
+  phone: string | null;
+  address_line: string;
+  town: string;
+  postcode: string;
+  lat: number | null;
+  lng: number | null;
+  likes: string;
+  good_to_know: string;
+  entry_notes: string;
+  emergency_name: string;
+  emergency_phone: string;
+  archived: boolean;
+  created_at: string;
+};
+export type Family = { id: string; person_id: string; email: string; name: string; can_book: boolean; created_at: string };
+export type Series = {
+  id: string;
+  person_id: string;
+  booked_by: string | null;
+  plan_id: string;
+  pay_token: string;
+  days: number[];
+  time: string;
+  every_weeks: number;
+  starts_on: string;
+  minutes: number;
+  want_staff_id: string | null;
+  tasks: string[];
+  ask: string;
+  paused: boolean;
+  filled_to: string | null;
+  created_at: string;
+};
+export type Task = { label: string; done_at: string | null };
+export type VisitUpdate = {
+  mood: string;
+  note: string;
+  photos: string[];
+  /** For the office only. Never sent to the family. */
+  private_note: string;
+  concern: boolean;
+};
+export type Visit = {
+  id: string;
+  ref: string;
+  person_id: string;
+  booked_by: string | null;
+  staff_id: string | null;
+  want_staff_id: string | null;
+  series_id: string | null;
+  plan_id: string | null;
+  pay_token: string | null;
+  minutes: number;
+  starts_at: string;
+  status: VisitStatus;
+  eta_minutes: number | null;
+  tasks: Task[];
+  ask: string;
+  times: Partial<Record<VisitStatus, string>>;
+  place: { near: boolean; metres: number } | null;
+  update: VisitUpdate | null;
+  update_ok_at: string | null;
+  rating: number | null;
+  rating_note: string | null;
+  cancel_reason: string | null;
+  reminded_at: string | null;
+  created_at: string;
+};
+export type Message = { id: string; person_id: string; from_id: string | null; text: string; created_at: string };
+export type Read = { id: string; user_id: string; person_id: string; read_at: string };
+export type Notice = { id: string; user_id: string; title: string; body: string; url: string; icon: string; read_at: string | null; created_at: string };
+export type Push = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; created_at: string };
+export type Code = { id: string; code_hash: string; tries: number; expires_at: string };
+
+type Tables = {
+  app_users: AppUser;
+  app_people: Person;
+  app_family: Family;
+  app_series: Series;
+  app_visits: Visit;
+  app_messages: Message;
+  app_reads: Read;
+  app_notices: Notice;
+  app_push: Push;
+  app_codes: Code;
+};
+type Local = { [K in keyof Tables]?: Tables[K][] } & { config?: Record<string, unknown> };
+
+// ---------- local JSON file ----------
+const file = path.join(process.cwd(), ".data", "connect.json");
+const photoDir = path.join(process.cwd(), ".data", "connect-photos");
+
+async function readLocal(): Promise<Local> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8")) as Local;
+  } catch {
+    return {};
+  }
+}
+let queue: Promise<unknown> = Promise.resolve();
+function changeLocal<R>(fn: (s: Local) => R): Promise<R> {
+  if (liveWithoutDatabase()) return Promise.reject(new Error(NO_DB_MESSAGE));
+  const run = queue.then(async () => {
+    const s = await readLocal();
+    const out = fn(s);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    // Written beside the real file then swapped in, so a page reading at the same moment never sees half a file.
+    await fs.writeFile(`${file}.tmp`, JSON.stringify(s, null, 1));
+    await fs.rename(`${file}.tmp`, file);
+    return out;
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+export const localIsEmpty = async () => !(await readLocal()).app_users?.length;
+export const fillLocal = (data: Local) => changeLocal((s) => void Object.assign(s, data));
+
+// ---------- one small helper for every table ----------
+type Query<T> = {
+  eq?: Partial<T>;
+  in?: { [K in keyof T]?: T[K][] };
+  gte?: { [K in keyof T]?: string };
+  lt?: { [K in keyof T]?: string };
+  order?: [keyof T & string, "asc" | "desc"];
+  limit?: number;
+};
+
+// Postgres may write the same moment as "+00:00"; the app always works with the "Z" form.
+const tidyTime = <T,>(row: T): T => {
+  const r = row as Record<string, unknown>;
+  for (const [k, v] of Object.entries(r)) if (typeof v === "string" && /_at$/.test(k) && v.includes("+00")) r[k] = new Date(v).toISOString();
+  return row;
+};
+
+function table<K extends keyof Tables>(name: K) {
+  type T = Tables[K];
+  const fits = (r: T, q: Query<T>) => {
+    const row = r as Record<string, unknown>;
+    return (
+      Object.entries(q.eq ?? {}).every(([k, v]) => (row[k] ?? null) === v) &&
+      Object.entries(q.in ?? {}).every(([k, v]) => (v as unknown[]).includes(row[k])) &&
+      Object.entries(q.gte ?? {}).every(([k, v]) => String(row[k]) >= String(v)) &&
+      Object.entries(q.lt ?? {}).every(([k, v]) => String(row[k]) < String(v))
+    );
+  };
+  const rowsOf = (s: Local) => ((s[name] as T[] | undefined) ?? ((s as Record<string, unknown>)[name] = [])) as T[];
+
+  async function list(q: Query<T> = {}): Promise<T[]> {
+    if (Object.values(q.in ?? {}).some((v) => !(v as unknown[]).length)) return [];
+    const client = sb();
+    if (client) {
+      let sel = client.from(name).select("*");
+      for (const [k, v] of Object.entries(q.eq ?? {})) sel = v === null ? sel.is(k, null) : sel.eq(k, v as string);
+      for (const [k, v] of Object.entries(q.in ?? {})) sel = sel.in(k, v as string[]);
+      for (const [k, v] of Object.entries(q.gte ?? {})) sel = sel.gte(k, v as string);
+      for (const [k, v] of Object.entries(q.lt ?? {})) sel = sel.lt(k, v as string);
+      if (q.order) sel = sel.order(q.order[0], { ascending: q.order[1] === "asc" });
+      const { data, error } = await sel.limit(q.limit ?? 1000);
+      if (error) throw new Error(`${name}: ${error.message}`);
+      return ((data ?? []) as T[]).map(tidyTime);
+    }
+    let rows = ((await readLocal())[name] as T[] | undefined) ?? [];
+    rows = rows.filter((r) => fits(r, q));
+    if (q.order) {
+      const [col, dir] = q.order;
+      rows.sort((a, b) => String(a[col]).localeCompare(String(b[col])) * (dir === "asc" ? 1 : -1));
+    }
+    return rows.slice(0, q.limit ?? 1000);
+  }
+
+  return {
+    list,
+    async get(id: string | null | undefined): Promise<T | null> {
+      if (!id) return null;
+      // A mistyped address must read as "not found", not as a database error.
+      if (!["app_reads", "app_push", "app_codes"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
+      return (await list({ eq: { id } as Partial<T>, limit: 1 }))[0] ?? null;
+    },
+    async first(q: Query<T>): Promise<T | null> {
+      return (await list({ ...q, limit: 1 }))[0] ?? null;
+    },
+    async insert(row: T): Promise<T> {
+      const client = sb();
+      if (client) {
+        const { error } = await client.from(name).insert(row as never);
+        if (error) throw new Error(`${name}: ${error.message}`);
+        return row;
+      }
+      await changeLocal((s) => void rowsOf(s).push(row));
+      return row;
+    },
+    /** Adds the row, or replaces the one with the same id. */
+    async put(row: T): Promise<T> {
+      const client = sb();
+      if (client) {
+        const { error } = await client.from(name).upsert(row as never);
+        if (error) throw new Error(`${name}: ${error.message}`);
+        return row;
+      }
+      await changeLocal((s) => {
+        const rows = rowsOf(s);
+        const i = rows.findIndex((r) => r.id === row.id);
+        if (i >= 0) rows[i] = row;
+        else rows.push(row);
+      });
+      return row;
+    },
+    /** Changes one row. `only` makes it happen just if the row still looks like that; returns whether it did. */
+    async update(id: string, patch: Partial<T>, only: Query<T> = {}): Promise<boolean> {
+      const client = sb();
+      if (client) {
+        let sel = client.from(name).update(patch as never).eq("id", id);
+        for (const [k, v] of Object.entries(only.eq ?? {})) sel = v === null ? sel.is(k, null) : sel.eq(k, v as string);
+        for (const [k, v] of Object.entries(only.in ?? {})) sel = sel.in(k, v as string[]);
+        const { data, error } = await sel.select("id");
+        if (error) throw new Error(`${name}: ${error.message}`);
+        return !!data?.length;
+      }
+      return changeLocal((s) => {
+        const row = rowsOf(s).find((r) => r.id === id && fits(r, only));
+        if (row) Object.assign(row, patch);
+        return !!row;
+      });
+    },
+    async remove(q: Query<T> & { eq: Partial<T> }): Promise<void> {
+      const client = sb();
+      if (client) {
+        let sel = client.from(name).delete();
+        for (const [k, v] of Object.entries(q.eq)) sel = sel.eq(k, v as string);
+        for (const [k, v] of Object.entries(q.gte ?? {})) sel = sel.gte(k, v as string);
+        const { error } = await sel;
+        if (error) throw new Error(`${name}: ${error.message}`);
+        return;
+      }
+      await changeLocal((s) => void ((s as Record<string, unknown>)[name] = rowsOf(s).filter((r) => !fits(r, q))));
+    },
+  };
+}
+
+export const users = table("app_users");
+export const people = table("app_people");
+export const family = table("app_family");
+export const series = table("app_series");
+export const visits = table("app_visits");
+export const messages = table("app_messages");
+export const reads = table("app_reads");
+export const notices = table("app_notices");
+export const pushes = table("app_push");
+export const codes = table("app_codes");
+
+export const newId = () => crypto.randomUUID();
+export const now = () => new Date().toISOString();
+
+/** Counts one attempt at a sign-in code and returns how many there have been. */
+export async function countCodeTry(email: string): Promise<number> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.rpc("app_try_code", { p_email: email });
+    if (error) throw new Error(error.message);
+    return Number(data ?? 99);
+  }
+  return changeLocal((s) => {
+    const c = s.app_codes?.find((x) => x.id === email);
+    return c ? ++c.tries : 99;
+  });
+}
+
+// ---------- settings ----------
+async function readConfig<T>(key: string): Promise<T | null> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("app_config").select("value").eq("key", key).maybeSingle();
+    if (error) throw new Error(`app_config: ${error.message}`);
+    return (data?.value as T) ?? null;
+  }
+  return ((await readLocal()).config?.[key] as T) ?? null;
+}
+async function writeConfig(key: string, value: unknown, keepExisting = false) {
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("app_config").upsert({ key, value, updated_at: now() }, { ignoreDuplicates: keepExisting });
+    if (error) throw new Error(`app_config: ${error.message}`);
+    return;
+  }
+  await changeLocal((s) => {
+    s.config ??= {};
+    if (!keepExisting || s.config[key] === undefined) s.config[key] = value;
+  });
+}
+
+export type Keys = { session: string; vapidPublic: string; vapidPrivate: string };
+let keys: Keys | undefined;
+/**
+ * The app's own secrets: one signs people in, the other pair lets it send notifications.
+ * Made once, on first use, and kept in the locked settings table, so there is nothing to set up in Vercel.
+ */
+export async function appKeys(): Promise<Keys> {
+  if (keys) return keys;
+  let k = await readConfig<Keys>("keys");
+  if (!k) {
+    const v = webpush.generateVAPIDKeys();
+    await writeConfig("keys", { session: crypto.randomBytes(32).toString("hex"), vapidPublic: v.publicKey, vapidPrivate: v.privateKey }, true);
+    k = await readConfig<Keys>("keys"); // another server may have made them first
+  }
+  return (keys = k!);
+}
+
+/** `checkUpdates`: the office reads each visit update before the family sees it. */
+export type AppSettings = { checkUpdates: boolean };
+export async function appSettings(): Promise<AppSettings> {
+  return { checkUpdates: true, ...(await readConfig<Partial<AppSettings>>("settings")) };
+}
+export const saveAppSettings = (s: AppSettings) => writeConfig("settings", s);
+
+/** False until the app's tables exist (migration 0010). */
+export async function appReady(): Promise<boolean> {
+  try {
+    await appKeys();
+    return true;
+  } catch (e) {
+    console.error("[connect] not ready:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+// ---------- private photos ----------
+const BUCKET = "app-photos";
+/** Photo names start with what they belong to (u = user, p = person, v = visit), which decides who may see them. */
+export const PHOTO_NAME = /^([upv])_([0-9a-f-]{36})_[0-9a-f]{16}\.jpg$/;
+
+export async function savePhoto(kind: "u" | "p" | "v", id: string, bytes: Buffer): Promise<string> {
+  const name = `${kind}_${id}_${crypto.randomBytes(8).toString("hex")}.jpg`;
+  const client = sb();
+  if (client) {
+    const { error } = await client.storage.from(BUCKET).upload(name, bytes, { contentType: "image/jpeg" });
+    if (error) throw new Error(error.message);
+    return name;
+  }
+  if (liveWithoutDatabase()) throw new Error(NO_DB_MESSAGE);
+  await fs.mkdir(photoDir, { recursive: true });
+  await fs.writeFile(path.join(photoDir, name), bytes);
+  return name;
+}
+export async function readPhoto(name: string): Promise<Buffer | null> {
+  if (!PHOTO_NAME.test(name)) return null;
+  const client = sb();
+  if (client) {
+    const { data } = await client.storage.from(BUCKET).download(name);
+    return data ? Buffer.from(await data.arrayBuffer()) : null;
+  }
+  return fs.readFile(path.join(photoDir, name)).catch(() => null);
+}
+export async function deletePhotos(names: (string | null | undefined)[]) {
+  const list = names.filter((n): n is string => !!n && PHOTO_NAME.test(n));
+  if (!list.length) return;
+  const client = sb();
+  if (client) await client.storage.from(BUCKET).remove(list);
+  else await Promise.all(list.map((n) => fs.rm(path.join(photoDir, n), { force: true })));
+}
+
+// ---------- personal data requests and backups ----------
+/** Everything the app holds about one email address, for a "what do you hold on me" request. */
+export async function appDataFor(email: string) {
+  const user = await users.first({ eq: { email } });
+  const invited = await family.list({ eq: { email } });
+  if (!user) return invited.length ? { invited } : null;
+  const ownPeople = await people.list({ eq: { owner_id: user.id } });
+  const ids = ownPeople.map((p) => p.id);
+  const [visitRows, sent, inbox] = await Promise.all([
+    visits.list({ in: { person_id: ids } }),
+    messages.list({ eq: { from_id: user.id } }),
+    notices.list({ eq: { user_id: user.id } }),
+  ]);
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, invited };
+}
+
+/** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
+export async function eraseAppData(email: string): Promise<boolean> {
+  await family.remove({ eq: { email } });
+  await codes.remove({ eq: { id: email } });
+  const user = await users.first({ eq: { email } });
+  if (!user) return false;
+  const own = await people.list({ eq: { owner_id: user.id } });
+  const their = await visits.list({ in: { person_id: own.map((p) => p.id) } });
+  await deletePhotos([user.photo, ...own.map((p) => p.photo), ...their.flatMap((v) => v.update?.photos ?? [])]);
+  if (!sb()) {
+    // Supabase clears the linked rows by itself; the local file needs telling.
+    for (const p of own) {
+      for (const t of [visits, series, messages, family, reads] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
+    }
+    await people.remove({ eq: { owner_id: user.id } });
+    for (const t of [notices, pushes, reads] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
+  }
+  await users.remove({ eq: { id: user.id } });
+  return true;
+}
+
+export async function exportAppData(): Promise<Record<string, unknown[]>> {
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages };
+  const out: Record<string, unknown[]> = {};
+  const client = sb();
+  for (const [name, t] of Object.entries(all)) {
+    if (!client) {
+      out[name] = await (t as typeof users).list({ limit: 100000 });
+      continue;
+    }
+    const rows: unknown[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await client.from(name).select("*").order("id").range(from, from + 999);
+      if (error) {
+        ignoreMissingApp(new Error(error.message));
+        return {};
+      }
+      rows.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    out[name] = rows;
+  }
+  return out;
+}

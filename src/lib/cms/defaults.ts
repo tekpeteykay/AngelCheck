@@ -231,7 +231,7 @@ export const defaults = {
         { icon: "lockHeart", text: "Permission-based access" },
         { icon: "chat", text: "Customer support" },
       ],
-      button: cta("Ask About AngelCheck Connect", "/technology"),
+      button: cta("See the App", "/technology"),
     },
     trust: {
       tag: "Trust & safeguarding",
@@ -311,10 +311,25 @@ export const defaults = {
   },
 
   technology: {
-    meta: { title: "Our Technology — AngelCheck Connect", description: "AngelCheck Connect: our proposed secure platform for visit notifications, approved wellbeing summaries and permission-based access." , shareImage: "" },
-    hero: { tag: "AngelCheck Connect", title: k.technology.headline, lead: k.technology.lead, button: cta("Ask About AngelCheck Connect", "#connect") },
-    intro: { tag: "Coming soon", title: "Transparent, accessible and reassuring.", text: k.technology.body },
+    meta: { title: "Our Technology — AngelCheck Connect", description: "AngelCheck Connect: the app for booking visits, following them as they happen and reading an update afterwards." , shareImage: "" },
+    hero: { tag: "AngelCheck Connect", title: k.technology.headline, lead: k.technology.lead, button: cta("Get the App", "#install") },
+    intro: { tag: "On your phone", title: "Transparent, accessible and reassuring.", text: k.technology.body },
+    install: {
+      tag: "Get the App",
+      title: "Keep AngelCheck on your phone.",
+      text: "It takes a few seconds and there’s no app store. You’ll hear when a visit starts and when it finishes.",
+      button: "Install the App",
+      openButton: "Open the App",
+      later: "Not now",
+      androidTitle: "On Android",
+      androidSteps: ["Tap **Install the App** on this page.", "Tap **Install** when your phone asks.", "Nothing popped up? Tap the three dots in Chrome, then **Add to Home screen**."],
+      iphoneTitle: "On iPhone and iPad",
+      iphoneSteps: ["Open this page in Safari and tap **Install the App**.", "Tap the **Share** button, then **Add to Home Screen**.", "Tap **Add**. The app is now on your phone."],
+      computer: "On a computer? Point your phone’s camera here.",
+    },
     phones: {
+      familyImage: "/connect-app/screen-home.jpg",
+      staffImage: "/connect-app/screen-visit.jpg",
       familyApp: "AngelCheck Connect",
       familyTitle: "Margaret’s wellbeing",
       familyCards: [
@@ -331,11 +346,11 @@ export const defaults = {
       ],
       staffCheck: "GPS & time check-in",
       staffButton: "Verify Arrival",
-      badge: "Illustrative — coming soon",
+      badge: "Example screens",
     },
     apps: { familyTag: "Family app · authorised contacts", family: [...k.technology.family], staffTag: "Staff app · confidential operations", staff: [...k.technology.staff] },
     privacy: { title: "Privacy-first reporting", text: k.technology.privacy },
-    connect: { title: "Ask About AngelCheck Connect", text: "Leave your email and we’ll let you know when the secure web option and app open to authorised customers. No app-store links until it’s operational.", button: "Keep Me Updated" },
+    connect: { title: "Ask About AngelCheck Connect", text: "Have a question, or want to hear about new features? Leave your email and we’ll be in touch.", button: "Keep Me Updated" },
   },
 
   services: {
@@ -589,7 +604,7 @@ export const defaults = {
       partnership: "Thank you. Your partnership enquiry has been received and will be passed to our partnerships team.",
       career: "Thank you for your interest in joining AngelCheck. We have received your details.",
       coverage: "Thank you. We have registered your interest and will let you know when AngelCheck reaches your area.",
-      connect: "Thank you. We will let you know when AngelCheck Connect is available.",
+      connect: "Thank you. We will be in touch about AngelCheck Connect.",
       checkEmail: "A confirmation email will be sent to you shortly. If it does not appear in your inbox, kindly check your spam or junk folder.",
     },
     enquiry: {
