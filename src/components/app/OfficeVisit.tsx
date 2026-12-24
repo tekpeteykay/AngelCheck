@@ -2,14 +2,38 @@
 
 import { useState, type ReactNode } from "react";
 import { approveUpdate, assign } from "@/app/connect/actions";
-import type { Mini } from "@/lib/app/visits";
+import type { Choice } from "@/lib/app/offers";
 import { moodLabel, moods } from "@/lib/app/words";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, MainButton, Sheet, useAct } from "./client";
 import { Avatar } from "./kit";
 
-export type Choice = Mini & { note: string; ok: boolean; asked: boolean };
+/** Visitors who said they can go. One tap gives them the visit and tells everyone. */
+export function Offers({ id, choices, title = "They can do this visit" }: { id: string; choices: Choice[]; title?: string }) {
+  return (
+    <section className="glass rounded-[2rem] p-4">
+      <h2 className="px-1 text-[19px] font-semibold text-navy-900">{title}</h2>
+      <p className="mb-3.5 mt-1 px-1 text-[15px] leading-snug text-navy-900/70">Approve one, and we’ll tell the family who’s coming.</p>
+      <OfferRows id={id} choices={choices} />
+    </section>
+  );
+}
+
+export function OfferRows({ id, choices }: { id: string; choices: Choice[] }) {
+  const { busy, act } = useAct();
+  return (
+    <ul className="space-y-2">
+      {choices.map((c) => (
+        <li key={c.id} className="flex items-center gap-3 rounded-[1.5rem] bg-white p-3">
+          <Avatar who={c} size={46} />
+          <span className="min-w-0 flex-1"><span className="block truncate font-display text-[16.5px] font-semibold text-navy-900">{c.name}</span><span className={cx("block text-[14px] leading-snug", c.ok ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{c.note}{c.asked ? " · Asked for" : ""}</span></span>
+          <Btn tone="lime" sm icon="tick" disabled={busy} aria-label={`Approve ${c.name}`} onClick={() => act(() => assign(id, c.id, true))}>Approve</Btn>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function AssignVisitor({ id, choices, current, asked }: { id: string; choices: Choice[]; current: string | null; asked: string | null }) {
   const [open, setOpen] = useState(false);
@@ -29,7 +53,7 @@ export function AssignVisitor({ id, choices, current, asked }: { id: string; cho
           {choices.map((c) => (
             <button key={c.id} type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)} className={cx("tap flex w-full items-center gap-3.5 rounded-[1.5rem] p-3 text-left", pick === c.id ? "bg-navy-800 text-white" : "bg-white text-navy-900")}>
               <Avatar who={c} size={52} />
-              <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold">{c.name}{c.id === current ? " (going now)" : ""}</span><span className={cx("block text-[14.5px]", pick === c.id ? "text-white/80" : c.ok ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{c.note}{c.asked ? " · Asked for" : ""}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold">{c.name}{c.id === current ? " (going now)" : ""}</span><span className={cx("block text-[14.5px]", pick === c.id ? "text-white/80" : c.ok ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{c.note}{c.asked ? " · Asked for" : ""}{c.offered ? " · Offered" : ""}</span></span>
               {pick === c.id ? <AppIcon name="tick" size={22} className="text-lime-400" /> : null}
             </button>
           ))}

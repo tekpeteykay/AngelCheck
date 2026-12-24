@@ -40,8 +40,8 @@ export default async function Visits() {
           ) : null}
         </div>
       ) : (
-        <Empty icon="diary" title="No visits yet" text={me.role === "staff" ? "When the office gives you a visit, it will show here." : "Book the first one. It takes about a minute."}>
-          {me.role === "staff" ? null : <LiquidButton href="/connect/book">Book a visit</LiquidButton>}
+        <Empty icon="diary" title="No visits yet" text={me.role === "staff" ? "Visits that are yours will show here. You can also offer to take one." : "Book the first one. It takes about a minute."}>
+          {me.role === "staff" ? <LiquidButton href="/connect/available">See available visits</LiquidButton> : <LiquidButton href="/connect/book">Book a visit</LiquidButton>}
         </Empty>
       )}
     </main>
