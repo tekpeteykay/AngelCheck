@@ -12,8 +12,9 @@ import { appKeys, appReady, codes, countCodeTry, localIsEmpty, newId, now, users
  * Signing in to the app: type your email, get a 6-digit code, done. No password to forget.
  * (A link in the email would open the browser instead of the installed app, so it has to be a code.)
  * - Families: anyone can sign in; they only ever see the people they added or were invited to.
- * - Visitors: the office adds them in the app first.
- * - Office: anyone with an active login in the website admin, with the same email.
+ * - Visitors: the office adds them first, in the app or in Admin > Team. They get a join link by email.
+ * - Office: anyone with an active login in the website admin, with the same email, and anyone an owner invited
+ *   as office in Admin > Team (they can't open the website admin).
  */
 
 const COOKIE = "ac_connect";
@@ -75,11 +76,29 @@ async function enter(email: string): Promise<SignIn> {
   } else if (admin?.active && user.role !== "office") {
     await users.update(user.id, { role: "office" });
     user = { ...user, role: "office" };
-  } else if (user.role === "office" && !admin?.active) {
+  } else if (user.role === "office" && !admin?.active && !user.prefs.office) {
     return { ok: false, error: "This account is switched off. Please contact the AngelCheck team." };
   }
+  // Signing in with a code proves it's them, so an unused join link is no longer needed.
+  if (user.prefs.invite) await users.update(user.id, { prefs: { ...user.prefs, invite: undefined } });
   await startSession(user);
   return { ok: true, isNew: isNew || !user.name };
+}
+
+// ---------- join links ----------
+/** The link for someone's invite. It is worked out from the app's secret, so the database alone is not enough to make one. */
+export const joinToken = async (u: AppUser) => `${u.id}.${await sign(`join.${u.id}.${u.prefs.invite?.key}`)}`;
+
+/** Who a join link belongs to, or null if it was used, taken back, ran out or was never real. */
+export async function readJoinToken(token: string): Promise<AppUser | null> {
+  const [id, sig] = token.split(".");
+  if (!id || !sig) return null;
+  const user = await users.get(id);
+  const invite = user?.prefs.invite;
+  if (!user?.active || !invite || Date.parse(invite.until) < Date.now() || !same(token, await joinToken(user))) return null;
+  // Someone with a website login signs in with a code (and their authenticator app), never with a link.
+  if ((await getAdminUserByEmail(user.email))?.active) return null;
+  return user;
 }
 
 export const blankUser = (u: Pick<AppUser, "email" | "name" | "role"> & Partial<AppUser>): AppUser => ({
@@ -119,7 +138,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
   const user = await users.get(id);
   if (!user || !user.active || String(user.session_version) !== version) return null;
   if (Date.now() - Number(issued) > DAYS[user.role] * 86400_000) return null;
-  if (user.role === "office" && !(demoMode() || (await getAdminUserByEmail(user.email))?.active)) return null;
+  if (user.role === "office" && !user.prefs.office && !(demoMode() || (await getAdminUserByEmail(user.email))?.active)) return null;
   if (!user.last_seen_at || Date.now() - Date.parse(user.last_seen_at) > 10 * 60_000) await users.update(user.id, { last_seen_at: now() });
   return user;
 });

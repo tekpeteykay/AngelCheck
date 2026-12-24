@@ -123,7 +123,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
       <section className={`${card} mt-6 grid gap-3 text-[14px] sm:grid-cols-3 lg:grid-cols-6`}>
         <p><span className="text-navy-900/65">Content saved in</span><br /><strong>{storageMode() === "supabase" ? "Supabase database" : "Local file (Supabase keys not set)"}</strong></p>
         <p><span className="text-navy-900/65">Stripe payments</span><br /><strong>{stripeMode}</strong></p>
-        <p><span className="text-navy-900/65">Team logins</span><br /><strong>{users.filter((u) => u.active).length} active</strong></p>
+        <p><span className="text-navy-900/65">Website logins</span><br /><strong>{users.filter((u) => u.active).length} active</strong></p>
         <p><span className="text-navy-900/65">Emails</span><br /><strong>{emailConfigured() ? "On" : "Off (add RESEND_API_KEY + EMAIL_FROM)"}</strong></p>
         <p><span className="text-navy-900/65">Spam check</span><br /><strong>{process.env.TURNSTILE_SECRET_KEY && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? "Turnstile on" : "Basic (add Turnstile keys)"}</strong></p>
         <p><span className="text-navy-900/65">HubSpot CRM</span><br /><strong>{crmConfigured() ? "On" : "Off (optional: HUBSPOT_ACCESS_TOKEN)"}</strong></p>

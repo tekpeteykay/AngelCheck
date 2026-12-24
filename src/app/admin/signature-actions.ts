@@ -11,7 +11,7 @@ export type SignatureResult = { ok: true; signature: Signature } | { ok: false; 
 /** Saves the signed-in person's own signature. There is no id to pass, so nobody can edit someone else's. */
 export async function saveMySignature(input: Signature): Promise<SignatureResult> {
   const me = await requireAdmin();
-  if (me.master) return { ok: false, error: "The shared owner login can’t save a signature. Create a named login under Team logins." };
+  if (me.master) return { ok: false, error: "The shared owner login can’t save a signature. Create a named login under Website logins." };
   const name = clean(input?.name, 80);
   const title = clean(input?.title, 80);
   const email = clean(input?.email, 120).toLowerCase();

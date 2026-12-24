@@ -22,7 +22,7 @@ export default async function MySignature() {
       {me.master ? (
         <Notice tone="info">
           You’re on the shared owner login, so you can copy a signature here but not save it. Each member of staff gets their own page once they have a login under{" "}
-          <Link href="/admin/users" className="font-semibold underline underline-offset-2">Team logins</Link>.
+          <Link href="/admin/users" className="font-semibold underline underline-offset-2">Website logins</Link>.
         </Notice>
       ) : null}
       <SignatureEditor

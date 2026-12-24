@@ -434,6 +434,30 @@ export async function sendAppCode(to: string, code: string, minutes: number) {
   });
 }
 
+/** Invites someone to join the team. The link signs them in to the app, never to the website admin. Returns whether it was sent. */
+export async function sendTeamInvite(m: { to: string; name: string; by: string; office: boolean; link: string; days: number }): Promise<boolean> {
+  try {
+    const c = await getContent();
+    const hello = `Hello ${greetingName(m.name) || "there"},`;
+    const lines = [
+      `${greetingName(m.by) || "The AngelCheck team"} has invited you to join AngelCheck ${m.office ? "as part of the office team" : "as a visitor"}.`,
+      m.office ? "You’ll use the AngelCheck Connect app to look after visits, visitors and clients." : "You’ll use the AngelCheck Connect app to see your visits and share how they went.",
+    ];
+    const after = [`This link is just for you and works for ${m.days} days. Please don’t pass it on.`, "Next time, sign in to the app with this email address and we’ll send you a code. There’s no password to remember.", "Not expecting this? You can ignore this email. AngelCheck will never ask for your bank details or a password by email."];
+    const p = (l: string) => `<p style="margin:14px 0 0">${esc(l)}</p>`;
+    return await send({
+      to: [m.to],
+      subject: "You’re invited to join the AngelCheck team",
+      html: layout(`<p style="margin:0">${esc(hello)}</p>${lines.map(p).join("")}${button(m.link, "Join the team")}${after.map(p).join("")}`, rich(c.settings.emails.footerNote, siteBase())),
+      text: [hello, ...lines, `Join the team: ${m.link}`, ...after].join("\n\n"),
+      replyTo: c.settings.contact.emails[0]?.email,
+    });
+  } catch (e) {
+    console.error("[email] team invite failed", e);
+    return false;
+  }
+}
+
 type AppMail = { title: string; text: string; url: string };
 
 /** News from the app: a visit is confirmed, finished, changed… Never throws. */

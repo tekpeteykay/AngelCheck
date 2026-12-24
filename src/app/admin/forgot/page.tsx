@@ -17,7 +17,7 @@ export default async function Forgot({ searchParams }: PageProps<"/admin/forgot"
         </p>
       ) : !emailConfigured() ? (
         <p className="mt-5 rounded-2xl bg-mist p-4 text-[14.5px] text-navy-900/80">
-          Password emails aren’t switched on yet. Ask an owner to set a new password for you under Team logins.
+          Password emails aren’t switched on yet. Ask an owner to set a new password for you under Website logins.
         </p>
       ) : (
         <form action={requestPasswordReset} className="mt-6 space-y-4">

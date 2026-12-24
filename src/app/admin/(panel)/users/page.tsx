@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { PasswordInput } from "@/components/PasswordInput";
 import { listAdminUsers } from "@/lib/db";
@@ -13,7 +14,7 @@ export default async function Users({ searchParams }: PageProps<"/admin/users">)
   const users = await listAdminUsers();
   return (
     <div className="mx-auto max-w-5xl">
-      <PageTitle title="Team logins" lead="Give each person their own login. Editors can change website content, images and requests. Owners can also manage prices and logins." />
+      <PageTitle title="Website logins" lead={<>For people who change the website. Editors can change content, images and requests. Owners can also manage prices and logins. For visitors and office staff, use <Link href="/admin/team" className="font-semibold text-navy-700 underline">Team</Link> instead.</>} />
       {param(sp.saved) ? <Notice>{param(sp.saved)}</Notice> : null}
       {param(sp.error) ? <Notice tone="error">{param(sp.error)}</Notice> : null}
 
@@ -69,7 +70,7 @@ export default async function Users({ searchParams }: PageProps<"/admin/users">)
         groups={["Owners", "Editors"]}
         sorts={[{ key: "name", label: "Name A–Z" }, { key: "recent", label: "Recently signed in" }]}
         searchPlaceholder="Search by name or email…"
-        empty="No team logins yet."
+        empty="No website logins yet."
         add={{
           label: "Add a login",
           body: (
