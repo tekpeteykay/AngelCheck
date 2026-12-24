@@ -143,6 +143,8 @@ const fieldNames: Record<string, string> = {
   paragraphs: "Paragraphs",
   imageAlt: "Description of the picture or video (for screen readers)",
   image: "Picture or video",
+  cardImage: "Picture for the card grids (leave empty to use the main one)",
+  cardImageAlt: "Description of the card grid picture (for screen readers)",
   slideSeconds: "Seconds per slide",
   slides: "Slides",
   caption: "Caption",
@@ -265,7 +267,7 @@ export function fieldKind(key: string, def: unknown): FieldKind {
   const v = typeof def === "string" ? def : "";
   if (/^video\w*$/.test(key)) return "video";
   if (key === "captions") return "captions";
-  if (/^(image|photo|poster|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
+  if (/^(image|cardImage|photo|poster|shareImage|logo\w*)$/i.test(key) || /\.(jpe?g|png|webp|gif|svg|avif)$/i.test(v)) return "image";
   if (/^(href|link|url)$/i.test(key)) return "link";
   if (v.length > 70 || v.includes("\n") || (LONG_KEYS.test(key) && (v.length > 40 || v === ""))) return "textarea";
   return "text";
