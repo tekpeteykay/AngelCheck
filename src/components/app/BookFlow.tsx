@@ -2,31 +2,35 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { book } from "@/app/connect/actions";
 import type { PlanKind } from "@/lib/pricing";
 import type { Mini } from "@/lib/app/visits";
 import { addDays, dayKey, dayNames, longDay, weekday } from "@/lib/app/time";
 import { minutesLabel, taskIdeas } from "@/lib/app/words";
+import { clearDraft, readDraft, writeDraft } from "../forms/draft";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
-import { Btn, Chips, MainButton, Outside, useAct } from "./client";
+import { Btn, Chips, MainButton, Outside, useAct, useToast } from "./client";
 import { Avatar, Cover } from "./kit";
 import { TimePicker } from "./TimePicker";
 import { DayPicker } from "./WeekStrip";
 
 export type Offer = { id: string; kind: PlanKind; name: string; summary: string; allowance: string; minutes: number; price: number; after: { price: number; months: number } | null; days: number; everyWeeks: number; weekdays: boolean; best: boolean };
 type Plan = { token: string; name: string; minutes: number; left: number; total: number };
-type Props = { office: boolean; people: (Mini & { town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
+type Props = { draft: string; office: boolean; people: (Mini & { town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
 
 const pounds = (p: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: p % 100 ? 2 : 0 }).format(p / 100);
 const shots = ["/images/smiling-client-at-home.jpg", "/images/regular-wellbeing-check.jpg", "/images/friends-laughing-together.jpg", "/images/neighbourhood-walk.jpg"];
 const steps = ["who", "what", "when", "extras", "check"] as const;
 type Step = (typeof steps)[number];
 
-export function BookFlow({ office, people, offers, plans, visitors, start, pay }: Props) {
+type Kept = { who: string; regular: boolean; offerId: string; token: string; minutes: number; date: string; time: string; days: number[]; tasks: string[]; ask: string; staff: string };
+
+export function BookFlow({ draft, office, people, offers, plans, visitors, start, pay }: Props) {
   const router = useRouter();
   const { busy, act } = useAct();
+  const toast = useToast();
   const tomorrow = addDays(dayKey(), 1);
   const canVisit = people.filter((p) => p.cover === "covered");
   const first = canVisit.find((p) => p.id === start.who) ?? (people.length === 1 ? canVisit[0] : undefined);
@@ -56,6 +60,40 @@ export function BookFlow({ office, people, offers, plans, visitors, start, pay }
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
 
+  // Choices are kept on the phone, so a booking can be finished later. The agreement tick never is.
+  const ready2save = useRef(false);
+  useEffect(() => {
+    const d = readDraft(draft);
+    if (!d) return;
+    let k: Kept;
+    try { k = JSON.parse(d.values.all); } catch { return; }
+    const sold = offers.some((o) => o.id === k.offerId) || plans.some((p) => p.token === k.token) || office;
+    if (!canVisit.some((p) => p.id === k.who) || (start.who && start.who !== k.who) || !sold) return;
+    const late = k.date < tomorrow;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setWho(k.who);
+    setRegular(k.regular);
+    setOfferId(offers.some((o) => o.id === k.offerId) ? k.offerId : "");
+    setToken(plans.some((p) => p.token === k.token) ? k.token : "");
+    setMinutes(k.minutes);
+    setDate(start.day >= tomorrow ? start.day : late ? tomorrow : k.date);
+    setTime(k.time);
+    setDays(k.days);
+    setTasks(k.tasks);
+    setAsk(k.ask);
+    setStaff(start.staff || (visitors.some((v) => v.id === k.staff) ? k.staff : ""));
+    setStep(late || start.day ? "when" : (d.step as Step));
+    /* eslint-enable react-hooks/set-state-in-effect */
+    toast("Welcome back. We kept your choices.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    // The first run is the empty page, which must not replace what was kept.
+    if (!ready2save.current) { ready2save.current = true; return; }
+    if (step === "who" || (step === "what" && !office)) return;
+    writeDraft(draft, step, { all: JSON.stringify({ who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff } satisfies Kept) });
+  }, [draft, office, step, who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff]);
+
   const back = () => {
     const i = steps.indexOf(step);
     if (i === 0 || (step === "what" && first)) return router.back();
@@ -72,7 +110,7 @@ export function BookFlow({ office, people, offers, plans, visitors, start, pay }
     if (offer.days === 1) return setDays([d]);
     setDays(days.includes(d) ? days.filter((x) => x !== d) : days.length < offer.days ? [...days, d].sort() : days);
   };
-  const send = () => act(() => book({ personId: who, planId: offerId || undefined, planToken: token || undefined, date: firstDay, time, days, tasks, ask, staffId: staff || undefined, agreed, minutes }));
+  const send = () => act(() => book({ personId: who, planId: offerId || undefined, planToken: token || undefined, date: firstDay, time, days, tasks, ask, staffId: staff || undefined, agreed, minutes }), () => clearDraft(draft));
 
   const titles: Record<Step, string> = {
     who: "Who is the visit for?",

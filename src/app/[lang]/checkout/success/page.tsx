@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/PageHero";
+import { ForgetDraft } from "@/components/forms/ForgetDraft";
 import { Icon } from "@/components/Icon";
 import { Container, Cta } from "@/components/ui";
 import { getContent, getT } from "@/lib/i18n/site";
@@ -50,6 +51,7 @@ export default async function SuccessPage({ searchParams }: PageProps<"/[lang]/c
   const note = content.forms.thanks.checkEmail;
   return (
     <>
+      {ok ? <ForgetDraft id="book" /> : null}
       <PageHero tag={t.tag} title={ok ? t.title : t.pendingTitle} lead={ok ? (demo ? `Test payment recorded for ${email}. With a live Stripe key, the customer pays on Stripe and gets a receipt by email.` : `${t.text}${email ? ` ${tr("A receipt has been sent to {email}.", { email })}` : ""}`) : tr("If you completed checkout, you’ll receive a confirmation email from Stripe shortly.")} />
       <section className="py-16">
         <Container className="max-w-2xl text-center">

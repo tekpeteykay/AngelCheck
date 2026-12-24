@@ -3,14 +3,16 @@ import { LiquidButton } from "@/components/LiquidButton";
 import { bringFromWebsite, fillFor, peopleFor, plansOf, viewVisits, visitsFor, type VisitView } from "@/lib/app/visits";
 import { appKeys, series, type AppUser } from "@/lib/app/store";
 import { clock, friendlyDay, longDay, nowMs } from "@/lib/app/time";
-import { firstName, liveStatuses, moodLabel } from "@/lib/app/words";
+import { coversFor, firstName, liveStatuses, moodLabel } from "@/lib/app/words";
 import { getPaymentLink } from "@/lib/db";
 import { AppIcon } from "./AppIcon";
 import { Carousel } from "./Carousel";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
-import { Avatar, Cover, Glow, Heading, Status, StepBars, VisitRow, photoUrl } from "./kit";
+import { CarryOn } from "./CarryOn";
+import { Avatar, Heading, Status, StepBars, VisitRow, photoUrl } from "./kit";
 import { PushCard } from "./PushToggle";
+import { CoverSlides, GlowSlides } from "./Slides";
 import { WeekStrip } from "./WeekStrip";
 
 export async function ClientHome({ me }: { me: AppUser }) {
@@ -30,10 +32,11 @@ export async function ClientHome({ me }: { me: AppUser }) {
       <main className="cx-page">
         <HomeTop me={me} line="Let’s get you started" />
         <div className="cx-in space-y-5">
+          <CarryOn userId={me.id} />
           <div className="glow">
-            <Glow src="/images/friends-laughing-together.jpg" />
+            <GlowSlides photos={coversFor([], 1)} />
             <div className="melt flex min-h-[27rem] flex-col justify-end p-6" style={{ "--melt": "34%" } as React.CSSProperties}>
-              <Cover src="/images/friends-laughing-together.jpg" priority />
+              <CoverSlides photos={coversFor([], 1)} priority />
               <h2 className="text-[30px] font-semibold leading-[1.12]">Who would you like us to visit?</h2>
               <p className="mt-2 text-[16px] leading-relaxed text-white/85">Tell us a little about them. Then choose a day, and we’ll find the right person to pop round.</p>
               <div className="mt-5"><LiquidButton href="/connect/family/new?next=book">Add someone</LiquidButton></div>
@@ -57,6 +60,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
       <Live every={live.length ? 10 : 45} />
       <HomeTop me={me} line={line} />
       <div className="cx-in space-y-7">
+        <CarryOn userId={me.id} />
         {live.map((v) => <LiveCard key={v.id} v={v} />)}
 
         {problem ? (
@@ -74,9 +78,9 @@ export async function ClientHome({ me }: { me: AppUser }) {
           </section>
         ) : !live.length ? (
           <section className="glow">
-            <Glow src="/images/neighbourhood-walk.jpg" />
+            <GlowSlides photos={coversFor([], 2)} />
             <div className="melt flex min-h-[23rem] flex-col justify-end p-6" style={{ "--melt": "36%" } as React.CSSProperties}>
-              <Cover src="/images/neighbourhood-walk.jpg" priority />
+              <CoverSlides photos={coversFor([], 2)} priority />
               <h2 className="text-[27px] font-semibold leading-tight">Shall we pop round?</h2>
               <p className="mt-1.5 text-[16px] text-white/85">Pick a day for {firstName(list[0].person.name)}. It takes about a minute.</p>
               <div className="mt-5"><LiquidButton href="/connect/book">Book a visit</LiquidButton></div>
@@ -157,17 +161,21 @@ function Ring({ value, of }: { value: number; of: number }) {
   );
 }
 
+const photosOf = (v: VisitView) => coversFor([v.cover], parseInt(v.id.slice(0, 4), 16) || 0);
+
 /** A visit happening right now: big photo, glass panel, and how far along it is. */
 export function LiveCard({ v }: { v: VisitView }) {
   const here = v.status === "arrived";
   const done = v.tasks.filter((t) => t.done_at).length;
   const last = v.tasks.filter((t) => t.done_at).sort((a, b) => a.done_at!.localeCompare(b.done_at!)).at(-1);
   const name = v.staff?.first ?? "Your visitor";
+  // Next to "with Margaret now", a photo of somebody else would look like today's visit, so their own stays put.
+  const photos = v.person.photo ? [v.cover] : photosOf(v);
   return (
     <div className="glow">
-      <Glow src={v.cover} />
+      <GlowSlides photos={photos} />
       <Link href={`/connect/visits/${v.id}`} className="melt tap flex min-h-[29rem] flex-col justify-between p-3" style={{ "--melt": "70%" } as React.CSSProperties}>
-        <Cover src={v.cover} priority />
+        <CoverSlides photos={photos} priority />
         <span className="flex items-start justify-between p-2">
           <Status status={v.status} glass />
           {v.staff ? <Avatar who={v.staff} size={52} className="ring-[3px] ring-white/70" /> : null}
@@ -189,9 +197,9 @@ export function LiveCard({ v }: { v: VisitView }) {
 function SoonCard({ v, small }: { v: VisitView; small?: boolean }) {
   return (
     <div className="glow">
-      <Glow src={v.cover} />
+      <GlowSlides photos={photosOf(v)} />
       <Link href={`/connect/visits/${v.id}`} className={`melt flex flex-col justify-between p-5 ${small ? "min-h-[24rem]" : "min-h-[27rem]"}`} style={{ "--melt": "46%" } as React.CSSProperties}>
-        <Cover src={v.cover} priority={!small} />
+        <CoverSlides photos={photosOf(v)} priority={!small} />
         <span><Status status={v.status} late={v.late} glass /></span>
         <span className="flex flex-col items-center text-center">
           <span className="mb-3 flex -space-x-3">

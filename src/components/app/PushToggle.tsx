@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { savePrefs, savePush, signOut } from "@/app/connect/actions";
 import { AppIcon } from "./AppIcon";
 import { Btn, Sheet, Switch, useToast } from "./client";
+import { clearDraft } from "../forms/draft";
 import { StepsFor } from "./Install";
 import { installed, useOnPhone, whichPhone, type Phone } from "./useInstall";
 
@@ -118,6 +119,7 @@ export function SignOutButton() {
         setBusy(true);
         const sub = "serviceWorker" in navigator ? await (await navigator.serviceWorker.getRegistration("/connect"))?.pushManager?.getSubscription().catch(() => null) : null;
         await sub?.unsubscribe().catch(() => {});
+        clearDraft("app-*"); // half-filled forms belong to the person signing out
         await signOut(sub?.endpoint);
       }}
     >

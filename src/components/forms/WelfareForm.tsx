@@ -1,17 +1,20 @@
 "use client";
 
+import { fill } from "@/lib/cms/merge";
+import { EMAIL_RE } from "@/lib/validation";
 import { Rich } from "../Rich";
-import { asOptions, SelectField } from "./SelectField";
+import { asOptions } from "./SelectField";
 import { useT } from "../Language";
 import { useFormText } from "./FormText";
-import { cx } from "../ui";
-import { Check, CountrySelect, Field, FormStatus, Honeypot, PhoneInput, PrivacyCheck, SubmitButton, Success, useFormSubmit } from "./FormKit";
+import { Check, CountrySelect, Field, FormStatus, PhoneInput, PrivacyCheck, Success, useFormSubmit } from "./FormKit";
+import { Choices, Talk, type Ask } from "./Talk";
+import { firstWord } from "./useTalk";
 
 export function WelfareForm() {
   const t = useFormText();
   const tr = useT();
-  const w = t.welfare;
-  const { state, errors, submit, reset } = useFormSubmit("/api/forms/welfare");
+  const { ask, welfare: w } = t;
+  const { state, submit, reset } = useFormSubmit("/api/forms/welfare");
 
   if (state.status === "done")
     return (
@@ -22,85 +25,116 @@ export function WelfareForm() {
       </Success>
     );
 
-  return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit(e.currentTarget);
-      }}
-      className="relative space-y-6"
-    >
-      <Honeypot />
-      <fieldset className="space-y-5">
-        <legend className="font-display text-[19px] font-medium text-navy-900">{w.aboutYou}</legend>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label={w.fullName} name="full_name" required error={errors.full_name}>
-            <input id="full_name" name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />
+  const people = t.options.relationships.filter((r) => r.value !== "myself");
+  const kinds = [
+    { value: "standard", label: w.standardTitle, note: w.standardText },
+    { value: "priority", label: w.priorityTitle, note: w.priorityText },
+  ];
+
+  const steps = (name: string): Ask[] => [
+    {
+      key: "who", names: ["relationship", "person_first_name"], ask: ask.worried,
+      said: (v) => [v.person_first_name, people.find((r) => r.value === v.relationship)?.label].filter(Boolean).join("\n"),
+      check: (v): Record<string, string> => (v.relationship ? {} : { relationship: tr("Please choose your relationship.") }),
+      body: (e) => (
+        <div className="space-y-5">
+          <Choices name="relationship" label={w.relationship} options={people} error={e.relationship} />
+          <Field label={w.firstName} name="person_first_name" hint={w.firstNameHint}>
+            <input id="person_first_name" name="person_first_name" className="field" />
           </Field>
-          <Field label={t.common.email} name="email" required error={errors.email}>
-            <input id="email" name="email" type="email" inputMode="email" autoComplete="email" aria-invalid={!!errors.email} className="field" />
+        </div>
+      ),
+    },
+    {
+      key: "where", names: ["service_area"], ask: ask.whereTheyLive, label: w.area,
+      said: (v) => v.service_area ?? "",
+      check: (v): Record<string, string> => (v.service_area?.trim() ? {} : { service_area: tr("Please enter the town or postcode district.") }),
+      body: (e) => (
+        <Field label={w.area} name="service_area" required error={e.service_area} hint={w.areaHint}>
+          <input id="service_area" name="service_area" placeholder={w.areaPlaceholder} aria-invalid={!!e.service_area} className="field" />
+        </Field>
+      ),
+    },
+    {
+      key: "last", names: ["last_contact"], auto: true, ask: w.lastContact,
+      said: (v) => (v.last_contact ? tr(v.last_contact) : w.lastContactNone),
+      body: () => <Choices name="last_contact" label={w.lastContact} options={[...asOptions(t.options.lastContact, tr), { value: "", label: w.lastContactNone }]} defaultValue="" />,
+    },
+    {
+      key: "worry", names: ["message", "tried"], ask: ask.worry, label: w.concern,
+      said: (v) => [v.message, v.tried].filter(Boolean).join("\n"),
+      check: (v): Record<string, string> => ((v.message ?? "").trim().length < 10 ? { message: tr("Please briefly describe your concern.") } : {}),
+      body: (e) => (
+        <div className="space-y-5">
+          <Field label={w.concern} name="message" required error={e.message} hint={w.concernHint}>
+            <textarea id="message" name="message" rows={4} aria-invalid={!!e.message} className="field resize-y" />
           </Field>
-          <Field label={t.common.phone} name="phone" error={errors.phone} hint={w.phoneHint}>
-            <PhoneInput error={errors.phone} />
+          <Field label={w.tried} name="tried">
+            <input id="tried" name="tried" placeholder={w.triedPlaceholder} className="field" />
+          </Field>
+        </div>
+      ),
+    },
+    {
+      key: "type", names: ["priority"], auto: true, ask: w.type,
+      said: (v) => kinds.find((k) => k.value === v.priority)?.label ?? "",
+      body: () => <Choices name="priority" label={w.type} options={kinds} defaultValue="standard" />,
+    },
+    {
+      key: "name", names: ["full_name", "country"], ask: ask.yourName, label: w.fullName,
+      said: (v) => [v.full_name, v.country && tr(v.country)].filter(Boolean).join("\n"),
+      check: (v): Record<string, string> => ((v.full_name ?? "").trim().length < 2 ? { full_name: tr("Please enter your full name.") } : {}),
+      body: (e) => (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label={w.fullName} name="full_name" required error={e.full_name}>
+            <input id="full_name" name="full_name" autoComplete="name" aria-invalid={!!e.full_name} className="field" />
           </Field>
           <Field label={w.country} name="country" required>
             <CountrySelect />
           </Field>
         </div>
-      </fieldset>
-
-      <fieldset className="space-y-5">
-        <legend className="font-display text-[19px] font-medium text-navy-900">{w.aboutConcern}</legend>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label={w.firstName} name="person_first_name" hint={w.firstNameHint}>
-            <input id="person_first_name" name="person_first_name" className="field" />
+      ),
+    },
+    {
+      key: "reach", names: ["email", "phone"], ask: fill(ask.reach, { name }), label: t.common.email,
+      said: (v) => [v.email, v.phone].filter(Boolean).join("\n"),
+      check: (v): Record<string, string> => (EMAIL_RE.test((v.email ?? "").trim()) ? {} : { email: tr("Please enter a valid email address.") }),
+      body: (e) => (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label={t.common.email} name="email" required error={e.email}>
+            <input id="email" name="email" type="email" inputMode="email" autoComplete="email" aria-invalid={!!e.email} className="field" />
           </Field>
-          <Field label={w.relationship} name="relationship" required error={errors.relationship}>
-            <SelectField name="relationship" options={t.options.relationships.filter((r) => r.value !== "myself")} placeholder={w.relationshipPlaceholder} invalid={!!errors.relationship} />
-          </Field>
-          <Field label={w.area} name="service_area" required error={errors.service_area} hint={w.areaHint}>
-            <input id="service_area" name="service_area" placeholder={w.areaPlaceholder} aria-invalid={!!errors.service_area} className="field" />
-          </Field>
-          <Field label={w.lastContact} name="last_contact">
-            <SelectField name="last_contact" options={[{ value: "", label: w.lastContactNone }, ...asOptions(t.options.lastContact, tr)]} />
-          </Field>
-          <Field label={w.tried} name="tried" className="sm:col-span-2">
-            <input id="tried" name="tried" placeholder={w.triedPlaceholder} className="field" />
-          </Field>
-          <Field label={w.concern} name="message" required error={errors.message} hint={w.concernHint} className="sm:col-span-2">
-            <textarea id="message" name="message" rows={4} aria-invalid={!!errors.message} className="field resize-y" />
-          </Field>
-          <Field label={w.type} name="priority" required className="sm:col-span-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[
-                { v: "standard", t: w.standardTitle, d: w.standardText },
-                { v: "priority", t: w.priorityTitle, d: w.priorityText },
-              ].map((o, n) => (
-                <label key={o.v} className="cursor-pointer">
-                  <input type="radio" name="priority" value={o.v} defaultChecked={n === 0} className="peer sr-only" />
-                  <span className="block rounded-2xl border-[1.5px] border-navy-800/15 bg-white p-4 transition peer-checked:border-navy-800 peer-checked:shadow-[0_0_0_4px_rgba(181,230,24,0.45)] peer-focus-visible:ring-4 peer-focus-visible:ring-lime-400/50">
-                    <span className="block font-semibold text-navy-900">{o.t}</span>
-                    <span className="mt-1 block text-[13px] text-navy-900/70">{o.d}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
+          <Field label={t.common.phone} name="phone" error={e.phone} hint={w.phoneHint}>
+            <PhoneInput error={e.phone} />
           </Field>
         </div>
-      </fieldset>
+      ),
+    },
+    {
+      key: "review", names: ["not_emergency", "privacy"], ask: ask.review, note: ask.reviewText,
+      body: (e) => (
+        <div className="space-y-3">
+          <Check name="not_emergency" error={e.not_emergency}>
+            <Rich text={w.notEmergency} /> <span className="text-lime-600">*</span>
+          </Check>
+          <PrivacyCheck error={e.privacy} />
+          <p className="rounded-2xl bg-mist px-4 py-3 text-[13.5px] text-navy-900/70">
+            <Rich text={w.paymentNote} />
+          </p>
+        </div>
+      ),
+    },
+  ];
 
-      <div className="space-y-3">
-        <Check name="not_emergency" error={errors.not_emergency}>
-          <Rich text={w.notEmergency} /> <span className="text-lime-600">*</span>
-        </Check>
-        <PrivacyCheck error={errors.privacy} />
-      </div>
-      <p className={cx("rounded-2xl bg-mist px-4 py-3 text-[13.5px] text-navy-900/70")}>
-        <Rich text={w.paymentNote} />
-      </p>
-      <FormStatus state={state} />
-      <SubmitButton state={state}>{w.submit}</SubmitButton>
-    </form>
+  return (
+    <Talk
+      id="welfare"
+      days={1}
+      steps={(v) => steps(firstWord(v.full_name))}
+      send={(form) => submit(form)}
+      sending={state.status === "sending"}
+      submit={state.status === "sending" ? t.common.sending : w.submit}
+      status={state.status === "error" ? <FormStatus state={state} /> : null}
+    />
   );
 }
