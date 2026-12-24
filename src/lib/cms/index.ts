@@ -33,9 +33,10 @@ async function load(withDrafts = false): Promise<Cms> {
   return { c, hidden, edited };
 }
 
+// Publishing in the CMS refreshes this at once. The 5-minute limit also picks up changes made directly in the database.
 // The key changes whenever the default content changes, so a new release never serves old cached content.
 const version = crypto.createHash("sha1").update(JSON.stringify(defaults)).digest("hex").slice(0, 12);
-const cached = unstable_cache(() => load(false), ["angelcheck-cms", version], { tags: ["cms"] });
+const cached = unstable_cache(() => load(false), ["angelcheck-cms-v2", version], { tags: ["cms"], revalidate: 300 });
 
 /** Only what is published, even while previewing drafts (the editor compares against this). */
 export async function getLiveCms(): Promise<Cms> {

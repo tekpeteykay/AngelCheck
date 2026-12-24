@@ -128,7 +128,7 @@ export const defaults = {
   },
 
   shared: {
-    services: k.services.map((s) => ({ ...s, points: s.points ? [...s.points] : [] })),
+    services: k.services.map((s) => ({ ...s, cardImage: s.cardImage ?? "", cardImageAlt: s.cardImageAlt ?? "", points: s.points ? [...s.points] : [] })),
     steps: k.steps.map((s) => ({ ...s })),
     faqs: k.faqs.map((f) => ({ ...f })),
     audiences: k.audiences.map((a) => ({ ...a })),
@@ -154,7 +154,7 @@ export const defaults = {
     cards: {
       items: [
         { style: "White", tag: "Who we are", title: k.about.headline, image: "/images/compassionate-home-care-visit.jpg", imageAlt: "An AngelCheck visitor smiling with an older woman at home", href: "/about", showFoundingPlaces: false, placesText: "", fullText: "" },
-        { style: "Lime (heart photo)", tag: "Founding customer offer", title: "Exceptional support. Special introductory prices.", image: "/images/community-wellbeing.jpg", imageAlt: "AngelCheck team members laughing with older people at a community centre", href: "/plans#founding", showFoundingPlaces: true, placesText: "{remaining} of {limit} founding places remaining.", fullText: "Founding places are now full." },
+        { style: "Lime (heart photo)", tag: "Founding customer offer", title: "Exceptional support. Special introductory prices.", image: "/images/friends-laughing-together.jpg", imageAlt: "Three older friends laughing together on a sofa", href: "/plans#founding", showFoundingPlaces: true, placesText: "{remaining} of {limit} founding places remaining.", fullText: "Founding places are now full." },
         { style: "White", tag: "Welfare checks", title: k.welfare.headline, image: "/images/one-off-wellbeing-check.jpg", imageAlt: "An AngelCheck visitor checking in on an older man at his front door", href: "/welfare-checks", showFoundingPlaces: false, placesText: "", fullText: "" },
       ],
     },

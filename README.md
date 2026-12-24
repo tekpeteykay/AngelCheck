@@ -132,7 +132,7 @@ Day to day, use `/admin`. In code, the starting content lives here:
 - Default prices: `src/lib/pricing.ts`
 - Admin editor labels and help: `src/lib/cms/schema.ts`
 - Icons: `src/components/Icon.tsx` (a custom set drawn for AngelCheck, not from an icon library)
-- Photos: `public/images` (AngelCheck photography). `src/lib/photo-focus.ts` lists them and says where to crop each one
+- Photos: `public/images` (AngelCheck photography plus four stock photos listed in `CREDITS.md`). `src/lib/photo-focus.ts` lists them and says where to crop each one
 
 ## Languages
 
