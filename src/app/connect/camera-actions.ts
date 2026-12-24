@@ -202,6 +202,14 @@ export async function saveCameras(f: FormData): Promise<Result> {
   return { ok: true, message: "Saved" };
 }
 
+/** The walk-through with made-up people. Families and visitors never see it, and it doesn't switch cameras on. */
+export async function showCameraDemo(on: boolean): Promise<Result> {
+  await requireUser("office");
+  await saveCameraSettings({ ...(await cameraSettings()), demo: on === true });
+  refresh();
+  return { ok: true, message: on === true ? "The demo is showing" : "The demo is hidden" };
+}
+
 /** Switching on needs every item ticked. Switching off hides the choice at once, and keeps what was recorded. */
 export async function switchCameras(on: boolean, ticks: string[] = []): Promise<Result> {
   const me = await requireUser("office");
