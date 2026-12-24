@@ -1,0 +1,39 @@
+import "server-only";
+import { sendAppSummary } from "../email";
+import { siteUrl } from "../stripe";
+import { choicesFor, stillOpen } from "./offers";
+import { people, visits, type Visit } from "./store";
+import { addDays, dayKey, friendlyTime, longDay, ukTime } from "./time";
+
+const DAY = 86400_000;
+const MOST = 12;
+
+/** Emails the team what needs doing in the app and what happened since yesterday. Nothing is sent on a day with nothing to say. */
+export async function teamSummary(): Promise<boolean> {
+  const today = dayKey();
+  const at = (ms: number) => new Date(ms).toISOString();
+  const start = (n: number) => ukTime(addDays(today, n), "00:00").toISOString();
+  const [ahead, finished, booked, tomorrow] = await Promise.all([
+    visits.list({ eq: { status: "requested", staff_id: null }, gte: { starts_at: at(Date.now()) }, lt: { starts_at: start(15) }, order: ["starts_at", "asc"] }),
+    visits.list({ eq: { status: "finished" }, gte: { starts_at: at(Date.now() - 14 * DAY) }, order: ["starts_at", "asc"] }),
+    visits.list({ eq: { series_id: null }, gte: { created_at: at(Date.now() - DAY) }, order: ["starts_at", "asc"] }),
+    visits.list({ eq: { status: "confirmed" }, gte: { starts_at: start(1) }, lt: { starts_at: start(2) } }),
+  ]);
+  const need = await stillOpen(ahead);
+  const toCheck = finished.filter((v) => v.update && !v.update_ok_at);
+  const fresh = booked.filter((v) => v.status !== "cancelled");
+  const doneToday = finished.filter((v) => dayKey(v.starts_at) === today);
+  const [names, choices] = await Promise.all([people.list({ in: { id: [...new Set([...need, ...toCheck, ...fresh].map((v) => v.person_id))] } }), choicesFor(need)]);
+  const line = (v: Visit) => `${names.find((p) => p.id === v.person_id)?.name ?? "Someone"}, ${friendlyTime(v.starts_at)}`;
+  const offersOn = (v: Visit) => choices.get(v.id)?.filter((c) => c.offered).map((c) => c.first) ?? [];
+  const some = (lines: string[]) => (lines.length > MOST ? [...lines.slice(0, MOST), `And ${lines.length - MOST} more in the app`] : lines);
+  const offered = need.filter((v) => offersOn(v).length);
+  const parts = [
+    { title: "Visitors ready for you to approve", lines: some(offered.map((v) => `${line(v)}: ${offersOn(v).join(", ")}`)) },
+    { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map(line)) },
+    { title: "Visit updates to check", lines: some(toCheck.map(line)) },
+    { title: "Booked since yesterday", lines: some(fresh.map(line)) },
+    { title: "In short", lines: [doneToday.length ? `Visits finished today: ${doneToday.length}` : "", tomorrow.length ? `Visits confirmed for tomorrow: ${tomorrow.length}` : ""].filter(Boolean) },
+  ].filter((p) => p.lines.length);
+  return parts.length ? sendAppSummary({ day: longDay(new Date()), date: today, url: `${siteUrl()}/connect`, parts }) : false;
+}
