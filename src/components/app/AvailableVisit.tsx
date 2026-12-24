@@ -19,6 +19,7 @@ export function AvailableVisit({ v, day, time }: { v: OpenVisit; day: string; ti
       </p>
       {v.tasks.length ? <ul className="mt-4 flex flex-wrap gap-1.5">{v.tasks.map((t) => <li key={t} className="rounded-full bg-white px-3.5 py-1.5 text-[14.5px] text-navy-900">{t}</li>)}</ul> : null}
       {v.hasNote ? <p className="mt-3 text-[14.5px] leading-snug text-navy-900/65">There’s a note from the family too. You’ll see it once the visit is yours.</p> : null}
+      {v.camera ? <p className="mt-3 flex items-center gap-2 text-[14.5px] font-medium text-navy-900"><AppIcon name="camera" size={18} className="shrink-0" /> They’d like you to wear a body camera.</p> : null}
       <div className="mt-5">
         {v.offered ? (
           <div className="flex items-center justify-between gap-3">

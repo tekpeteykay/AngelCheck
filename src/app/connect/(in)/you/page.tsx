@@ -6,7 +6,7 @@ import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
 import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
 import { CheckSwitch, EditMe, EmailSwitch, InstallRow } from "@/components/app/YouParts";
 import { requireUser } from "@/lib/app/auth";
-import { appKeys, appSettings } from "@/lib/app/store";
+import { appKeys, appSettings, cameraSettings } from "@/lib/app/store";
 import { friendlyDay } from "@/lib/app/time";
 import { plansOf } from "@/lib/app/visits";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "You" };
 
 export default async function You() {
   const me = await requireUser();
-  const [keys, plans, settings] = await Promise.all([appKeys(), me.role === "client" ? plansOf(me) : [], appSettings()]);
+  const [keys, plans, settings, filming] = await Promise.all([appKeys(), me.role === "client" ? plansOf(me) : [], appSettings(), cameraSettings()]);
   return (
     <main className="cx-page">
       <Top title="You" />
@@ -53,6 +53,7 @@ export default async function You() {
             <EmailSwitch on={me.prefs.email !== false} office={me.role === "office"} />
             <InstallRow />
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
+            {me.role === "office" ? <LinkRow href="/connect/cameras" icon="camera" title="Body cameras" sub={filming.on ? "Switched on" : "Switched off"} /> : null}
           </div>
         </section>
 

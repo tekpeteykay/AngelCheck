@@ -22,7 +22,7 @@ const where = () =>
     );
   });
 
-export function StaffVisit({ v, today }: { v: VisitView; today: boolean; phone: string | null }) {
+export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolean; phone: string | null; cameraOn: boolean }) {
   const { busy, act } = useAct();
   const [sheet, setSheet] = useState<"" | "off" | "none">("");
   const [eta, setEta] = useState("15");
@@ -76,7 +76,7 @@ export function StaffVisit({ v, today }: { v: VisitView; today: boolean; phone: 
         <textarea aria-label="What did you notice?" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you notice? Lights on, car outside, curtains closed…" className="field" />
         <Btn tone="red" className="mt-4 w-full" busy={busy} onClick={() => act(() => noAnswer(v.id, note), () => setSheet(""))}>Tell the office now</Btn>
       </Sheet>
-      <Finish v={v} open={finishing} close={() => setFinishing(false)} />
+      <Finish v={v} cameraOn={cameraOn} open={finishing} close={() => setFinishing(false)} />
     </>
   );
 }
@@ -113,7 +113,7 @@ function Since({ at, of }: { at: string; of: number }) {
   return m === null ? null : <span className="glass-chip rounded-full px-3.5 py-1.5 text-[14.5px] font-semibold tabular-nums">{m} of {of} min</span>;
 }
 
-function Finish({ v, open, close }: { v: VisitView; open: boolean; close: () => void }) {
+function Finish({ v, cameraOn, open, close }: { v: VisitView; cameraOn: boolean; open: boolean; close: () => void }) {
   const { busy, act } = useAct();
   const toast = useToast();
   const [mood, setMood] = useState("");
@@ -141,6 +141,7 @@ function Finish({ v, open, close }: { v: VisitView; open: boolean; close: () => 
   };
   return (
     <Sheet open={open} close={close} title={`How was ${v.person.first} today?`}>
+      {cameraOn ? <p className="mb-4 flex items-center gap-2.5 rounded-2xl bg-[#fff1cf] p-3.5 text-[15px] font-medium leading-snug text-[#5a3e00]"><AppIcon name="camera" size={20} className="shrink-0" /> Please turn the camera off as you leave. Finishing marks it as off.</p> : null}
       <div className="grid grid-cols-4 gap-2">
         {moods.map((m) => (
           <button key={m.id} type="button" aria-pressed={mood === m.id} onClick={() => setMood(m.id)} className={cx("tap flex flex-col items-center gap-2 rounded-[1.4rem] px-1 py-3.5 text-center text-[13px] font-medium leading-tight", mood === m.id ? "bg-navy-800 text-white" : "bg-white text-navy-900")}><AppIcon name={m.id} size={34} className={mood === m.id ? "text-lime-400" : ""} />{m.label}</button>

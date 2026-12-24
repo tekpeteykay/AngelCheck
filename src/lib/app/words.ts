@@ -77,3 +77,13 @@ const covers = ["/images/regular-wellbeing-check.jpg", "/images/friends-laughing
 export const coverFor = (index: number) => covers[index % covers.length];
 /** Three photos for a home card that changes: theirs first, then ours, starting somewhere different for each person. */
 export const coversFor = (own: string[], index = 0) => [...new Set([...own, ...covers.map((_, i) => coverFor(index + i))])].slice(0, 3);
+
+/** What the office confirms before body cameras can be switched on. */
+export const cameraReady = [
+  { key: "dpia", label: "We’ve written our privacy risk assessment (a DPIA) for cameras in people’s homes, including sound" },
+  { key: "notice", label: "Our privacy notice says who we film, why, how long we keep it and how to ask for it" },
+  { key: "team", label: "Our visitors know how to use the camera, when to ask, and when to turn it off" },
+] as const;
+/** How many days a recording can be kept. */
+export const cameraKeep = [7, 14, 30, 60, 90];
+export const cameraWhy = ["A family asked about it", "A worry or complaint", "An accident or injury", "The police or council asked", "To delete it"];

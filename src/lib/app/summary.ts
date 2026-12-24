@@ -1,6 +1,7 @@
 import "server-only";
 import { sendAppSummary } from "../email";
 import { siteUrl } from "../stripe";
+import { cameraJobs } from "./camera";
 import { choicesFor, stillOpen } from "./offers";
 import { people, users, vetting, visits, type Visit } from "./store";
 import { addDays, dayKey, friendlyTime, longDay, ukTime } from "./time";
@@ -20,6 +21,7 @@ export async function teamSummary(): Promise<boolean> {
     visits.list({ eq: { status: "confirmed" }, gte: { starts_at: start(1) }, lt: { starts_at: start(2) } }),
   ]);
   const waiting = await users.list({ in: { id: (await vetting.list({ eq: { status: "sent" } })).map((v) => v.id) }, eq: { role: "staff", active: true }, order: ["name", "asc"] });
+  const filmed = await cameraJobs();
   const need = await stillOpen(ahead);
   const toCheck = finished.filter((v) => v.update && !v.update_ok_at);
   const fresh = booked.filter((v) => v.status !== "cancelled");
@@ -34,6 +36,7 @@ export async function teamSummary(): Promise<boolean> {
     { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map(line)) },
     { title: "New visitors to check", lines: some(waiting.map((u) => u.name)) },
     { title: "Visit updates to check", lines: some(toCheck.map(line)) },
+    { title: "Body cameras", lines: [filmed.asked.length ? `Questions about recordings to answer: ${filmed.asked.length}` : "", filmed.due.length ? `Recordings to delete: ${filmed.due.length}` : ""].filter(Boolean) },
     { title: "Booked since yesterday", lines: some(fresh.map(line)) },
     { title: "In short", lines: [doneToday.length ? `Visits finished today: ${doneToday.length}` : "", tomorrow.length ? `Visits confirmed for tomorrow: ${tomorrow.length}` : ""].filter(Boolean) },
   ].filter((p) => p.lines.length);

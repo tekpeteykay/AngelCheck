@@ -151,7 +151,30 @@ export type Vetting = {
   created_at: string;
 };
 
+/** `at` also tells one question from another. `reply` is filled in once the office has answered. */
+export type CameraAsk = { at: string; by: string; note: string; reply?: string; replied_at?: string };
+/** Body camera choices for one visit, or for a set of regular visits (then only `wanted` is used). Never the video. */
+export type Camera = {
+  id: string;
+  person_id: string;
+  visit_id: string | null;
+  series_id: string | null;
+  wanted: boolean;
+  said: "yes" | "no" | null;
+  said_at: string | null;
+  spans: { on: string; off: string | null }[];
+  camera: string;
+  worn_by: string | null;
+  delete_on: string | null;
+  deleted_at: string | null;
+  asks: CameraAsk[];
+  log: { at: string; by: string; what: string }[];
+  rev: number;
+  created_at: string;
+};
+
 type Tables = {
+  app_cameras: Camera;
   app_vetting: Vetting;
   app_users: AppUser;
   app_people: Person;
@@ -330,6 +353,7 @@ export const notices = table("app_notices");
 export const pushes = table("app_push");
 export const codes = table("app_codes");
 export const vetting = table("app_vetting");
+export const cameras = table("app_cameras");
 
 export const newId = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -395,6 +419,13 @@ export async function appSettings(): Promise<AppSettings> {
 }
 export const saveAppSettings = (s: AppSettings) => writeConfig("settings", s);
 
+/** Body cameras. Off until the office switches them on. `url` is the camera supplier's own system. */
+export type CameraSettings = { on: boolean; keepDays: number; url: string; cameras: string[]; ready: { by: string; at: string } | null };
+export async function cameraSettings(): Promise<CameraSettings> {
+  return { on: false, keepDays: 30, url: "", cameras: [], ready: null, ...(await readConfig<Partial<CameraSettings>>("cameras")) };
+}
+export const saveCameraSettings = (s: CameraSettings) => writeConfig("cameras", s);
+
 /** False until the app's tables exist (migration 0010). */
 export async function appReady(): Promise<boolean> {
   try {
@@ -449,14 +480,15 @@ export async function appDataFor(email: string) {
   if (!user) return invited.length ? { invited } : null;
   const ownPeople = await people.list({ eq: { owner_id: user.id } });
   const ids = ownPeople.map((p) => p.id);
-  const [visitRows, sent, inbox, offered, checks] = await Promise.all([
+  const [visitRows, sent, inbox, offered, checks, filmed] = await Promise.all([
     visits.list({ in: { person_id: ids } }),
     messages.list({ eq: { from_id: user.id } }),
     notices.list({ eq: { user_id: user.id } }),
     offers.list({ eq: { user_id: user.id } }).catch(ignoreMissingApp),
     vetting.get(user.id).catch(ignoreMissingApp),
+    cameras.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
   ]);
-  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, invited };
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], invited };
 }
 
 /** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
@@ -468,11 +500,18 @@ export async function eraseAppData(email: string): Promise<boolean> {
   const own = await people.list({ eq: { owner_id: user.id } });
   const their = await visits.list({ in: { person_id: own.map((p) => p.id) } });
   const checks = await vetting.get(user.id).catch(ignoreMissingApp);
+  // The app can't delete video in the camera supplier's system, and is about to forget where it is, so the office is told first.
+  const filmed = ((await cameras.list({ in: { person_id: own.map((p) => p.id) } }).catch(ignoreMissingApp)) ?? []).filter((c) => c.spans.length && !c.deleted_at);
+  if (filmed.length) {
+    const { notifyOffice } = await import("./notify");
+    const { friendlyTime } = await import("./time");
+    await notifyOffice({ title: "Delete these recordings too", body: `Someone’s details were erased. Please delete their recordings in your camera system: ${filmed.map((c) => `${c.camera}, ${friendlyTime(c.spans[0].on)}`).join("; ")}.`, url: "/connect/cameras", icon: "camera", email: "yes" });
+  }
   await deletePhotos([user.photo, checks?.details.id_photo, ...own.map((p) => p.photo), ...their.flatMap((v) => v.update?.photos ?? [])]);
   if (!sb()) {
     // Supabase clears the linked rows by itself; the local file needs telling.
     for (const p of own) {
-      for (const t of [visits, series, messages, family, reads] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
+      for (const t of [visits, series, messages, family, reads, cameras] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
     }
     await people.remove({ eq: { owner_id: user.id } });
     await vetting.remove({ eq: { id: user.id } });
@@ -484,7 +523,7 @@ export async function eraseAppData(email: string): Promise<boolean> {
 }
 
 export async function exportAppData(): Promise<Record<string, unknown[]>> {
-  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting };
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting, app_cameras: cameras };
   const out: Record<string, unknown[]> = {};
   const client = sb();
   for (const [name, t] of Object.entries(all)) {
@@ -496,8 +535,8 @@ export async function exportAppData(): Promise<Record<string, unknown[]>> {
     for (let from = 0; ; from += 1000) {
       const { data, error } = await client.from(name).select("*").order("id").range(from, from + 999);
       if (error) {
-        ignoreMissingApp(new Error(error.message));
-        return {};
+        ignoreMissingApp(new Error(error.message)); // a table that isn't there yet mustn't stop the rest being backed up
+        break;
       }
       rows.push(...(data ?? []));
       if (!data || data.length < 1000) break;
