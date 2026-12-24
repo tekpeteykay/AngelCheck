@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AsYouType, getExampleNumber, isValidPhoneNumber, validatePhoneNumberLength, type CountryCode } from "libphonenumber-js";
+import { AsYouType, getExampleNumber, isValidPhoneNumber, parsePhoneNumberWithError, validatePhoneNumberLength, type CountryCode } from "libphonenumber-js";
 import examples from "libphonenumber-js/mobile/examples";
 import { countries } from "@/lib/countries";
 import { useT } from "../Language";
 import { Flag } from "./Flags";
 import { cx } from "../ui";
+import { useSavedValue } from "./useTalk";
 
 const dialCountries = countries.filter((c) => c.dial);
 
@@ -40,8 +41,10 @@ export function PhoneField({
   defaultCountry?: string;
 }) {
   const t = useT();
-  const [code, setCode] = useState(defaultCountry);
-  const [text, setText] = useState("");
+  const savedCode = useSavedValue("phone_country");
+  const savedPhone = useSavedValue("phone");
+  const [code, setCode] = useState(savedCode || defaultCountry);
+  const [text, setText] = useState(() => localNumber(savedPhone, savedCode));
   const [touched, setTouched] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -200,4 +203,14 @@ function toE164(d: string, cc: CountryCode) {
   const t = new AsYouType(cc);
   t.input(d);
   return t.getNumber()?.number ?? d;
+}
+/** "+447400123456" as people type it at home: "07400 123456". Half-typed numbers come back too. */
+function localNumber(saved?: string, code?: string) {
+  const c = dialCountries.find((x) => x.code === code);
+  if (!saved || !c) return "";
+  try {
+    return parsePhoneNumberWithError(saved).formatNational();
+  } catch {
+    return new AsYouType(c.code as CountryCode).input(saved.startsWith(c.dial) ? saved.slice(c.dial.length) : saved);
+  }
 }

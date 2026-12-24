@@ -209,6 +209,22 @@ button:disabled {
 }
 
 /* Form fields */
+/* A question arriving in a one-at-a-time form */
+.talk-in:not([hidden]) {
+  animation: talk-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes talk-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk-in:not([hidden]) {
+    animation: none;
+  }
+}
+
 .field {
   width: 100%;
   border-radius: 1rem;

@@ -1,29 +1,30 @@
 "use client";
 
 import { isValidPhoneNumber } from "libphonenumber-js";
-import { LiquidButton } from "./LiquidButton";
-import { PhoneField } from "./forms/PhoneField";
-import { AddressFinder } from "./forms/AddressFinder";
-import { PostcodeLookup, type PostcodeInfo } from "./forms/PostcodeLookup";
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/lib/pricing";
 import { BILLING_PERIODS_PER_YEAR, FOUNDING_OFFER_MONTHS, gbp } from "@/lib/pricing";
-import { useFormText } from "./forms/FormText";
-import { HumanCheck, resetHumanChecks } from "./forms/HumanCheck";
 import type { Content } from "@/lib/cms/defaults";
 import { fill } from "@/lib/cms/merge";
-import type { CoverageArea } from "@/lib/coverage";
-import { useLang, useT } from "./Language";
+import { checkCoverage, checkVisitPostcode, fullPostcode, type CoverageArea } from "@/lib/coverage";
 import { localePath } from "@/lib/i18n/config";
-import { Rich } from "./Rich";
-import { checkCoverage, checkVisitPostcode, fullPostcode } from "@/lib/coverage";
+import { EMAIL_RE } from "@/lib/validation";
+import { AddressFinder } from "./forms/AddressFinder";
+import type { Values } from "./forms/draft";
 import { CountrySelect } from "./forms/FormKit";
+import { useFormText } from "./forms/FormText";
+import { resetHumanChecks } from "./forms/HumanCheck";
+import { PhoneField } from "./forms/PhoneField";
+import { PostcodeLookup, type PostcodeInfo } from "./forms/PostcodeLookup";
+import { Choices, Talk, type Ask } from "./forms/Talk";
+import { firstWord } from "./forms/useTalk";
 import { Icon } from "./Icon";
+import { useLang, useT } from "./Language";
+import { Rich } from "./Rich";
 import { cx } from "./ui";
 
 type Tab = "subscription" | "international" | "one-off";
-const step2Fields = ["full_name", "email", "phone", "relationship", "person_name", "address_line", "town", "postcode", "start_date"];
+const PAGE_LOADED = typeof window === "undefined" ? 0 : Date.now();
 
 export function BookingFlow({
   plans,
@@ -43,7 +44,8 @@ export function BookingFlow({
 }) {
   const t = useT();
   const lang = useLang();
-  const relationships = useFormText().options.relationships;
+  const relationships = useFormText().options.relationships.filter((r) => r.value !== "organisation");
+  const ask = useFormText().ask;
   const tabs: { key: Tab; label: string }[] = [
     { key: "subscription", label: text.tabPlans },
     { key: "international", label: text.tabInternational },
@@ -52,30 +54,23 @@ export function BookingFlow({
   const initial = plans.find((p) => p.id === initialPlan) ?? plans.find((p) => p.highlight && p.kind === "subscription") ?? plans[0];
   const [planId, setPlanId] = useState(initial.id);
   const [tab, setTab] = useState<Tab>(initial.kind);
-  const [step, setStep] = useState(1);
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [message, setMessage] = useState("");
-  const [relationship, setRelationship] = useState("parent-relative");
+  const [relationship, setRelationship] = useState("");
   const [postcode, setPostcode] = useState("");
   const [addressLine, setAddressLine] = useState("");
   const [town, setTown] = useState("");
   const [county, setCounty] = useState("");
   // Free postcode lookup fills the town and county once a real postcode is chosen.
+  const kept = useRef(""); // a postcode brought back with its own town, which the lookup must not replace
   const onPostcodeFound = useCallback((p: PostcodeInfo) => {
     setPostcode(p.postcode);
+    if (fullPostcode(kept.current) === p.postcode) return;
     if (p.town) setTown(p.town);
     setCounty(p.county);
   }, []);
   // With address search on, people search first and only see the boxes once they pick or choose to type it.
   const [addressMode, setAddressMode] = useState<"search" | "fields">(addressSearch ? "search" : "fields");
-  const started = useRef(0);
-  const formRef = useRef<HTMLFormElement>(null);
-  const topRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    started.current = Date.now();
-  }, []);
 
   const plan = plans.find((p) => p.id === planId)!;
   const founding = foundingRemaining > 0 && !!plan.introPence;
@@ -84,49 +79,29 @@ export function BookingFlow({
   const coverage = useMemo(() => (postcode.trim().length >= 2 ? checkCoverage(postcode, areas) : null), [postcode, areas]);
   // While typing, "DY1" is enough to say we cover the area. To book, it must be the whole postcode.
   const visitArea = useMemo(() => checkVisitPostcode(postcode, areas), [postcode, areas]);
-  const [review, setReview] = useState<{ who: string; address: string[]; contact: string[]; start: string } | null>(null);
   const minDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
-  const go = (n: number) => {
-    setStep(n);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const validateStep2 = () => {
-    const f = formRef.current!;
-    const v = (n: string) => f.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value.trim() ?? "";
-    const e: Record<string, string> = {};
-    if (v("full_name").length < 2) e.full_name = t("Please enter your full name.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v("email"))) e.email = t("Please enter a valid email address.");
-    if (!v("phone")) e.phone = t("Please enter a phone number.");
-    else if (!isValidPhoneNumber(v("phone"))) e.phone = t("That phone number isn’t valid. Check the number of digits.");
-    if (relationship !== "myself" && v("person_name").length < 2) e.person_name = t("Please enter their name.");
-    if (v("address_line").length < 3) e.address_line = t("Please enter the visit address.");
-    if (v("town").length < 2) e.town = t("Please enter the town.");
-    if (visitArea.status === "invalid") e.postcode = t("Please enter a full UK postcode.");
-    else if (visitArea.status === "not-covered") e.postcode = t("{district} is outside our launch areas.", { district: visitArea.district });
-    setErrors(e);
-    if (Object.keys(e).length) {
-      f.querySelector<HTMLElement>(`#${Object.keys(e)[0]}, [name="${Object.keys(e)[0]}"]:not([type="hidden"])`)?.focus();
-      return false;
+  const restore = (v: Values) => {
+    const p = plans.find((x) => x.id === v.plan_radio);
+    if (p) {
+      setPlanId(p.id);
+      setTab(p.kind);
     }
-    setReview({
-      who: relationship === "myself" ? v("full_name") : v("person_name"),
-      address: [v("address_line"), v("town"), v("county"), fullPostcode(postcode) ?? postcode].filter(Boolean),
-      contact: [v("full_name"), v("email"), v("phone")],
-      start: v("start_date"),
-    });
-    return true;
+    kept.current = v.town ? v.postcode ?? "" : "";
+    setRelationship(v.relationship ?? "");
+    setPostcode(v.postcode ?? "");
+    setAddressLine(v.address_line ?? "");
+    setTown(v.town ?? "");
+    setCounty(v.county ?? "");
+    if (v.postcode || v.address_line) setAddressMode("fields");
   };
 
-  async function submit() {
-    const f = formRef.current!;
-    const fd = new FormData(f);
-    const data: Record<string, unknown> = { _started: started.current, plan_id: planId };
-    for (const [k, val] of fd.entries()) data[k] = typeof val === "string" ? val : "";
+  async function send(f: HTMLFormElement): Promise<true | Values> {
+    const data: Record<string, unknown> = { _started: PAGE_LOADED, plan_id: planId };
+    for (const [k, val] of new FormData(f).entries()) data[k] = typeof val === "string" ? val : "";
     f.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((c) => (data[c.name] = c.checked));
+    if (relationship === "myself") data.person_name = "";
     setStatus("sending");
-    setErrors({});
     try {
       const res = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, _lang: lang }) });
       const json = await res.json();
@@ -135,76 +110,32 @@ export function BookingFlow({
         setStatus("error");
         // The server answers in English.
         setMessage(t(json.error || "Something went wrong. Please try again."));
-        setErrors(Object.fromEntries(Object.entries<string>(json.errors || {}).map(([k, v]) => [k, t(v)])));
-        const keys = Object.keys(json.errors || {});
-        if (keys.some((k) => k === "plan_id")) go(1);
-        else if (keys.some((k) => step2Fields.includes(k))) go(2);
-        return;
+        return Object.fromEntries(Object.entries<string>(json.errors || {}).map(([k, v]) => [k, t(v)]));
       }
+      // The answers stay saved until the payment goes through, in case they come back from the payment page.
       window.location.href = localePath(json.redirect, lang);
     } catch {
       setStatus("error");
       setMessage(t("We couldn’t reach the server. Please check your connection and try again."));
     }
+    return {};
   }
 
-  const err = (n: string) => (errors[n] ? <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">{errors[n]}</p> : null);
+  const err = (e: Values, n: string) => (e[n] ? <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">{e[n]}</p> : null);
   const label = (words: string, req = true) => (
     <span className="mb-2 block text-[13.5px] font-semibold text-navy-900">
       {words}
       {req ? <span className="text-lime-600"> *</span> : <span className="font-normal text-navy-900/65"> {t("(optional)")}</span>}
     </span>
   );
+  const date = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
 
-  return (
-    <div ref={topRef} className="scroll-mt-28 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
-      <form
-        ref={formRef}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (step === 1) go(2);
-          else if (step === 2) {
-            if (validateStep2()) go(3);
-          } else submit();
-        }}
-        className="relative rounded-[1.75rem] bg-white p-5 sm:p-8"
-      >
-        <HumanCheck />
-        <div aria-hidden className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
-          <input type="text" name="ac_hp" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" />
-        </div>
-
-        {/* Stepper */}
-        <ol className="mb-8 grid grid-cols-3 gap-2" aria-label={t("Booking steps")}>
-          {[text.step1, text.step2, text.step3].map((s, n) => {
-            const i = n + 1;
-            const done = step > i;
-            return (
-              <li key={s}>
-                <button
-                  type="button"
-                  disabled={i > step}
-                  onClick={() => go(i)}
-                  aria-current={step === i ? "step" : undefined}
-                  className={cx(
-                    "flex w-full items-center gap-2 rounded-full p-1.5 pe-3 text-start text-[13px] font-semibold transition sm:text-[14px]",
-                    step === i ? "bg-navy-800 text-white" : done ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/65",
-                  )}
-                >
-                  <span className={cx("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full", step === i ? "bg-lime-500 text-navy-900" : done ? "bg-navy-900 text-lime-400" : "bg-white")}>
-                    {done ? <Icon name="tick" size={16} /> : i}
-                  </span>
-                  <span className="truncate">{s}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-
-        {/* Step 1 */}
-        <section hidden={step !== 1} aria-label={t("Choose service")}>
-          <h2 className="text-[26px] font-medium text-navy-900">{text.chooseTitle}</h2>
+  const steps = (v: Values): Ask[] => [
+    {
+      key: "plan", names: ["plan_id", "plan_radio"], ask: text.chooseTitle, label: t("Service"), button: text.continueButton,
+      said: () => `${plan.name}\n${plan.allowance}`,
+      body: (e) => (
+        <>
           <div role="tablist" className="mt-5 flex flex-wrap gap-2">
             {tabs.map((x) => (
               <button
@@ -251,123 +182,149 @@ export function BookingFlow({
                 );
               })}
           </div>
-          {err("plan_id")}
+          {err(e, "plan_id")}
           <p className="mt-5 text-[13.5px] text-navy-900/70">
             <Rich text={t("Need a welfare check? Those are screened first, so please [request one here](/welfare-checks#request).")} linkClassName="font-semibold text-navy-800 underline" />
           </p>
-        </section>
-
-        {/* Step 2 */}
-        <section hidden={step !== 2} aria-label={t("Your details")} className="space-y-6">
-          <div>
-            <h2 className="text-[26px] font-medium text-navy-900">{text.detailsTitle}</h2>
-            <p className="mt-1 text-[14.5px] text-navy-900/70">{text.detailsText}</p>
-          </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <label className="block">{label(t("Full name"))}<input name="full_name" autoComplete="name" aria-invalid={!!errors.full_name} className="field" />{err("full_name")}</label>
-            <label className="block">{label(t("Email"))}<input name="email" type="email" inputMode="email" autoComplete="email" aria-invalid={!!errors.email} className="field" />{err("email")}</label>
-            <div>
-              {label(t("Phone"))}
-              <PhoneField error={errors.phone} required />
-            </div>
-            <div><label htmlFor="country">{label(t("Your country"))}</label><CountrySelect /></div>
-          </div>
-
-          <div>
-            <h3 className="font-display text-[20px] font-medium text-navy-900">{text.whoTitle}</h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {relationships.filter((r) => r.value !== "organisation").map((r) => (
-                <label key={r.value}>
-                  <input type="radio" name="relationship" value={r.value} checked={relationship === r.value} onChange={() => setRelationship(r.value)} className="peer sr-only" />
-                  <span className="inline-flex rounded-full border-[1.5px] border-navy-800/15 bg-white px-4 py-2.5 text-[14px] font-medium text-navy-900 transition peer-checked:border-lime-500 peer-checked:bg-lime-500 peer-focus-visible:ring-4 peer-focus-visible:ring-lime-400/50">{r.label}</span>
-                </label>
-              ))}
-            </div>
-            {err("relationship")}
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {relationship !== "myself" ? (
-              <label className="block sm:col-span-2">{label(t("Their full name"))}<input name="person_name" aria-invalid={!!errors.person_name} className="field" />{err("person_name")}</label>
-            ) : null}
-            {addressMode === "search" ? (
-              <div className="sm:col-span-2">
-                <AddressFinder
-                  text={text}
-                  invalid={!!(errors.address_line || errors.town || errors.postcode)}
-                  onPick={(a) => {
-                    setAddressLine(a.line1);
-                    setTown(a.town);
-                    setPostcode(a.postcode);
-                    setAddressMode("fields");
-                  }}
-                  onManual={() => setAddressMode("fields")}
-                />
-                {errors.address_line || errors.town || errors.postcode ? <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">{text.addressRequired}</p> : null}
-              </div>
-            ) : null}
-            <div className={addressMode === "search" ? "hidden" : "contents"}>
-            <div className="sm:col-span-2">
-              <PostcodeLookup
-                value={postcode}
-                onChange={setPostcode}
-                onFound={onPostcodeFound}
-                hint={text.postcodeHint}
-                notFound={text.postcodeNotFound}
-                invalid={!!errors.postcode}
-                label={label(t("Postcode"))}
-                below={
-                  coverage?.status === "not-covered" ? (
-                    <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
-                      <Rich
-                        text={t("{district} is outside our launch areas: {areas}. [Register interest](/contact?area={district}#coverage) and we’ll tell you when we reach you.", { district: coverage.district, areas: areas.map((a) => a.name).join(", ") })}
-                        linkClassName="underline"
-                      />
-                    </p>
-                  ) : errors.postcode ? (
-                    err("postcode")
-                  ) : visitArea.status === "covered" && coverage?.status === "covered" ? (
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> {t("In our {area} coverage area", { area: coverage.area })}</p>
-                  ) : undefined
-                }
+        </>
+      ),
+    },
+    {
+      key: "who", names: ["relationship"], auto: true, ask: text.whoTitle,
+      said: () => relationships.find((r) => r.value === relationship)?.label ?? "",
+      check: (x): Values => (x.relationship ? {} : { relationship: t("Please tell us who the visits are for.") }),
+      body: (e) => <Choices name="relationship" label={text.whoTitle} options={relationships} value={relationship} onPick={setRelationship} error={e.relationship} />,
+    },
+    {
+      key: "their-name", names: ["person_name"], ask: ask.theirName, label: t("Visits for"),
+      skip: (x) => x.relationship === "myself",
+      said: (x) => x.person_name ?? "",
+      check: (x): Values => ((x.person_name ?? "").trim().length < 2 ? { person_name: t("Please enter their name.") } : {}),
+      body: (e) => <label className="block">{label(t("Their full name"))}<input name="person_name" autoComplete="off" aria-invalid={!!e.person_name} className="field" />{err(e, "person_name")}</label>,
+    },
+    {
+      key: "postcode", names: ["postcode"], ask: ask.postcode, label: t("Postcode"),
+      said: () => fullPostcode(postcode) ?? postcode,
+      check: (x): Values => {
+        const area = checkVisitPostcode(x.postcode ?? "", areas);
+        if (area.status === "covered") return {};
+        if (area.status === "not-covered") return { postcode: t("{district} is outside our launch areas.", { district: area.district }) };
+        return { postcode: addressMode === "search" ? text.addressRequired : t("Please enter a full UK postcode.") };
+      },
+      body: (e) => (
+        <>
+          {addressMode === "search" ? (
+            <>
+              <AddressFinder
+                text={text}
+                invalid={!!e.postcode}
+                onPick={(a) => {
+                  kept.current = a.postcode;
+                  setAddressLine(a.line1);
+                  setTown(a.town);
+                  setPostcode(a.postcode);
+                  setAddressMode("fields");
+                }}
+                onManual={() => setAddressMode("fields")}
               />
-            </div>
-            <label className="block sm:col-span-2">
-              <span className="flex items-baseline justify-between gap-3">
-                {label(t("House number and street"))}
-                {addressSearch ? (
-                  <button type="button" onClick={() => setAddressMode("search")} className="cursor-pointer text-[13px] font-semibold text-navy-800 underline">
-                    {text.addressSearchAgain}
-                  </button>
-                ) : null}
-              </span>
-              <input name="address_line" autoComplete="address-line1" placeholder={t("e.g. 14 High Street")} value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={!!errors.address_line} className="field" />
-              {err("address_line")}
-            </label>
-            <label className="block">{label(t("Town"))}<input name="town" autoComplete="address-level2" value={town} onChange={(e) => setTown(e.target.value)} aria-invalid={!!errors.town} className="field" />{err("town")}</label>
-            <label className="block">{label(text.countyLabel, false)}<input name="county" autoComplete="address-level1" value={county} onChange={(e) => setCounty(e.target.value)} className="field" /></label>
-            </div>
-            <label className="block">{label(t("Preferred start date"), false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!errors.start_date} className="field" />{err("start_date")}</label>
-            <label className="block sm:col-span-2">
-              {label(t("Anything we should know?"), false)}
-              <textarea name="notes" rows={3} placeholder={t("Preferred days, interests, access notes. Please no medical details.")} className="field resize-y" />
-            </label>
-          </div>
-        </section>
-
-        {/* Step 3 */}
-        <section hidden={step !== 3} aria-label={t("Review and pay")} className="space-y-5">
-          <h2 className="text-[26px] font-medium text-navy-900">{text.reviewTitle}</h2>
-          <dl className="divide-y divide-navy-900/8 rounded-[1.3rem] bg-mist px-5">
-            {review ? (
-              <>
-                <Row k={t("Visits for")} v={review.who} change={() => go(2)} />
-                <Row k={t("Visit address")} v={review.address.join("\n")} change={() => go(2)} />
-                <Row k={t("Your details")} v={review.contact.join("\n")} change={() => go(2)} />
-                {review.start ? <Row k={t("Preferred start date")} v={new Date(`${review.start}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} change={() => go(2)} /> : null}
-              </>
+              {err(e, "postcode")}
+            </>
+          ) : null}
+          <div hidden={addressMode === "search"}>
+            <PostcodeLookup
+              value={postcode}
+              onChange={(x) => {
+                kept.current = "";
+                setPostcode(x);
+              }}
+              onFound={onPostcodeFound}
+              hint={text.postcodeHint}
+              notFound={text.postcodeNotFound}
+              invalid={!!e.postcode}
+              label={label(t("Postcode"))}
+              below={
+                coverage?.status === "not-covered" ? (
+                  <p className="mt-1.5 text-[13px] font-medium leading-snug text-[#d2373c]">
+                    <Rich
+                      text={t("{district} is outside our launch areas: {areas}. [Register interest](/contact?area={district}#coverage) and we’ll tell you when we reach you.", { district: coverage.district, areas: areas.map((a) => a.name).join(", ") })}
+                      linkClassName="underline"
+                    />
+                  </p>
+                ) : e.postcode ? (
+                  err(e, "postcode")
+                ) : visitArea.status === "covered" && coverage?.status === "covered" ? (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-lime-600"><Icon name="tick" size={14} /> {t("In our {area} coverage area", { area: coverage.area })}</p>
+                ) : undefined
+              }
+            />
+            {addressSearch ? (
+              <button type="button" onClick={() => setAddressMode("search")} className="mt-2 min-h-11 cursor-pointer text-[14px] font-semibold text-navy-800 underline">
+                {text.addressSearchAgain}
+              </button>
             ) : null}
-            <Row k={t("Service")} v={`${plan.name} · ${plan.allowance}`} change={() => go(1)} />
+          </div>
+        </>
+      ),
+    },
+    {
+      key: "address", names: ["address_line", "town", "county"], ask: ask.address, label: t("Visit address"),
+      said: (x) => [x.address_line, x.town, x.county].filter(Boolean).join("\n"),
+      check: (x): Values => ({
+        ...((x.address_line ?? "").trim().length < 3 ? { address_line: t("Please enter the visit address.") } : {}),
+        ...((x.town ?? "").trim().length < 2 ? { town: t("Please enter the town.") } : {}),
+      }),
+      body: (e) => (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <label className="block sm:col-span-2">{label(t("House number and street"))}<input name="address_line" autoComplete="address-line1" placeholder={t("e.g. 14 High Street")} value={addressLine} onChange={(x) => setAddressLine(x.target.value)} aria-invalid={!!e.address_line} className="field" />{err(e, "address_line")}</label>
+          <label className="block">{label(t("Town"))}<input name="town" autoComplete="address-level2" value={town} onChange={(x) => setTown(x.target.value)} aria-invalid={!!e.town} className="field" />{err(e, "town")}</label>
+          <label className="block">{label(text.countyLabel, false)}<input name="county" autoComplete="address-level1" value={county} onChange={(x) => setCounty(x.target.value)} className="field" /></label>
+        </div>
+      ),
+    },
+    {
+      key: "start", names: ["start_date", "notes"], optional: true, ask: ask.start,
+      said: (x) => [date(x.start_date), x.notes].filter(Boolean).join("\n"),
+      check: (x): Values => (x.start_date && x.start_date < minDate ? { start_date: t("Please choose a date from today onwards.") } : {}),
+      body: (e) => (
+        <div className="space-y-5">
+          <label className="block">{label(t("Preferred start date"), false)}<input name="start_date" type="date" min={minDate} aria-invalid={!!e.start_date} className="field" />{err(e, "start_date")}</label>
+          <label className="block">
+            {label(t("Anything we should know?"), false)}
+            <textarea name="notes" rows={3} placeholder={t("Preferred days, interests, access notes. Please no medical details.")} className="field resize-y" />
+          </label>
+        </div>
+      ),
+    },
+    {
+      key: "name", names: ["full_name", "country"], ask: ask.yourName, note: text.detailsText, label: text.detailsTitle,
+      said: (x) => [x.full_name, x.country && t(x.country)].filter(Boolean).join("\n"),
+      check: (x): Values => ((x.full_name ?? "").trim().length < 2 ? { full_name: t("Please enter your full name.") } : {}),
+      body: (e) => (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <label className="block">{label(t("Full name"))}<input name="full_name" autoComplete="name" aria-invalid={!!e.full_name} className="field" />{err(e, "full_name")}</label>
+          <div><label htmlFor="country">{label(t("Your country"))}</label><CountrySelect /></div>
+        </div>
+      ),
+    },
+    {
+      key: "reach", names: ["email", "phone"], ask: fill(ask.reach, { name: firstWord(v.full_name) }), label: t("Email"),
+      said: (x) => [x.email, x.phone].filter(Boolean).join("\n"),
+      check: (x): Values => ({
+        ...(EMAIL_RE.test((x.email ?? "").trim()) ? {} : { email: t("Please enter a valid email address.") }),
+        ...(!x.phone ? { phone: t("Please enter a phone number.") } : isValidPhoneNumber(x.phone) ? {} : { phone: t("That phone number isn’t valid. Check the number of digits.") }),
+      }),
+      body: (e) => (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <label className="block">{label(t("Email"))}<input name="email" type="email" inputMode="email" autoComplete="email" aria-invalid={!!e.email} className="field" />{err(e, "email")}</label>
+          <div>{label(t("Phone"))}<PhoneField error={e.phone} required /></div>
+        </div>
+      ),
+    },
+    {
+      key: "review", names: ["consent", "terms"], ask: text.reviewTitle, note: ask.reviewText,
+      body: (errors) => (
+        <div className="space-y-5">
+          <dl className="divide-y divide-navy-900/8 rounded-[1.3rem] border-[1.5px] border-navy-900/8 px-5">
             <Row k={t("Pay today")} v={t("{price} including VAT", { price: gbp(today) })} />
             {recurring ? (
               <>
@@ -396,30 +353,26 @@ export function BookingFlow({
             </CheckBox>
             <CheckBox name="marketing">{t("Send me occasional AngelCheck news (optional).")}</CheckBox>
           </div>
-          {status === "error" ? <p role="alert" className="rounded-2xl bg-[#d2373c]/10 px-4 py-3 text-[14px] font-medium text-[#a3242a]">{message}</p> : null}
           <p className="flex items-center gap-2 text-[13px] text-navy-900/70"><Icon name="lockHeart" size={16} /> {t("You’ll pay on Stripe’s secure checkout. AngelCheck never sees your card details.")}</p>
-        </section>
-
-        <div className="mt-8 flex items-center justify-between gap-3 border-t border-navy-900/8 pt-6">
-          {step > 1 ? (
-            <button type="button" onClick={() => go(step - 1)} className="inline-flex items-center gap-2 rounded-full px-4 py-3 text-[14.5px] font-semibold text-navy-800 hover:bg-mist">
-              <Icon name="arrowLeft" size={18} /> {t("Back")}
-            </button>
-          ) : <span />}
-          <LiquidButton
-            key={step === 3 ? "pay" : "next"}
-            type="submit"
-            disabled={status === "sending"}
-            size="lg"
-            variant={step === 3 ? "lime" : "navy"}
-            icon={step === 3 ? "card" : "arrowRight"}
-            iconClassName={step === 3 ? undefined : "text-lime-400"}
-            iconNode={status === "sending" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : undefined}
-          >
-            {step === 3 ? (status === "sending" ? text.sendingText : fill(text.payButton, { amount: gbp(today) })) : text.continueButton}
-          </LiquidButton>
         </div>
-      </form>
+      ),
+    },
+  ];
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+      <Talk
+        id="book"
+        steps={steps}
+        prefer={initialPlan && plans.some((p) => p.id === initialPlan) ? { plan_radio: initialPlan } : undefined}
+        onRestore={restore}
+        send={send}
+        sending={status === "sending"}
+        submit={status === "sending" ? text.sendingText : fill(text.payButton, { amount: gbp(today) })}
+        submitIcon="card"
+        status={status === "error" ? <p role="alert" className="rounded-2xl bg-[#d2373c]/10 px-4 py-3 text-[14px] font-medium text-[#a3242a]">{message}</p> : null}
+        className="rounded-[1.75rem] bg-white p-5 sm:p-8"
+      />
 
       {/* Order summary */}
       <aside className="h-fit space-y-3 lg:sticky lg:top-28">
@@ -452,17 +405,11 @@ export function BookingFlow({
   );
 }
 
-function Row({ k, v, change }: { k: string; v: string; change?: () => void }) {
-  const t = useT();
+function Row({ k, v }: { k: string; v: string }) {
   return (
-    <div className={cx("relative grid gap-1 py-3.5 sm:grid-cols-[140px_1fr]", change && "pe-20")}>
+    <div className="grid gap-1 py-3.5 sm:grid-cols-[140px_1fr]">
       <dt className="text-[12px] font-semibold uppercase tracking-[0.1em] text-navy-700/70">{k}</dt>
-      <dd className="whitespace-pre-line break-words text-[15px] text-navy-900">{v}</dd>
-      {change ? (
-        <button type="button" onClick={change} aria-label={`${t("Change")}: ${k}`} className="absolute end-0 top-1 min-h-11 cursor-pointer text-[14px] font-semibold text-navy-800 underline">
-          {t("Change")}
-        </button>
-      ) : null}
+      <dd className="text-[15px] text-navy-900">{v}</dd>
     </div>
   );
 }

@@ -22,6 +22,7 @@ export const legalPages: LegalPage[] = [
     intro: "We use a small number of cookies to make this website work and, with your permission, to understand how it is used.",
     sections: [
       { h: "Essential cookies", p: "These are needed for the website to function, for example remembering your cookie choices and keeping the admin area secure. They cannot be switched off." },
+      { h: "Unfinished forms", p: "If you start a booking, enquiry or welfare check form, your answers are saved on your own device so you can carry on later. We don’t receive them until you send the form. They are removed once you send it or choose “Start again”, and expire after 7 days (1 day for welfare checks)." },
       { h: "Analytics cookies", p: "If you agree, we use Google Analytics 4 to understand which pages are helpful. These are off unless you accept them." },
       { h: "Changing your mind", p: "You can change your choices at any time using the “Cookie settings” button in the website footer." },
     ],

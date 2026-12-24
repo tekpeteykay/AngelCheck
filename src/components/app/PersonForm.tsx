@@ -1,16 +1,200 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { checkPerson, savePerson, tellMeWhenYouVisit, type PersonSummary } from "@/app/connect/actions";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+import { checkArea, checkPerson, savePerson, tellMeWhenYouVisit, type PersonSummary } from "@/app/connect/actions";
 import type { Person } from "@/lib/app/store";
 import { relationships } from "@/lib/app/words";
+import type { Values } from "../forms/draft";
+import { firstWord, SavedValuesProvider, useTalk, type TalkStep } from "../forms/useTalk";
+import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, Field, MainButton, Sheet, useAct, useToast } from "./client";
 
-export function PersonForm({ person, owner, next, onDone }: { person?: Person; owner?: string; next?: string; onDone?: () => void }) {
-  const [rel, setRel] = useState<string[]>(person?.relationship ? [person.relationship] : []);
-  const [postcode, setPostcode] = useState(person?.postcode ?? "");
-  const [town, setTown] = useState(person?.town ?? "");
+const noSignal = "We couldn’t check that. Please try again when you have signal.";
+
+/** The town for a whole postcode (free lookup, the same one the website uses). */
+async function findTown(pc: string): Promise<{ postcode: string; town: string } | null> {
+  if (!/^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i.test(pc.trim())) return null;
+  try {
+    const r = (await (await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(pc.trim())}`)).json()).result;
+    return r ? { postcode: r.postcode, town: r.post_town?.replace(/\w\S*/g, (w: string) => w[0] + w.slice(1).toLowerCase()) || r.admin_district || "" } : null;
+  } catch {
+    return null;
+  }
+}
+
+type Ask = TalkStep & { ask: string; note?: string; said?: (v: Values) => string; optional?: boolean; body: ReactNode };
+
+/** Adding someone, one small question at a time. Saved on the phone as they go. */
+export function NewPerson({ draft, owner, next: then }: { draft: string; owner?: string; next?: string }) {
+  const [rel, setRel] = useState<string[]>([]);
+  const [postcode, setPostcode] = useState("");
+  const [town, setTown] = useState("");
+  const [read, setRead] = useState<PersonSummary | null>(null);
+  const [outside, setOutside] = useState("");
+  const [reading, start] = useTransition();
+  const { busy, act } = useAct();
+  const toast = useToast();
+  const me = rel[0] === "Me";
+  const need = (v: Values, k: string, text: string, min = 2): Values => ((v[k] ?? "").trim().length < min ? { [k]: text } : {});
+
+  const steps = (v: Values): Ask[] => {
+    const first = firstWord(v.name) || "they";
+    return [
+      { key: "who", names: ["relationship"], optional: true, ask: owner ? "Who are they to the client?" : "Who would you like us to visit?", said: (x) => x.relationship ?? "", body: <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: r }))} value={rel} onChange={(x) => { setRel(x); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
+      { key: "name", names: ["name"], ask: me ? "What’s your full name?" : "What’s their full name?", said: (x) => x.name ?? "", check: (x) => need(x, "name", "Please add their name."), body: <Field name="name" label="Full name" autoComplete="off" /> },
+      {
+        key: "postcode", names: ["postcode"], ask: me ? "What’s your postcode?" : `What’s ${first === "they" ? "their" : `${first}’s`} postcode?`, note: "So we can check we visit there.", said: (x) => x.postcode ?? "",
+        check: (x) => need(x, "postcode", "Please type the whole postcode, like DY1 4AB.", 5),
+        verify: async (x) => {
+          try {
+            const r = await checkArea(x.postcode);
+            if (r.ok) {
+              setPostcode(r.postcode);
+              return true;
+            }
+            if (r.outside && !owner) setOutside(r.outside);
+            else toast(r.error, true);
+          } catch {
+            toast(noSignal, true);
+          }
+          return false;
+        },
+        body: <Field name="postcode" label="Postcode" autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { const pc = e.target.value.toUpperCase(); setPostcode(pc); void findTown(pc).then((f) => { if (f) { setPostcode(f.postcode); setTown(f.town); } }); }} />,
+      },
+      {
+        key: "address", names: ["address_line", "town"], ask: "And the rest of the address?", said: (x) => [x.address_line, x.town].filter(Boolean).join(", "),
+        check: (x) => ({ ...need(x, "address_line", "Please add the address we should visit.", 3), ...need(x, "town", "Please add the town.") }),
+        body: <><Field name="address_line" label="House number and street" autoComplete="off" /><Field name="town" label="Town" autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} /></>,
+      },
+      { key: "phone", names: ["phone"], optional: true, ask: me ? "What’s your phone number?" : `Does ${first === "they" ? "the person" : first} have a phone number?`, said: (x) => x.phone ?? "", body: <Field name="phone" label="Phone number" type="tel" autoComplete="off" /> },
+      { key: "likes", names: ["likes"], optional: true, ask: me ? "What do you enjoy?" : `What ${first === "they" ? "do they" : `does ${first}`} enjoy?`, note: "It helps us choose the right visitor.", said: (x) => x.likes ?? "", body: <Field name="likes" label="Things to chat about or do" area placeholder="Tea with two sugars, crosswords, the garden…" /> },
+      {
+        key: "care", names: ["good_to_know", "entry_notes"], optional: true, ask: "Anything our visitor should know?", said: (x) => [x.good_to_know, x.entry_notes].filter(Boolean).join("\n"),
+        body: <><Field name="good_to_know" label="Good to know" area placeholder="A little hard of hearing. Has a friendly dog." hint="Only your visitor and our team will see this." /><Field name="entry_notes" label="Getting in" area placeholder="Ring twice and give her a minute." hint="Your visitor sees this only on the day of a visit." /></>,
+      },
+      { key: "emergency", names: ["emergency_name", "emergency_phone"], optional: true, ask: "Who should we call in an emergency?", said: (x) => [x.emergency_name, x.emergency_phone].filter(Boolean).join(", "), body: <><Field name="emergency_name" label="Their name" autoComplete="off" /><Field name="emergency_phone" label="Their number" type="tel" autoComplete="off" /></> },
+      {
+        key: "agreed", names: ["agreed"], ask: me ? "One last thing" : `Is ${first === "they" ? "the person" : first} happy with this?`,
+        body: (
+          <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-white/70 p-4 text-[16px] leading-snug text-navy-900">
+            <input type="checkbox" name="agreed" className="mt-0.5 h-6 w-6 shrink-0 accent-[#0c1f5b]" />
+            <span>{me ? "I’m 18 or over and I’d like these visits." : "They’re 18 or over, and they know about the visits and are happy to have them."}</span>
+          </label>
+        ),
+      },
+    ];
+  };
+
+  // The end of the questions: check everything and read it back. Nothing is sent to be kept until they say it's right.
+  const check = () =>
+    start(async () => {
+      try {
+        const r = await checkPerson(new FormData(form.current!));
+        if (r.ok) {
+          setRead(r.summary);
+          window.scrollTo({ top: 0 });
+        } else if (r.outside && !owner) setOutside(r.outside);
+        else toast(r.error, true);
+      } catch {
+        toast(noSignal, true);
+      }
+    });
+
+  const { form, events, at, last, steps: list, values: v, errors, saved, round, checking, next, back, change, finish, restart } = useTalk({
+    id: draft,
+    steps,
+    onRestore: (x) => {
+      setRel(x.relationship ? [x.relationship] : []);
+      setPostcode(x.postcode ?? "");
+      setTown(x.town ?? "");
+    },
+    onReviewed: check,
+  });
+  const edit = (field = "name") => {
+    setRead(null);
+    requestAnimationFrame(() => change(field));
+  };
+  const now = list[at];
+  const said = list.slice(0, at).filter((s) => s.said?.(v)).slice(-2);
+  const empty = now.optional && now.names.every((n) => !v[n]);
+  const waiting = checking || reading;
+
+  return (
+    <form
+      ref={form}
+      noValidate
+      className="cx-in scroll-mt-24"
+      {...events}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (waiting || busy) return;
+        if (read) act(() => savePerson(new FormData(form.current!)), finish);
+        else if (at === last) check();
+        else void next();
+      }}
+    >
+      {owner ? <input type="hidden" name="owner" value={owner} /> : null}
+      <input type="hidden" name="next" value={then ?? ""} />
+      {read ? <Summary p={read} me={me} change={edit} /> : null}
+      {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
+      <div hidden={!!read}>
+        <div role="img" aria-label={`Question ${at + 1} of ${list.length}`} className="mb-5 flex gap-1.5">
+          {list.map((s, i) => <span key={s.key} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= at ? "bg-navy-800" : "bg-navy-900/12")} />)}
+        </div>
+        {saved ? (
+          <div role="status" className="mist-lime mb-5 flex items-center gap-3 rounded-[1.5rem] py-1.5 pl-4 pr-2 text-[15px] leading-snug text-navy-900">
+            <span className="flex-1 py-2">Welcome back. We kept your answers.</span>
+            <button type="button" onClick={restart} className="min-h-11 shrink-0 px-2 font-semibold underline">Start again</button>
+          </div>
+        ) : null}
+        {said.length ? (
+          <ul className="mb-5 space-y-2">
+            {said.map((s) => (
+              <li key={s.key} className="flex flex-col items-end">
+                <span className="px-2 text-[13px] text-navy-900/60">{s.ask}</span>
+                <button type="button" aria-label={`Change: ${s.ask}`} onClick={() => change(s.key)} className="tap mt-1 min-h-11 max-w-[85%] rounded-[1.4rem] rounded-br-md bg-navy-800 px-4 py-2.5 text-left text-[16px] text-white"><span className="line-clamp-3 whitespace-pre-line break-words">{s.said!(v)}</span></button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <SavedValuesProvider value={saved}>
+          <div key={round}>
+            {list.map((s, i) => (
+              <div key={s.key} data-step={s.key} hidden={i !== at} role="group" aria-labelledby={`q-${s.key}`} className="talk-in glass rounded-[2rem] p-5">
+                <h2 id={`q-${s.key}`} data-ask tabIndex={-1} className="text-[25px] font-semibold leading-[1.18] text-navy-900 outline-none">{s.ask}</h2>
+                {s.note ? <p className="mt-1.5 text-[15px] leading-snug text-navy-900/70">{s.note}</p> : null}
+                <div className="mt-5 space-y-4">{s.body}</div>
+                {i === at && Object.keys(errors).length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-[#8f1d22]">{Object.values(errors).join(" ")}</p> : null}
+              </div>
+            ))}
+          </div>
+        </SavedValuesProvider>
+      </div>
+      <div className="mt-6 space-y-2.5">
+        {read ? (
+          <>
+            <MainButton key="save" type="submit" icon="tick" busy={busy}>{then === "book" ? "Yes, pick a day" : "Yes, save it"}</MainButton>
+            <Btn tone="line" className="w-full" disabled={busy} onClick={() => edit("name")}>Change something</Btn>
+          </>
+        ) : (
+          <>
+            {at === last ? <MainButton key="check" type="submit" busy={waiting}>Check my answers</MainButton> : <Btn key="next" type="submit" tone={empty ? "white" : "navy"} className="w-full" busy={waiting}>{empty ? "Skip this" : "Next"}</Btn>}
+            {at > 0 ? <Btn tone="line" className="w-full" disabled={waiting} onClick={back}>Back</Btn> : null}
+            <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-navy-900/60"><AppIcon name="tick" size={15} /> Saved on this phone as you go</p>
+          </>
+        )}
+      </div>
+      <Outside district={outside} postcode={postcode} close={() => setOutside("")} again={() => { setOutside(""); edit("postcode"); }} />
+    </form>
+  );
+}
+
+/** Changing someone already saved: all their details on one page, as people come here to fix one thing. */
+export function PersonForm({ person, next, onDone }: { person: Person; next?: string; onDone?: () => void }) {
+  const [rel, setRel] = useState<string[]>(person.relationship ? [person.relationship] : []);
+  const [postcode, setPostcode] = useState(person.postcode ?? "");
+  const [town, setTown] = useState(person.town ?? "");
   const me = rel[0] === "Me";
   const form = useRef<HTMLFormElement>(null);
   const [read, setRead] = useState<PersonSummary | null>(null);
@@ -28,10 +212,10 @@ export function PersonForm({ person, owner, next, onDone }: { person?: Person; o
           setRead(r.summary);
           setPostcode(r.summary.postcode);
           form.current?.scrollIntoView({ block: "start" });
-        } else if (r.outside && !owner) setOutside(r.outside);
+        } else if (r.outside) setOutside(r.outside);
         else toast(r.error, true);
       } catch {
-        toast("We couldn’t check that. Please try again when you have signal.", true);
+        toast(noSignal, true);
       }
     });
   const change = (field?: string) => {
@@ -43,15 +227,11 @@ export function PersonForm({ person, owner, next, onDone }: { person?: Person; o
     });
   };
 
-  // Fills in the town once the postcode is complete (free lookup, the same one the website uses).
   const look = async (pc: string) => {
-    if (!/^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i.test(pc.trim())) return;
-    try {
-      const r = (await (await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(pc.trim())}`)).json()).result;
-      if (!r) return;
-      setPostcode(r.postcode);
-      setTown((t) => t || r.post_town?.replace(/\w\S*/g, (w: string) => w[0] + w.slice(1).toLowerCase()) || r.admin_district || "");
-    } catch {}
+    const f = await findTown(pc);
+    if (!f) return;
+    setPostcode(f.postcode);
+    setTown((t) => t || f.town);
   };
 
   return (
@@ -65,34 +245,27 @@ export function PersonForm({ person, owner, next, onDone }: { person?: Person; o
         else check();
       }}
     >
-      {person ? <input type="hidden" name="id" value={person.id} /> : null}
-      {owner ? <input type="hidden" name="owner" value={owner} /> : null}
+      <input type="hidden" name="id" value={person.id} />
       <input type="hidden" name="next" value={next ?? ""} />
       {read ? <Summary p={read} me={me} change={change} /> : null}
       {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
       <div hidden={!!read} className="space-y-5">
         <div>
-          <p className="mb-2 px-1 text-[14.5px] font-semibold text-navy-900">Who are they to {owner ? "the client" : "you"}?</p>
+          <p className="mb-2 px-1 text-[14.5px] font-semibold text-navy-900">Who are they to you?</p>
           <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: r }))} value={rel} onChange={setRel} />
         </div>
-        <Field name="name" label={me ? "Your full name" : "Their full name"} autoComplete="off" defaultValue={person?.name} />
+        <Field name="name" label={me ? "Your full name" : "Their full name"} autoComplete="off" defaultValue={person.name} />
         <Field name="postcode" label="Postcode" autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { setPostcode(e.target.value.toUpperCase()); void look(e.target.value); }} />
-        <Field name="address_line" label="House number and street" autoComplete="off" defaultValue={person?.address_line} />
+        <Field name="address_line" label="House number and street" autoComplete="off" defaultValue={person.address_line} />
         <Field name="town" label="Town" autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} />
-        <Field name="phone" label={me ? "Your phone number (optional)" : "Their phone number (optional)"} type="tel" autoComplete="off" defaultValue={person?.phone ?? ""} />
-        <Field name="likes" label={me ? "What do you enjoy?" : "What do they enjoy?"} area placeholder="Tea with two sugars, crosswords, the garden…" defaultValue={person?.likes} />
-        <Field name="good_to_know" label="Good to know (optional)" area placeholder="A little hard of hearing. Has a friendly dog." defaultValue={person?.good_to_know} hint="Only your visitor and our team will see this." />
-        <Field name="entry_notes" label="Getting in (optional)" area placeholder="Ring twice and give her a minute." defaultValue={person?.entry_notes} hint="Your visitor sees this only on the day of a visit." />
+        <Field name="phone" label={me ? "Your phone number (optional)" : "Their phone number (optional)"} type="tel" autoComplete="off" defaultValue={person.phone ?? ""} />
+        <Field name="likes" label={me ? "What do you enjoy?" : "What do they enjoy?"} area placeholder="Tea with two sugars, crosswords, the garden…" defaultValue={person.likes} />
+        <Field name="good_to_know" label="Good to know (optional)" area placeholder="A little hard of hearing. Has a friendly dog." defaultValue={person.good_to_know} hint="Only your visitor and our team will see this." />
+        <Field name="entry_notes" label="Getting in (optional)" area placeholder="Ring twice and give her a minute." defaultValue={person.entry_notes} hint="Your visitor sees this only on the day of a visit." />
         <div className="grid grid-cols-2 gap-3">
-          <Field name="emergency_name" label="Emergency contact" autoComplete="off" placeholder="Name" defaultValue={person?.emergency_name} />
-          <Field name="emergency_phone" label="Their number" type="tel" autoComplete="off" defaultValue={person?.emergency_phone} />
+          <Field name="emergency_name" label="Emergency contact" autoComplete="off" placeholder="Name" defaultValue={person.emergency_name} />
+          <Field name="emergency_phone" label="Their number" type="tel" autoComplete="off" defaultValue={person.emergency_phone} />
         </div>
-        {!person ? (
-          <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-white/60 p-4 text-[15px] leading-snug text-navy-900">
-            <input type="checkbox" name="agreed" className="mt-0.5 h-6 w-6 shrink-0 accent-[#0c1f5b]" />
-            <span>{me ? "I’m 18 or over and I’d like these visits." : "They’re 18 or over, and they know about the visits and are happy to have them."}</span>
-          </label>
-        ) : null}
       </div>
       <div className="mt-6 space-y-2.5">
         {read ? (
@@ -104,12 +277,19 @@ export function PersonForm({ person, owner, next, onDone }: { person?: Person; o
           <MainButton key="check" type="submit" busy={checking}>Check my answers</MainButton>
         )}
       </div>
-      <Sheet open={!!outside} close={() => setOutside("")} title={`We don’t visit ${outside} yet`}>
-        <p className="text-[16px] leading-relaxed text-navy-900/80">We’re starting in the West Midlands and growing. Shall we tell you when we reach you?</p>
-        <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => tellMeWhenYouVisit(postcode), () => setOutside(""))}>Yes, tell me</MainButton></div>
-        <Btn tone="line" className="mt-2.5 w-full" onClick={() => { setOutside(""); change("postcode"); }}>Check the postcode</Btn>
-      </Sheet>
+      <Outside district={outside} postcode={postcode} close={() => setOutside("")} again={() => { setOutside(""); change("postcode"); }} />
     </form>
+  );
+}
+
+function Outside({ district, postcode, close, again }: { district: string; postcode: string; close: () => void; again: () => void }) {
+  const { busy, act } = useAct();
+  return (
+    <Sheet open={!!district} close={close} title={`We don’t visit ${district} yet`}>
+      <p className="text-[16px] leading-relaxed text-navy-900/80">We’re starting in the West Midlands and growing. Shall we tell you when we reach you?</p>
+      <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => tellMeWhenYouVisit(postcode), close)}>Yes, tell me</MainButton></div>
+      <Btn tone="line" className="mt-2.5 w-full" onClick={again}>Check the postcode</Btn>
+    </Sheet>
   );
 }
 

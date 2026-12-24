@@ -42,6 +42,7 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
   });
   return (
     <BookFlow
+      draft={`app-book:${me.id}`}
       office={me.role === "office"}
       people={list.map((p) => ({ ...mini(p), address: [p.address_line, p.town, p.postcode].filter(Boolean).join(", "), town: p.town, cover: checkVisitPostcode(p.postcode, areas).status }))}
       offers={offers}

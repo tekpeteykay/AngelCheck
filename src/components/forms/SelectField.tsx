@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { T } from "@/lib/i18n/translate";
 import { cx } from "../ui";
+import { useSavedValue } from "./useTalk";
 
 export type SelectOption = { value: string; label: string };
 
@@ -33,7 +34,8 @@ export function SelectField({
   const uid = useId();
   const buttonId = id ?? name;
   const listId = `${uid}-list`;
-  const [value, setValue] = useState(defaultValue);
+  const saved = useSavedValue(name);
+  const [value, setValue] = useState(options.some((o) => o.value === saved) ? saved! : defaultValue);
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const [active, setActive] = useState(0);

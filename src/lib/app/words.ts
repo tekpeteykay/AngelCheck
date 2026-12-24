@@ -53,3 +53,5 @@ export const minutesLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ?
 /** Photo behind a visit card when the person has no photo of their own. Never a portrait, which could pass for them. */
 const covers = ["/images/regular-wellbeing-check.jpg", "/images/friends-laughing-together.jpg", "/images/neighbourhood-walk.jpg", "/images/independent-living-support.jpg", "/images/international-family-reassurance.jpg"];
 export const coverFor = (index: number) => covers[index % covers.length];
+/** Three photos for a home card that changes: theirs first, then ours, starting somewhere different for each person. */
+export const coversFor = (own: string[], index = 0) => [...new Set([...own, ...covers.map((_, i) => coverFor(index + i))])].slice(0, 3);

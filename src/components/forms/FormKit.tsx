@@ -32,7 +32,8 @@ export function useFormSubmit(endpoint: string) {
     started.current = PAGE_LOADED;
   }, []);
 
-  async function submit(form: HTMLFormElement, extra: Record<string, unknown> = {}) {
+  /** True once sent, or what the server says is wrong, by box. */
+  async function submit(form: HTMLFormElement, extra: Record<string, unknown> = {}): Promise<true | Record<string, string>> {
     const fd = new FormData(form);
     const data: Record<string, unknown> = { _started: started.current, ...extra };
     for (const [k, v] of fd.entries()) data[k] = typeof v === "string" ? v : "";
@@ -52,15 +53,18 @@ export function useFormSubmit(endpoint: string) {
       resetHumanChecks();
       if (!res.ok || !json.ok) {
         // The server answers in English.
-        setErrors(Object.fromEntries(Object.entries<string>(json.errors || {}).map(([k, v]) => [k, tr(v)])));
+        const wrong = Object.fromEntries(Object.entries<string>(json.errors || {}).map(([k, v]) => [k, tr(v)]));
+        setErrors(wrong);
         setState({ status: "error", message: json.error ? tr(json.error) : t.common.genericError });
         const first = json.errors ? Object.keys(json.errors)[0] : null;
         if (first) form.querySelector<HTMLElement>(`#${first}, [name="${first}"]:not([type="hidden"])`)?.focus();
-        return;
+        return wrong;
       }
       setState({ status: "done", ref: json.ref, message: tr(json.message), note: json.note && tr(json.note) });
+      return true;
     } catch {
       setState({ status: "error", message: t.common.networkError });
+      return {};
     }
   }
 

@@ -208,6 +208,16 @@ export async function checkPerson(f: FormData): Promise<{ ok: true; summary: Per
   return { ok: true, summary: { ...(r.row as PersonSummary), area: r.area, unknown: (await findPlace(r.row.postcode)).unknown } };
 }
 
+/** The postcode on its own, as soon as it's typed, so nobody fills in a whole form for a place we don't visit. */
+export async function checkArea(raw: string): Promise<{ ok: true; postcode: string; area: string; unknown: boolean } | { ok: false; error: string; outside?: string }> {
+  await requireUser("client", "office");
+  const postcode = fullPostcode(clean(raw, 12));
+  const cover = checkVisitPostcode(postcode ?? "", (await getContent()).settings.coverage.areas);
+  if (!postcode || cover.status === "invalid") return { ok: false, error: "Please type the whole postcode, like DY1 4AB." };
+  if (cover.status === "not-covered") return { ok: false, error: `We don’t visit ${cover.district} yet.`, outside: cover.district };
+  return { ok: true, postcode, area: cover.area, unknown: (await findPlace(postcode)).unknown };
+}
+
 export async function savePerson(f: FormData): Promise<Result> {
   const me = await requireUser("client", "office");
   const r = await readPerson(me, f);

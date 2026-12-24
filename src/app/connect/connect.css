@@ -120,6 +120,33 @@
   z-index: -2;
   pointer-events: none;
 }
+/* Home cards: photos that change, each easing out from a slow zoom like the website's hero. */
+.melt-slide {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+.melt-slide.is-on {
+  opacity: 1;
+}
+.melt-slide.is-on > img.melt-photo {
+  animation: melt-zoom 9s ease-out both;
+}
+@keyframes melt-zoom {
+  from {
+    transform: scale(1.1);
+  }
+}
+.glow > .glow-light {
+  transition: opacity 1.4s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .melt-slide.is-on > img.melt-photo {
+    animation: none;
+  }
+}
 /* A blurred copy, not a backdrop blur: it stays right while the cards tilt, and is lighter on older phones. */
 .melt-soft > img.melt-photo {
   filter: blur(22px) saturate(1.35);
