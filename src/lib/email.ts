@@ -156,7 +156,7 @@ function withoutName(signoff: string, name: string) {
 }
 
 /** Alert the team and confirm to the customer. Never throws. */
-export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "full_name" | "email" | "phone" | "country" | "service_area" | "service" | "relationship" | "plan_id" | "message" | "payload">) {
+export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "full_name" | "email" | "phone" | "country" | "service_area" | "service" | "relationship" | "plan_id" | "message" | "payload">, { confirm = true }: { /** False when the customer has already been told another way. */ confirm?: boolean } = {}) {
   try {
     const c = await getContent();
     const s = c.settings.emails;
@@ -205,7 +205,7 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
 
     // 2. Customer confirmation
     // At most 3 an hour to one address, so nobody can use our forms to flood a stranger's inbox.
-    if (s.sendConfirmation && e.email && !(await rateLimited(e.email, 3, 60 * 60 * 1000, "confirm"))) {
+    if (confirm && s.sendConfirmation && e.email && !(await rateLimited(e.email, 3, 60 * 60 * 1000, "confirm"))) {
       const t = c.forms.thanks as Record<string, string>;
       const key = e.type === "coverage-interest" ? "coverage" : e.type === "connect-interest" ? "connect" : e.type;
       const message = t[key] || t.enquiry;
@@ -493,4 +493,20 @@ export async function sendAppTeamEmail(m: AppMail) {
   } catch (e) {
     console.error("[email] app team email failed", e);
   }
+}
+
+/** The team's daily round-up of the app: what needs doing, then the news. Sending it twice in a day has no effect. Returns whether it was sent. */
+export async function sendAppSummary(m: { day: string; date: string; url: string; parts: { title: string; lines: string[] }[] }): Promise<boolean> {
+  const to = await teamAddresses("Online booking");
+  if (!to.length) return false;
+  const part = (p: (typeof m.parts)[number]) =>
+    `<p style="margin:20px 0 6px;font-size:16px;font-weight:bold">${esc(p.title)}</p><ul style="margin:0;padding:0 0 0 20px">${p.lines.map((l) => `<li style="margin:0 0 4px">${esc(l)}</li>`).join("")}</ul>`;
+  return send({
+    to,
+    fromName: `${(await getContent()).settings.brand.name} app`,
+    subject: `AngelCheck Connect: your summary for ${m.day}`,
+    html: layout(`<p style="margin:0;font-size:18px;font-weight:bold">Your summary for ${esc(m.day)}</p>${m.parts.map(part).join("")}${button(m.url, "Open the app")}`, "Sent once a day by AngelCheck Connect. Cancelled visits, worries and anything urgent are still emailed straight away."),
+    text: [...m.parts.map((p) => [p.title, ...p.lines.map((l) => `- ${l}`)].join("\n")), m.url].join("\n\n"),
+    idempotencyKey: `app-summary/${m.date}`,
+  });
 }

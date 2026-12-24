@@ -77,7 +77,7 @@ export async function sendChecks(f: FormData): Promise<Result> {
   if (f.get("agreed") !== "on") return no("Please tick the box so we can start your checks.");
   const details: VetDetails = { legal_name, birth, address, postcode, id_photo: v.details.id_photo, work_route, share_code: work_route === "share" ? share_code : undefined, dbs, referees, sent_at: now() };
   if (!(await changeVetting(v, { status: "sent", details, ask: "" }, me, "Sent their details"))) return no(changed);
-  await notifyOffice({ title: `${me.name} is ready for your checks`, body: "They’ve sent their details. They can’t be given visits until you approve them.", url: checksUrl(me.id), icon: "badge", email: "yes" });
+  await notifyOffice({ title: `${me.name} is ready for your checks`, body: "They’ve sent their details. They can’t be given visits until you approve them.", url: checksUrl(me.id), icon: "badge", email: "daily" });
   refresh();
   return { ok: true, go: "/connect", message: "Thank you. We’ve got your details." };
 }
@@ -141,7 +141,7 @@ export async function approveVisitor(id: string): Promise<Result> {
   const photo = c.v.details.id_photo;
   if (!(await changeVetting(c.v, { status: "approved", ask: "", details: tidyDetails(c.v.details) }, c.me, "Approved"))) return no(changed);
   await deletePhotos([photo]);
-  await notify([c.u.id], { title: "You’re approved. Welcome to the team", body: "All your checks are complete. You can see and take visits now.", url: "/connect", icon: "halo", email: "yes" });
+  await notify([c.u.id], { title: "You’re approved. Welcome to the team", body: "All your checks are complete. You can see and take visits now.", url: "/connect", icon: "halo", email: "quiet" });
   refresh();
   return { ok: true, message: `${c.first} can be given visits now` };
 }
@@ -154,7 +154,7 @@ export async function askAgain(id: string, f: FormData): Promise<Result> {
   const ask = cleanMultiline(f.get("ask"), 400);
   if (ask.length < 5) return no("Please say what they need to change.");
   if (!(await changeVetting(c.v, { status: "collecting", ask }, c.me, "Asked them to change something"))) return no(changed);
-  await notify([c.u.id], { title: "We need one more thing from you", body: "Please open the app and have another look at your details.", url: "/connect/checks", icon: "pencil", email: "yes" });
+  await notify([c.u.id], { title: "We need one more thing from you", body: "Please open the app and have another look at your details.", url: "/connect/checks", icon: "pencil", email: "quiet" });
   refresh();
   return { ok: true, message: `We’ve asked ${c.first}` };
 }

@@ -4,17 +4,26 @@ import { now, people, users, visits } from "@/lib/app/store";
 import { addDays, clock, dayKey, longDay, ukTime } from "@/lib/app/time";
 import { dueWorkWarnings } from "@/lib/app/vetting";
 import { firstName } from "@/lib/app/words";
+import { teamSummary } from "@/lib/app/summary";
 import { ignoreMissingApp } from "@/lib/db";
 
 export const maxDuration = 60;
 
 // Runs every afternoon on Vercel (see vercel.json) and reminds families and visitors about tomorrow's visits.
+// It also sends the team one summary of the day, in place of an email for each piece of everyday news.
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Not allowed", { status: 401 });
   const reminded = await remind().catch(ignoreMissingApp);
-  const work = await warnAboutWork();
-  return Response.json({ ok: true, reminded, work });
+  const work = await warnAboutWork().catch((e) => {
+    console.error("[connect] right to work reminders failed", e);
+    return 0;
+  });
+  const summary = await teamSummary().catch((e) => {
+    console.error("[connect] summary failed", e);
+    return false;
+  });
+  return Response.json({ ok: true, reminded, work, summary });
 }
 
 /** Tells the office 8 weeks, 4 weeks and 1 week before a visitor's right to work runs out, and when it has. */
