@@ -95,6 +95,11 @@
   color: #fff;
 }
 
+/* Glass with more navy in it, so white words stay readable over a pale photo. */
+.glass-clear.glass-deep {
+  background: linear-gradient(160deg, rgba(8, 21, 64, 0.5), rgba(8, 21, 64, 0.62));
+}
+
 /* A photo whose lower part melts into a blur of itself, with the words on top. */
 .melt {
   position: relative;
@@ -138,6 +143,16 @@
   from {
     transform: scale(1.1);
   }
+}
+/* The opening screen is navy to its edges. Newer iPhones colour the strip round the clock from the page itself. */
+html:has(.cx-welcome),
+html:has(.cx-welcome) .cx,
+html:has(.cx-welcome) .cx-mesh {
+  background: var(--color-navy-900);
+}
+html:has(.cx-welcome) .cx-mesh::before,
+html:has(.cx-welcome) .cx-mesh::after {
+  display: none;
 }
 .glow > .glow-light {
   transition: opacity 1.4s ease;

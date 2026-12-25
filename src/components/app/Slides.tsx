@@ -50,3 +50,21 @@ export function GlowSlides({ photos }: { photos: string[] }) {
     return <Image key={src} src={src} alt="" width={64} height={80} className="glow-light" style={style} />;
   });
 }
+
+/** The opening screen: photos that take turns behind the sign-in card, fading into navy above and below. */
+export function WelcomeSlides({ photos }: { photos: { src: string; focus: string }[] }) {
+  const turn = useTurn(photos.length);
+  return (
+    <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[74%] overflow-hidden">
+      {photos.map(({ src, focus }, n) =>
+        n > turn + 1 ? null : (
+          <span key={src} className={cx("melt-slide !z-0", turn % photos.length === n && "is-on")}>
+            {/* The photos are wider than a phone, so it is their height that has to be sharp. */}
+            <Image src={src} alt="" fill sizes="(orientation: portrait) 130vh, 100vw" priority={n === 0} className="melt-photo object-cover" style={{ objectPosition: focus }} />
+          </span>
+        ),
+      )}
+      <span className="absolute inset-0 bg-[linear-gradient(180deg,#081540_0%,rgba(8,21,64,0.5)_9%,rgba(8,21,64,0)_26%,rgba(8,21,64,0)_52%,#081540_100%)]" />
+    </div>
+  );
+}

@@ -78,6 +78,13 @@ export const coverFor = (index: number) => covers[index % covers.length];
 /** Three photos for a home card that changes: theirs first, then ours, starting somewhere different for each person. */
 export const coversFor = (own: string[], index = 0) => [...new Set([...own, ...covers.map((_, i) => coverFor(index + i))])].slice(0, 3);
 
+/** The opening screen's photos, three at most, and which part to keep in view on a phone. A photo without our uniform sits between two with it. */
+export const welcomePhotos = [
+  { src: "/images/regular-wellbeing-check.jpg", focus: "57% 0%" },
+  { src: "/images/smiling-client-at-home.jpg", focus: "42% 0%" },
+  { src: "/images/international-family-reassurance.jpg", focus: "38% 0%" },
+];
+
 /** What the office confirms before body cameras can be switched on. */
 export const cameraReady = [
   { key: "dpia", label: "We’ve written our privacy risk assessment (a DPIA) for cameras in people’s homes, including sound" },
