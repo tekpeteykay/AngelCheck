@@ -3,7 +3,7 @@ import { LiquidButton } from "@/components/LiquidButton";
 import { bringFromWebsite, fillFor, peopleFor, plansOf, viewVisits, visitsFor, type VisitView } from "@/lib/app/visits";
 import { appKeys, series, type AppUser } from "@/lib/app/store";
 import { clock, friendlyDay, longDay, nowMs } from "@/lib/app/time";
-import { coversFor, firstName, liveStatuses, moodLabel } from "@/lib/app/words";
+import { coversFor, dealCovers, firstName, liveStatuses, moodLabel } from "@/lib/app/words";
 import { getPaymentLink } from "@/lib/db";
 import { AppIcon } from "./AppIcon";
 import { Carousel } from "./Carousel";
@@ -54,6 +54,9 @@ export async function ClientHome({ me }: { me: AppUser }) {
       </main>
     );
 
+  const next = soon.slice(0, 5);
+  // Next to "with Margaret now", a photo of somebody else would look like today's visit, so their own stays put.
+  const photos = dealCovers([...live.map((v) => ({ first: v.cover, alone: !!v.person.photo })), ...next.map((v) => ({ first: v.cover }))]);
   const line = live[0] ? "A visit is happening now" : soon[0] ? `Next visit: ${friendlyDay(soon[0].starts_at)}, ${clock(soon[0].starts_at)}` : "No visits booked yet";
   return (
     <main className="cx-page">
@@ -61,7 +64,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
       <HomeTop me={me} line={line} />
       <div className="cx-in space-y-7">
         <CarryOn userId={me.id} />
-        {live.map((v) => <LiveCard key={v.id} v={v} />)}
+        {live.map((v, i) => <LiveCard key={v.id} v={v} photos={photos[i]} />)}
 
         {problem ? (
           <Link href="/connect/you" className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> Your last payment didn’t go through. Tap to fix it.</Link>
@@ -74,7 +77,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
         {soon.length ? (
           <section>
             <Heading action={{ href: "/connect/visits", text: "See all" }}>Coming up</Heading>
-            <Carousel label="Upcoming visits">{soon.slice(0, 5).map((v) => <SoonCard key={v.id} v={v} small={live.length > 0} />)}</Carousel>
+            <Carousel label="Upcoming visits">{next.map((v, i) => <SoonCard key={v.id} v={v} photos={photos[live.length + i]} small={live.length > 0} />)}</Carousel>
           </section>
         ) : !live.length ? (
           <section className="glow">
@@ -161,16 +164,12 @@ function Ring({ value, of }: { value: number; of: number }) {
   );
 }
 
-const photosOf = (v: VisitView) => coversFor([v.cover], parseInt(v.id.slice(0, 4), 16) || 0);
-
 /** A visit happening right now: big photo, glass panel, and how far along it is. */
-export function LiveCard({ v }: { v: VisitView }) {
+export function LiveCard({ v, photos }: { v: VisitView; photos: string[] }) {
   const here = v.status === "arrived";
   const done = v.tasks.filter((t) => t.done_at).length;
   const last = v.tasks.filter((t) => t.done_at).sort((a, b) => a.done_at!.localeCompare(b.done_at!)).at(-1);
   const name = v.staff?.first ?? "Your visitor";
-  // Next to "with Margaret now", a photo of somebody else would look like today's visit, so their own stays put.
-  const photos = v.person.photo ? [v.cover] : photosOf(v);
   return (
     <div className="glow">
       <GlowSlides photos={photos} />
@@ -194,16 +193,16 @@ export function LiveCard({ v }: { v: VisitView }) {
   );
 }
 
-function SoonCard({ v, small }: { v: VisitView; small?: boolean }) {
+function SoonCard({ v, photos, small }: { v: VisitView; photos: string[]; small?: boolean }) {
   return (
     <div className="glow">
-      <GlowSlides photos={photosOf(v)} />
+      <GlowSlides photos={photos} />
       <Link href={`/connect/visits/${v.id}`} className={`melt flex flex-col justify-between p-5 ${small ? "min-h-[24rem]" : "min-h-[27rem]"}`} style={{ "--melt": "46%" } as React.CSSProperties}>
-        <CoverSlides photos={photosOf(v)} priority={!small} />
+        <CoverSlides photos={photos} priority={!small} />
         <span><Status status={v.status} late={v.late} glass /></span>
         <span className="flex flex-col items-center text-center">
           <span className="mb-3 flex -space-x-3">
-            {v.person.photo ? null : <Avatar who={v.person} size={56} className="ring-[3px] ring-white/80" />}
+            {v.person.photo && photos.includes(v.cover) ? null : <Avatar who={v.person} size={56} className="ring-[3px] ring-white/80" />}
             {v.staff ? <Avatar who={v.staff} size={56} className="ring-[3px] ring-white/80" /> : null}
           </span>
           <span className="font-display text-[27px] font-semibold leading-[1.12]">{v.title}</span>

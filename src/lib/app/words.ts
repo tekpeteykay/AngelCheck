@@ -78,6 +78,28 @@ export const coverFor = (index: number) => covers[index % covers.length];
 /** Three photos for a home card that changes: theirs first, then ours, starting somewhere different for each person. */
 export const coversFor = (own: string[], index = 0) => [...new Set([...own, ...covers.map((_, i) => coverFor(index + i))])].slice(0, 3);
 
+/** More for a screen with several cards. "You can't always be there" is left out: it is the same picture as the wellbeing check. */
+const moreCovers = ["/images/one-off-wellbeing-check.jpg", "/images/trust-and-safeguarding.jpg", "/images/community-wellbeing.jpg", "/images/you-cant-always-be-there-we-can-doorstep.jpg", "/images/compassionate-home-care-visit.jpg"];
+/**
+ * Photos for cards shown together, so that no photo is ever on two of them: up to three each, fewer when there are many cards.
+ * Each card starts with the photo it asks for (`first`) if no card before it has it. `alone` cards show only that one.
+ */
+export function dealCovers(cards: { first: string; alone?: boolean }[]): string[][] {
+  const used = new Set<string>();
+  const take = (src: string | undefined) => (src && !used.has(src) ? (used.add(src), [src]) : []);
+  const next = () => take([...covers, ...moreCovers].find((src) => !used.has(src)));
+  const out = cards.map((c) => take(c.first));
+  cards.forEach((c, i) => { if (!out[i].length) out[i] = next(); });
+  for (let turn = 2; turn <= 3; turn++) {
+    const more = cards.map((c, i) => i).filter((i) => !cards[i].alone && out[i].length);
+    // Everyone gets another one, or nobody does.
+    if ([...covers, ...moreCovers].filter((src) => !used.has(src)).length < more.length) break;
+    for (const i of more) out[i].push(...next());
+  }
+  // Only with more cards than photos.
+  return out.map((photos, i) => (photos.length ? photos : [cards[i].first]));
+}
+
 /** The opening screen's photos, three at most, and which part to keep in view on a phone. A photo without our uniform sits between two with it. */
 export const welcomePhotos = [
   { src: "/images/regular-wellbeing-check.jpg", focus: "57% 0%" },
