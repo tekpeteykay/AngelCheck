@@ -124,6 +124,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
   ];
 
   const { form, events, at, last, steps: list, values: v, errors, setErrors, saved, round, next, back, change, finish, restart } = useTalk({ id: `visitor-checks-${id}`, steps, onRestore: (x) => { setRoute(x.work_route ?? ""); setDbs(x.dbs ?? ""); } });
+  const problems = Object.entries(errors).filter(([k]) => !(k.startsWith("ref_contact_") && v[k.replace("contact", "by")] === "phone")).map(([, text]) => text); // the phone box says what's wrong itself
   const said = list.slice(0, at).filter((s) => !s.skip?.(v) && s.said?.(v)).slice(-2);
 
   return (
@@ -158,7 +159,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
                 <h2 id={`q-${s.key}`} data-ask tabIndex={-1} className="text-[25px] font-semibold leading-[1.18] text-fg outline-none">{s.key === "agreed" ? `All set, ${firstWord(v.legal_name) || "then"}?` : s.ask}</h2>
                 {s.note ? <p className="mt-1.5 text-[15px] leading-snug text-fg/70">{s.note}</p> : null}
                 <div className="mt-5 space-y-4">{s.body}</div>
-                {i === at && Object.keys(errors).length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-bad">{Object.values(errors).join(" ")}</p> : null}
+                {i === at && problems.length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-bad">{problems.join(" ")}</p> : null}
               </div>
             ))}
           </div>
