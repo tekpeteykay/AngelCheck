@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActForm, Field } from "@/components/app/client";
+import { PhoneBox } from "@/components/app/PhoneBox";
 import { AppIcon } from "@/components/app/AppIcon";
 import { getUser } from "@/lib/app/auth";
 import { saveMe } from "../actions";
@@ -19,7 +20,7 @@ export default async function Hello() {
         <input type="hidden" name="first" value="1" />
         <div className="space-y-5">
           <Field name="name" label="Your name" autoComplete="name" defaultValue={me.name} />
-          <Field name="phone" label="Phone number (optional)" type="tel" autoComplete="tel" defaultValue={me.phone ?? ""} hint="So we can reach you quickly about a visit." />
+          <PhoneBox label="Phone number (optional)" value={me.phone ?? ""} hint="So we can reach you quickly about a visit." />
         </div>
       </ActForm>
     </main>
