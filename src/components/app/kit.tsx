@@ -1,16 +1,18 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Mini, VisitView } from "@/lib/app/visits";
-import { clock, friendlyDay } from "@/lib/app/time";
-import { initials, minutesLabel, statusLabel, type VisitStatus } from "@/lib/app/words";
+import { clock, friendlyTime } from "@/lib/app/time";
+import { initials, minutesLabel, photoUrl, statusLabel, type VisitStatus } from "@/lib/app/words";
 import { photoFocus } from "@/lib/photo-focus";
 import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { useT } from "../Language";
+import { say } from "@/lib/i18n/translate";
 
 export { cx };
-
-export const photoUrl = (name: string) => `/connect/photo/${name}`;
 
 /** Round picture, or the person's initials on a brand colour. */
 export function Avatar({ who, size = 44, className }: { who: Pick<Mini, "name" | "photo" | "id">; size?: number; className?: string }) {
@@ -54,6 +56,7 @@ export function Glow({ src }: { src: string }) {
 }
 
 export function Status({ status, late, glass }: { status: VisitStatus; late?: boolean; glass?: boolean }) {
+  const t = useT();
   const live = status === "on_way" || status === "arrived";
   const icon: Partial<Record<VisitStatus, AppIconName>> = { requested: "clock", confirmed: "tick", finished: "heartCheck", no_answer: "alert", cancelled: "close" };
   const solid: Record<VisitStatus, string> = {
@@ -68,7 +71,7 @@ export function Status({ status, late, glass }: { status: VisitStatus; late?: bo
   return (
     <span className={cx("inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold", glass ? "glass-chip" : solid[status])}>
       {live ? <span className="live-dot mx-0.5" /> : <AppIcon name={late ? "clock" : icon[status]!} size={15} className={glass ? "text-lime-400" : undefined} />}
-      {late && status === "confirmed" ? "Running a little late" : statusLabel[status]}
+      {late && status === "confirmed" ? t("Running a little late") : t(statusLabel[status])}
     </span>
   );
 }
@@ -88,11 +91,12 @@ export function Heading({ children, action }: { children: ReactNode; action?: { 
 
 /** Top of an inner screen: back button, title, and something on the right. */
 export function Top({ title, back, right, sub }: { title: string; back?: string; right?: ReactNode; sub?: string }) {
+  const t = useT();
   return (
     <header className="cx-top flex items-center gap-3 pb-5">
       {back ? (
-        <Link href={back} aria-label="Back" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg">
-          <AppIcon name="chevronLeft" size={22} />
+        <Link href={back} aria-label={t("Back")} className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg">
+          <AppIcon name="chevronLeft" size={22} className="icon-directional" />
         </Link>
       ) : null}
       <div className="min-w-0 flex-1">
@@ -119,43 +123,45 @@ export function Empty({ icon, title, text, children }: { icon: AppIconName; titl
 
 /** One visit in a list. */
 export function VisitRow({ v, show = "person", href }: { v: VisitView; show?: "person" | "both"; href?: string }) {
+  const t = useT();
   const face = show === "person" && v.staff ? v.staff : v.person;
   return (
     <Link href={href ?? `/connect/visits/${v.id}`} className="leaf tap flex items-center gap-3.5 p-3.5">
       <Avatar who={face} size={50} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-display text-[16.5px] font-semibold text-fg">{show === "both" ? v.person.name : v.title}</span>
-        <span className="mt-0.5 block truncate text-[14px] text-fg/65">
-          {friendlyDay(v.starts_at)}, {clock(v.starts_at)}
-          {show === "both" ? ` · ${v.staff ? v.staff.first : "No visitor yet"}` : v.staff ? ` · ${v.staff.first}` : ""}
+        <span className="block break-words font-display text-[16.5px] font-semibold leading-snug text-fg">{show === "both" ? v.person.name : v.title}</span>
+        <span className="mt-0.5 block text-[14px] leading-snug text-fg/65">
+          {friendlyTime(v.starts_at, t)}
+          {show === "both" ? ` · ${v.staff ? v.staff.first : t("No visitor yet")}` : v.staff ? ` · ${v.staff.first}` : ""}
         </span>
         <span className="mt-2 flex flex-wrap gap-1.5">
           <Status status={v.status} late={v.late} />
-          {v.payment === "due" ? <span className="inline-flex h-8 items-center rounded-full bg-warn px-3 text-[13px] font-semibold text-warn-fg">To pay</span> : null}
+          {v.payment === "due" ? <span className="inline-flex h-8 items-center rounded-full bg-warn px-3 text-[13px] font-semibold text-warn-fg">{t("To pay")}</span> : null}
         </span>
       </span>
       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-well text-fg">
-        <AppIcon name="chevronRight" size={18} />
+        <AppIcon name="chevronRight" size={18} className="icon-directional" />
       </span>
     </Link>
   );
 }
 
 const steps: { status: VisitStatus; label: string }[] = [
-  { status: "requested", label: "Booked" },
-  { status: "confirmed", label: "Confirmed" },
-  { status: "on_way", label: "On the way" },
-  { status: "arrived", label: "Visiting" },
-  { status: "finished", label: "Finished" },
+  { status: "requested", label: say("Booked") },
+  { status: "confirmed", label: say("Confirmed") },
+  { status: "on_way", label: say("On the way") },
+  { status: "arrived", label: say("Visiting") },
+  { status: "finished", label: say("Finished") },
 ];
 const reached = (s: VisitStatus) => Math.max(0, steps.findIndex((x) => x.status === s));
 
 /** Five short bars: how far along a visit is. */
 export function StepBars({ status, dark }: { status: VisitStatus; dark?: boolean }) {
+  const t = useT();
   const at = reached(status);
   const live = status === "on_way" || status === "arrived";
   return (
-    <div role="img" aria-label={`Step ${at + 1} of ${steps.length}: ${steps[at].label}`} className="flex gap-1.5">
+    <div role="img" aria-label={t("Step {n} of {total}: {name}", { n: at + 1, total: steps.length, name: t(steps[at].label) })} className="flex gap-1.5">
       {steps.map((s, i) => (
         <span key={s.status} className={cx("h-1.5 flex-1 rounded-full", i === at && live ? "bar-now" : i <= at ? "bg-lime-500" : dark ? "bg-white/30" : "bg-fg/12 dark:bg-fg/25")} />
       ))}
@@ -165,15 +171,16 @@ export function StepBars({ status, dark }: { status: VisitStatus; dark?: boolean
 
 /** The whole story of a visit, step by step, with the times. */
 export function Timeline({ v }: { v: VisitView }) {
+  const t = useT();
   const at = reached(v.status);
-  const name = v.staff?.first ?? "Your visitor";
-  const to = v.person.me ? "you" : v.person.first;
+  const name = v.staff?.first ?? t("Your visitor");
+  const { me, first } = v.person;
   const words: Record<string, [string, string]> = {
-    requested: ["Booked", v.status === "requested" ? "We’re finding the right visitor" : "We have your booking"],
-    confirmed: [v.staff ? `${name} is coming` : "Visitor confirmed", `${friendlyDay(v.starts_at)} at ${clock(v.starts_at)}`],
-    on_way: ["On the way", v.status === "on_way" && v.eta ? `About ${v.eta} minutes away` : `${name} set off to see ${to}`],
-    arrived: [v.person.me ? "Here with you" : `With ${to}`, v.near ? "Arrived at the right address" : `The visit is ${minutesLabel(v.minutes)}`],
-    finished: ["Finished", v.update ? "The update is ready to read" : v.status === "finished" ? "The full update is coming soon" : "You’ll get an update here"],
+    requested: [t("Booked"), v.status === "requested" ? t("We’re finding the right visitor") : t("We have your booking")],
+    confirmed: [v.staff ? t("{name} is coming", { name }) : t("Visitor confirmed"), friendlyTime(v.starts_at, t)],
+    on_way: [t("On the way"), v.status === "on_way" && v.eta ? t("About {n} minutes away", { n: v.eta }) : me ? t("{name} set off to see you", { name }) : t("{name} set off to see {person}", { name, person: first })],
+    arrived: [me ? t("Here with you") : t("With {name}", { name: first }), v.near ? t("Arrived at the right address") : t("The visit is {time}", { time: minutesLabel(v.minutes, t) })],
+    finished: [t("Finished"), v.update ? t("The update is ready to read") : v.status === "finished" ? t("The full update is coming soon") : t("You’ll get an update here")],
   };
   return (
     <ol>
@@ -183,7 +190,7 @@ export function Timeline({ v }: { v: VisitView }) {
         const time = v.times[s.status];
         return (
           <li key={s.status} className="relative flex gap-4 pb-6 last:pb-0">
-            {i < steps.length - 1 ? <span className={cx("absolute left-[17px] top-9 h-[calc(100%-2.25rem)] w-0.5 rounded", i < at ? "bg-lime-500" : "bg-fg/10")} /> : null}
+            {i < steps.length - 1 ? <span className={cx("absolute start-[17px] top-9 h-[calc(100%-2.25rem)] w-0.5 rounded", i < at ? "bg-lime-500" : "bg-fg/10")} /> : null}
             <span className={cx("relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full", done ? "bg-lime-500 text-navy-900" : nowStep ? "bg-pick text-lime-400" : "bg-fg/[0.07] text-fg/45 dark:text-fg/70")}>
               {done ? <AppIcon name="tick" size={18} /> : nowStep ? <span className="live-dot" /> : <span className="h-2 w-2 rounded-full bg-current" />}
             </span>
@@ -202,8 +209,9 @@ export function Timeline({ v }: { v: VisitView }) {
 }
 
 export function Stars({ value, size = 18 }: { value: number; size?: number }) {
+  const t = useT();
   return (
-    <span className="inline-flex gap-0.5 text-lime-600" role="img" aria-label={`${value} out of 5 stars`}>
+    <span className="inline-flex gap-0.5 text-lime-600" role="img" aria-label={t("{n} out of 5 stars", { n: value })}>
       {[1, 2, 3, 4, 5].map((n) => (
         <AppIcon key={n} name="star" size={size} fill={n <= Math.round(value)} className={n <= Math.round(value) ? "" : "opacity-40"} />
       ))}
@@ -213,12 +221,13 @@ export function Stars({ value, size = 18 }: { value: number; size?: number }) {
 
 /** The white pill with a lime mist inside, for a rating. */
 export function RatingPill({ rating, count }: { rating: number | null; count: number }) {
+  const t = useT();
   return (
-    <span className="inline-flex items-center gap-2.5 rounded-full bg-card p-1 pr-4 text-fg shadow-sm">
+    <span className="inline-flex items-center gap-2.5 rounded-full bg-card p-1 pe-4 text-fg shadow-sm">
       <span className="mist-lime inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[15px] font-bold">
-        {rating ? rating.toFixed(1) : "New"} <AppIcon name="star" size={14} fill />
+        {rating ? rating.toFixed(1) : t("New")} <AppIcon name="star" size={14} fill />
       </span>
-      <span className="text-[13.5px] font-medium">{rating ? `from ${count} ${count === 1 ? "visit" : "visits"}` : "No ratings yet"}</span>
+      <span className="text-[13.5px] font-medium">{rating ? count === 1 ? t("from 1 visit") : t("from {n} visits", { n: count }) : t("No ratings yet")}</span>
     </span>
   );
 }
@@ -231,7 +240,7 @@ export function Fact({ icon, label, children }: { icon: AppIconName; label: stri
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] text-fg/60">{label}</p>
-        <div className="whitespace-pre-line break-words text-[15.5px] leading-snug text-fg">{children}</div>
+        <div dir="auto" className="whitespace-pre-line break-words text-[15.5px] leading-snug text-fg rtl:text-right">{children}</div>
       </div>
     </div>
   );
@@ -249,7 +258,7 @@ export function LinkRow({ href, icon, title, sub, right }: { href: string; icon?
         <span className="block font-display text-[16px] font-semibold text-fg">{title}</span>
         {sub ? <span className="block text-[14px] leading-snug text-fg/65">{sub}</span> : null}
       </span>
-      {right ?? <AppIcon name="chevronRight" size={19} className="text-fg/50" />}
+      {right ?? <AppIcon name="chevronRight" size={19} className="icon-directional text-fg/50" />}
     </Link>
   );
 }

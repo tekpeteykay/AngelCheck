@@ -1,6 +1,7 @@
 import "server-only";
 import { getPaymentLink, ignoreMissingApp } from "../db";
 import { wantingCamera } from "./camera";
+import { getAppT } from "./auth";
 import { offers, people, users, visits, type AppUser, type Offer, type Visit } from "./store";
 import { addDays, clock, dayKey, ukTime, weekday } from "./time";
 import { clearedOn, isCleared, vettingFor, vettingOf } from "./vetting";
@@ -57,6 +58,7 @@ export async function openVisitsFor(me: AppUser): Promise<OpenVisit[] | null> {
   const [ps, diary] = await Promise.all([people.list({ in: { id: [...new Set(open.map((v) => v.person_id))] }, eq: { archived: false } }), visitsOn(daysOf(open), me.id)]);
   const filmed = await wantingCamera(open);
   const mayGo = await vettingOf(me.id);
+  const t = await getAppT();
   return open.flatMap((v) => {
     if (!clearedOn(mayGo, dayOf(v))) return [];
     const person = ps.find((p) => p.id === v.person_id);
@@ -68,12 +70,12 @@ export async function openVisitsFor(me: AppUser): Promise<OpenVisit[] | null> {
         starts_at: v.starts_at,
         minutes: v.minutes,
         town: person.town,
-        tasks: v.tasks.map((t) => t.label),
+        tasks: v.tasks.map((x) => x.label),
         hasNote: !!v.ask,
         wanted: v.want_staff_id === me.id,
         camera: filmed.has(v.id),
         offered: mine.some((o) => o.visit_id === v.id),
-        clash: clash ? `You have a visit at ${clock(clash.starts_at)} that day` : null,
+        clash: clash ? t("You have a visit at {time} that day", { time: clock(clash.starts_at) }) : null,
       },
     ];
   });

@@ -2,6 +2,8 @@ import "server-only";
 import { getContent } from "./cms";
 import { fill } from "./cms/merge";
 import type { Enquiry, EnquiryType } from "./db";
+import { isRtl } from "./i18n/config";
+import { inEnglish, type T } from "./i18n/translate";
 import { greetingName, scamSigns } from "./scam";
 import { rateLimited } from "./spam";
 import { signatureHtml, signatureText, type Signature } from "./signature";
@@ -105,13 +107,19 @@ function rich(text: string, base: string) {
 }
 const plain = (text: string) => text.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)");
 
-function layout(bodyHtml: string, footer: string) {
-  return `<!doctype html><html><body style="margin:0;background:#eef1f8;font-family:Arial,Helvetica,sans-serif;color:#0a1638">
+function layout(bodyHtml: string, footer: string, t: T = inEnglish) {
+  return `<!doctype html><html lang="${t.lang}" dir="${isRtl(t.lang) ? "rtl" : "ltr"}"><body style="margin:0;background:#eef1f8;font-family:Arial,Helvetica,sans-serif;color:#0a1638">
 <div style="max-width:560px;margin:0 auto;padding:24px">
 %%BRAND_HEADER%%
 <div style="background:#fff;border-radius:0 0 18px 18px;padding:28px;font-size:15px;line-height:1.6">${bodyHtml}</div>
 <p style="font-size:12px;color:#5b6480;padding:12px 8px;line-height:1.5">${footer}</p>
 </div></body></html>`;
+}
+
+/** "Hello Sarah," in their language. `greeting` is the wording from the CMS, for English. */
+function helloTo(name: string | null | undefined, t: T, greeting = "Hello {name},") {
+  const first = greetingName(name);
+  return first ? t(greeting, { name: first }) : t.lang === "en" ? fill(greeting, { name: "there" }) : t("Hello there,");
 }
 
 const formNames: Record<EnquiryType, string> = {
@@ -156,7 +164,7 @@ function withoutName(signoff: string, name: string) {
 }
 
 /** Alert the team and confirm to the customer. Never throws. */
-export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "full_name" | "email" | "phone" | "country" | "service_area" | "service" | "relationship" | "plan_id" | "message" | "payload">, { confirm = true }: { /** False when the customer has already been told another way. */ confirm?: boolean } = {}) {
+export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "full_name" | "email" | "phone" | "country" | "service_area" | "service" | "relationship" | "plan_id" | "message" | "payload">, { confirm = true, t = inEnglish }: { /** False when the customer has already been told another way. */ confirm?: boolean; /** The customer's language. The team's copy is always in English. */ t?: T } = {}) {
   try {
     const c = await getContent();
     const s = c.settings.emails;
@@ -206,24 +214,24 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
     // 2. Customer confirmation
     // At most 3 an hour to one address, so nobody can use our forms to flood a stranger's inbox.
     if (confirm && s.sendConfirmation && e.email && !(await rateLimited(e.email, 3, 60 * 60 * 1000, "confirm"))) {
-      const t = c.forms.thanks as Record<string, string>;
+      const thanks = c.forms.thanks as Record<string, string>;
       const key = e.type === "coverage-interest" ? "coverage" : e.type === "connect-interest" ? "connect" : e.type;
-      const message = t[key] || t.enquiry;
+      const message = t(thanks[key] || thanks.enquiry);
       const replyTo = fromEmail ?? c.settings.contact.emails[0]?.email;
       const teamName = s.teamSignatureName.trim();
       // The footer already carries the emergency note, so the signature leaves it out.
       const signature: Signature | null =
-        s.teamSignature && teamName ? { name: teamName, title: s.teamSignatureLine.trim(), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
-      const signoff = signature ? withoutName(s.signoff, teamName) : s.signoff;
-      const parts = [fill(s.greeting, safeVars), message, fill(s.referenceLine, safeVars), signoff].filter(Boolean);
+        s.teamSignature && teamName ? { name: t(teamName), title: t(s.teamSignatureLine.trim()), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
+      const signoff = signature ? withoutName(t(s.signoff), t(teamName)) : t(s.signoff);
+      const parts = [helloTo(e.full_name, t, s.greeting), message, t(s.referenceLine, safeVars), signoff].filter(Boolean);
       // On phones the email's card is too narrow for the logo and details side by side.
       const signed = signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, stack: true })}</div>` : "";
       await send({
         to: [e.email],
         fromEmail,
-        subject: fill(s.confirmationSubject, safeVars),
-        html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + signed, rich(s.footerNote, base)),
-        text: [...parts.map(plain), signature ? signatureText(signature, base) : "", plain(s.footerNote)].filter(Boolean).join("\n\n"),
+        subject: t(s.confirmationSubject, safeVars),
+        html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + signed, rich(t(s.footerNote), base), t),
+        text: [...parts.map(plain), signature ? signatureText(signature, base) : "", plain(t(s.footerNote))].filter(Boolean).join("\n\n"),
         replyTo,
       });
     }
@@ -254,18 +262,18 @@ async function teamAddresses(form: string) {
 }
 
 /** Customer email after a payment, with their billing page link. Never throws. */
-export async function sendPaymentConfirmation(to: string, name: string, plan: string, billingUrl: string | null) {
+export async function sendPaymentConfirmation(to: string, name: string, plan: string, billingUrl: string | null, t: T = inEnglish) {
   try {
     const c = await getContent();
     const s = c.settings.emails;
     const base = siteBase();
-    const vars = { name: greetingName(name) || "there", plan, form: "", ref: "" };
-    const body = [fill(s.greeting, vars), fill(s.paidText, vars), billingUrl ? s.billingNote : "", s.signoff].filter(Boolean);
+    const vars = { name: greetingName(name) || "there", plan: t(plan), form: "", ref: "" };
+    const body = [helloTo(name, t, s.greeting), t(s.paidText, vars), billingUrl ? t(s.billingNote) : "", t(s.signoff)].filter(Boolean);
     await send({
       to: [to],
-      subject: s.paidSubject,
-      html: layout(body.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + (billingUrl ? button(billingUrl, s.billingButton) : ""), rich(s.footerNote, base)),
-      text: [...body, billingUrl ?? "", s.footerNote].filter(Boolean).map(plain).join("\n\n"),
+      subject: t(s.paidSubject),
+      html: layout(body.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + (billingUrl ? button(billingUrl, t(s.billingButton)) : ""), rich(t(s.footerNote), base), t),
+      text: [...body, billingUrl ?? "", t(s.footerNote)].filter(Boolean).map(plain).join("\n\n"),
       replyTo: c.settings.contact.emails[0]?.email,
     });
   } catch (e) {
@@ -274,17 +282,17 @@ export async function sendPaymentConfirmation(to: string, name: string, plan: st
 }
 
 /** Customer email when a renewal payment fails, with the link to update their card. Never throws. */
-export async function sendPaymentFailed(to: string, name: string, plan: string, billingUrl: string | null) {
+export async function sendPaymentFailed(to: string, name: string, plan: string, billingUrl: string | null, t: T = inEnglish) {
   try {
     const c = await getContent();
     const s = c.settings.emails;
     const base = siteBase();
-    const vars = { name: greetingName(name) || "there", plan, form: "", ref: "" };
-    const body = [fill(s.greeting, vars), fill(s.failedText, vars), s.signoff];
+    const vars = { name: greetingName(name) || "there", plan: t(plan), form: "", ref: "" };
+    const body = [helloTo(name, t, s.greeting), t(s.failedText, vars), t(s.signoff)];
     await send({
       to: [to],
-      subject: s.failedSubject,
-      html: layout(body.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + (billingUrl ? button(billingUrl, s.billingButton) : ""), rich(s.footerNote, base)),
+      subject: t(s.failedSubject),
+      html: layout(body.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + (billingUrl ? button(billingUrl, t(s.billingButton)) : ""), rich(t(s.footerNote), base), t),
       text: [...body, billingUrl ?? ""].filter(Boolean).map(plain).join("\n\n"),
       replyTo: c.settings.contact.emails[0]?.email,
     });
@@ -427,36 +435,39 @@ export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
 // ---------- AngelCheck Connect (the app) ----------
 
 /** The 6-digit code for signing in to the app. The code is in the subject so it can be read from the phone's notification. */
-export async function sendAppCode(to: string, code: string, minutes: number) {
+export async function sendAppCode(to: string, code: string, minutes: number, t: T) {
   const c = await getContent();
-  const lines = [`Your AngelCheck Connect code is:`, `It works for ${minutes} minutes. Type it into the app to sign in.`, "Didn’t ask for this? You can ignore this email. Never share this code with anyone. AngelCheck will never ask you for it."];
+  const lines = [t("Your AngelCheck Connect code is:"), t("It works for {n} minutes. Type it into the app to sign in.", { n: minutes }), t("Didn’t ask for this? You can ignore this email. Never share this code with anyone. AngelCheck will never ask you for it.")];
   return send({
     to: [to],
-    subject: `${code} is your AngelCheck code`,
+    subject: t("{code} is your AngelCheck code", { code }),
     html: layout(
-      `<p style="margin:0 0 10px">${esc(lines[0])}</p><p style="margin:0 0 14px;font-size:34px;font-weight:bold;letter-spacing:8px;color:#081540">${code}</p>${lines.slice(1).map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}`,
-      rich(c.settings.emails.footerNote, siteBase()),
+      `<p style="margin:0 0 10px">${esc(lines[0])}</p><p style="margin:0 0 14px;font-size:34px;font-weight:bold;letter-spacing:8px;color:#081540"><span dir="ltr">${code}</span></p>${lines.slice(1).map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}`,
+      rich(t(c.settings.emails.footerNote), siteBase()),
+      t,
     ),
     text: [lines[0], code, ...lines.slice(1)].join("\n\n"),
   });
 }
 
 /** Invites someone to join the team. The link signs them in to the app, never to the website admin. Returns whether it was sent. */
-export async function sendTeamInvite(m: { to: string; name: string; by: string; office: boolean; link: string; days: number }): Promise<boolean> {
+export async function sendTeamInvite(m: { to: string; name: string; by: string; office: boolean; link: string; days: number; t: T }): Promise<boolean> {
   try {
     const c = await getContent();
-    const hello = `Hello ${greetingName(m.name) || "there"},`;
+    const { t } = m;
+    const hello = helloTo(m.name, t);
+    const by = greetingName(m.by) || t("The AngelCheck team");
     const lines = [
-      `${greetingName(m.by) || "The AngelCheck team"} has invited you to join AngelCheck ${m.office ? "as part of the office team" : "as a visitor"}.`,
-      m.office ? "You’ll use the AngelCheck Connect app to look after visits, visitors and clients." : "You’ll use the AngelCheck Connect app to see your visits and share how they went. We check everyone before their first visit, so please have your ID ready.",
+      m.office ? t("{name} has invited you to join AngelCheck as part of the office team.", { name: by }) : t("{name} has invited you to join AngelCheck as a visitor.", { name: by }),
+      m.office ? t("You’ll use the AngelCheck Connect app to look after visits, visitors and clients.") : t("You’ll use the AngelCheck Connect app to see your visits and share how they went. We check everyone before their first visit, so please have your ID ready."),
     ];
-    const after = [`This link is just for you and works for ${m.days} days. Please don’t pass it on.`, "Next time, sign in to the app with this email address and we’ll send you a code. There’s no password to remember.", "Not expecting this? You can ignore this email. AngelCheck will never ask for your bank details or a password by email."];
+    const after = [t("This link is just for you and works for {n} days. Please don’t pass it on.", { n: m.days }), t("Next time, sign in to the app with this email address and we’ll send you a code. There’s no password to remember."), t("Not expecting this? You can ignore this email. AngelCheck will never ask for your bank details or a password by email.")];
     const p = (l: string) => `<p style="margin:14px 0 0">${esc(l)}</p>`;
     return await send({
       to: [m.to],
-      subject: "You’re invited to join the AngelCheck team",
-      html: layout(`<p style="margin:0">${esc(hello)}</p>${lines.map(p).join("")}${button(m.link, "Join the team")}${after.map(p).join("")}`, rich(c.settings.emails.footerNote, siteBase())),
-      text: [hello, ...lines, `Join the team: ${m.link}`, ...after].join("\n\n"),
+      subject: t("You’re invited to join the AngelCheck team"),
+      html: layout(`<p style="margin:0">${esc(hello)}</p>${lines.map(p).join("")}${button(m.link, t("Join the team"))}${after.map(p).join("")}`, rich(t(c.settings.emails.footerNote), siteBase()), t),
+      text: [hello, ...lines, `${t("Join the team")}: ${m.link}`, ...after].join("\n\n"),
       replyTo: c.settings.contact.emails[0]?.email,
     });
   } catch (e) {
@@ -468,14 +479,15 @@ export async function sendTeamInvite(m: { to: string; name: string; by: string; 
 type AppMail = { title: string; text: string; url: string };
 
 /** News from the app: a visit is confirmed, finished, changed… Never throws. */
-export async function sendAppEmail(m: AppMail & { to: string; name: string; button: string }) {
+export async function sendAppEmail(m: AppMail & { to: string; name: string; button: string; t: T }) {
   try {
     const c = await getContent();
-    const hello = `Hello ${greetingName(m.name) || "there"},`;
+    const { t } = m;
+    const hello = helloTo(m.name, t);
     await send({
       to: [m.to],
       subject: m.title,
-      html: layout(`<p style="margin:0 0 14px">${esc(hello)}</p><p style="margin:0 0 8px;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:0">${esc(m.text)}</p>${button(m.url, m.button)}`, `You can turn these emails off in the app, under You. ${rich(c.settings.emails.footerNote, siteBase())}`),
+      html: layout(`<p style="margin:0 0 14px">${esc(hello)}</p><p style="margin:0 0 8px;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:0">${esc(m.text)}</p>${button(m.url, m.button)}`, `${esc(t("You can turn these emails off in the app, under You."))} ${rich(t(c.settings.emails.footerNote), siteBase())}`, t),
       text: [hello, m.title, m.text, m.url].join("\n\n"),
       replyTo: c.settings.contact.emails[0]?.email,
     });

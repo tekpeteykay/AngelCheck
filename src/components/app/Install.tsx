@@ -6,12 +6,14 @@ import { AppIcon, type AppIconName } from "./AppIcon";
 import { MainButton, Sheet } from "./client";
 import { useInstall, type Phone } from "./useInstall";
 import { LiquidButton } from "../LiquidButton";
+import { useT } from "../Language";
+import { say } from "@/lib/i18n/translate";
 
 export type InstallText = { iphone: string[]; android: string[]; computer: string };
 export const installText: InstallText = {
-  iphone: ["Tap the **Share** button in Safari, at the bottom or top of the screen.", "Scroll down and tap **Add to Home Screen**.", "Tap **Add**. AngelCheck is now on your phone."],
-  android: ["Tap the **three dots** at the top right of Chrome.", "Tap **Add to Home screen** or **Install app**.", "Tap **Install**. AngelCheck is now on your phone."],
-  computer: "Open this page on your phone to install the app there.",
+  iphone: [say("Tap the **Share** button in Safari, at the bottom or top of the screen."), say("Scroll down and tap **Add to Home Screen**."), say("Tap **Add**. AngelCheck is now on your phone.")],
+  android: [say("Tap the **three dots** at the top right of Chrome."), say("Tap **Add to Home screen** or **Install app**."), say("Tap **Install**. AngelCheck is now on your phone.")],
+  computer: say("Open this page on your phone to install the app there."),
 };
 
 const bold = (s: string): ReactNode => s.split("**").map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x));
@@ -35,14 +37,17 @@ export const androidIcons: AppIconName[] = ["dots", "download", "tick"];
 
 /** The right steps for the phone in someone's hand. */
 export function StepsFor({ phone }: { phone: Phone }) {
-  if (phone === "computer") return <p className="rounded-[1.3rem] bg-card p-4 text-[15.5px]">{installText.computer}</p>;
-  if (phone === "ios-other") return <InstallSteps steps={["Open this page in **Safari** first. Tap the dots and choose **Open in browser**.", ...installText.iphone]} icons={["outside", ...iphoneIcons]} />;
-  return phone === "ios" ? <InstallSteps steps={installText.iphone} icons={iphoneIcons} /> : <InstallSteps steps={installText.android} icons={androidIcons} />;
+  const t = useT();
+  const all = { iphone: installText.iphone.map((s) => t(s)), android: installText.android.map((s) => t(s)) };
+  if (phone === "computer") return <p className="rounded-[1.3rem] bg-card p-4 text-[15.5px]">{t(installText.computer)}</p>;
+  if (phone === "ios-other") return <InstallSteps steps={[t("Open this page in **Safari** first. Tap the dots and choose **Open in browser**."), ...all.iphone]} icons={["outside", ...iphoneIcons]} />;
+  return phone === "ios" ? <InstallSteps steps={all.iphone} icons={iphoneIcons} /> : <InstallSteps steps={all.android} icons={androidIcons} />;
 }
 
 const LATER = "ac-install-later";
 /** Pops up by itself in the browser to offer the app, after `screens` screens have been opened. "Not now" keeps it away for two weeks. */
 export function InstallPopup({ wait = 2500, screens = 1 }: { wait?: number; screens?: number }) {
+  const t = useT();
   const path = usePathname();
   const [seen, setSeen] = useState([path]);
   if (seen.at(-1) !== path) setSeen([...seen, path]);
@@ -56,8 +61,8 @@ export function InstallPopup({ wait = 2500, screens = 1 }: { wait?: number; scre
     let later = 0;
     try { if (!asked) later = Number(localStorage.getItem(LATER)) || 0; } catch {}
     if (Date.now() < later || (!asked && !looked)) return;
-    const t = setTimeout(() => setOpen(true), asked ? 400 : wait);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setOpen(true), asked ? 400 : wait);
+    return () => clearTimeout(timer);
   }, [isApp, phone, wait, looked]);
   const close = () => {
     setOpen(false);
@@ -65,27 +70,28 @@ export function InstallPopup({ wait = 2500, screens = 1 }: { wait?: number; scre
   };
   if (done) return null;
   return (
-    <Sheet open={open} close={close} title="Keep AngelCheck on your phone">
+    <Sheet open={open} close={close} title={t("Keep AngelCheck on your phone")}>
       <div className="mist-navy mb-5 flex items-center gap-4 rounded-[1.7rem] p-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/connect-app/icon-192.png" alt="" width={64} height={64} className="rounded-[1.1rem]" />
-        <p className="text-[15.5px] leading-snug">Open it with one tap, and hear straight away when a visit starts and finishes.</p>
+        <p className="text-[15.5px] leading-snug">{t("Open it with one tap, and hear straight away when a visit starts and finishes.")}</p>
       </div>
-      {ready ? <MainButton onClick={() => void install().then(close)}>Install the app</MainButton> : <StepsFor phone={phone} />}
-      <button type="button" onClick={close} className="mt-4 min-h-11 w-full text-[15px] font-semibold text-fg/70">Not now</button>
+      {ready ? <MainButton onClick={() => void install().then(close)}>{t("Install the app")}</MainButton> : <StepsFor phone={phone} />}
+      <button type="button" onClick={close} className="mt-4 min-h-11 w-full text-[15px] font-semibold text-fg/70">{t("Not now")}</button>
     </Sheet>
   );
 }
 
 /** Install button for a page: one tap where the browser allows it, otherwise it shows the steps. */
-export function InstallButton({ label, openLabel = "Open the app", variant = "lime" }: { label: string; openLabel?: string; variant?: "lime" | "navy" | "white" }) {
+export function InstallButton({ label, openLabel, variant = "lime" }: { label: string; openLabel?: string; variant?: "lime" | "navy" | "white" }) {
+  const t = useT();
   const { ready, done, phone, install } = useInstall();
   const [steps, setSteps] = useState(false);
-  if (done) return <LiquidButton href="/connect" variant={variant}>{openLabel}</LiquidButton>;
+  if (done) return <LiquidButton href="/connect" variant={variant}>{openLabel ?? t("Open the app")}</LiquidButton>;
   return (
     <>
       <LiquidButton variant={variant} onClick={() => void (ready ? install() : Promise.resolve(false)).then((asked) => { if (!asked) setSteps(true); })}>{label}</LiquidButton>
-      <Sheet open={steps} close={() => setSteps(false)} title={phone === "computer" ? "Install on your phone" : "Three quick steps"}>
+      <Sheet open={steps} close={() => setSteps(false)} title={phone === "computer" ? t("Install on your phone") : t("Three quick steps")}>
         <StepsFor phone={phone} />
       </Sheet>
     </>

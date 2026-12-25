@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { askToDelete, openBilling, setPhoto, signOutEverywhere } from "../../actions";
 import { AppIcon, type AppIconName } from "@/components/app/AppIcon";
 import { ActionButton, Outside, PhotoButton } from "@/components/app/client";
@@ -6,19 +5,22 @@ import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
 import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
 import { ThemeRow } from "@/components/app/Theme";
 import { CheckSwitch, EditMe, EmailSwitch, InstallRow } from "@/components/app/YouParts";
-import { requireUser } from "@/lib/app/auth";
+import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { appKeys, appSettings, cameraSettings } from "@/lib/app/store";
 import { friendlyDay } from "@/lib/app/time";
 import { plansOf } from "@/lib/app/visits";
+import { say } from "@/lib/i18n/translate";
+import { LanguageRow } from "@/components/app/Language";
 
-export const metadata: Metadata = { title: "You" };
+export const generateMetadata = () => titled(say("You"));
 
 export default async function You() {
+  const t = await getAppT();
   const me = await requireUser();
   const [keys, plans, settings, filming] = await Promise.all([appKeys(), me.role === "client" ? plansOf(me) : [], appSettings(), cameraSettings()]);
   return (
     <main className="cx-page">
-      <Top title="You" />
+      <Top title={t("You")} />
       <div className="cx-in space-y-7">
         <section className="mist-navy flex items-center gap-4 rounded-[2rem] p-5">
           <PhotoButton save={setPhoto.bind(null, "u", me.id)}><Avatar who={me} size={78} className="ring-[3px] ring-white/40" /></PhotoButton>
@@ -29,18 +31,18 @@ export default async function You() {
           </div>
         </section>
 
-        {me.role === "staff" ? <div className="tray"><LinkRow href={`/connect/visitors/${me.id}`} icon="badge" title="Your profile" sub="What families see about you" /></div> : null}
+        {me.role === "staff" ? <div className="tray"><LinkRow href={`/connect/visitors/${me.id}`} icon="badge" title={t("Your profile")} sub={t("What families see about you")} /></div> : null}
 
         {plans.length ? (
           <section>
-            <Heading>Your plan</Heading>
+            <Heading>{t("Your plan")}</Heading>
             <div className="tray space-y-2">
               {plans.map((p) => (
                 <div key={p.token} className="leaf p-4">
-                  <p className="font-display text-[18px] font-semibold text-fg">{p.name}</p>
-                  <p className="mt-0.5 text-[14.5px] text-fg/70">{p.allowance}</p>
-                  <p className={`mt-0.5 text-[14.5px] ${p.status === "past_due" ? "font-semibold text-bad" : "text-fg/70"}`}>{p.status === "past_due" ? "Your last payment didn’t go through." : `Next 4 weeks start ${friendlyDay(p.renews)}`}</p>
-                  <ActionButton sm tone={p.status === "past_due" ? "navy" : "line"} icon="card" className="mt-3" run={openBilling.bind(null, p.token)}>{p.status === "past_due" ? "Fix payment" : "Card, receipts or cancel"}</ActionButton>
+                  <p className="font-display text-[18px] font-semibold text-fg">{t(p.name)}</p>
+                  <p className="mt-0.5 text-[14.5px] text-fg/70">{t(p.allowance)}</p>
+                  <p className={`mt-0.5 text-[14.5px] ${p.status === "past_due" ? "font-semibold text-bad" : "text-fg/70"}`}>{p.status === "past_due" ? t("Your last payment didn’t go through.") : t("Next 4 weeks: {day}", { day: friendlyDay(p.renews, t) })}</p>
+                  <ActionButton sm tone={p.status === "past_due" ? "navy" : "line"} icon="card" className="mt-3" run={openBilling.bind(null, p.token)}>{p.status === "past_due" ? t("Fix payment") : t("Card, receipts or cancel")}</ActionButton>
                 </div>
               ))}
             </div>
@@ -48,10 +50,11 @@ export default async function You() {
         ) : null}
 
         <section>
-          <Heading>Settings</Heading>
+          <Heading>{t("Settings")}</Heading>
           <div className="tray space-y-2">
             <PushSwitch publicKey={keys.vapidPublic} />
-            <EmailSwitch on={me.prefs.email !== false} office={me.role === "office"} />
+            {me.role !== "office" ? <EmailSwitch on={me.prefs.email !== false} /> : null}
+            {me.role !== "office" ? <LanguageRow /> : null}
             <ThemeRow />
             <InstallRow />
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
@@ -61,20 +64,20 @@ export default async function You() {
         </section>
 
         <section>
-          <Heading>Help</Heading>
+          <Heading>{t("Help")}</Heading>
           <div className="tray space-y-2">
-            <Row href="mailto:hello@angelcheck.org" icon="mail" title="Email our team" />
-            <Row href="/faqs" icon="outside" title="Questions and answers" sub="Opens in your browser" />
-            <Row href="/stay-safe" icon="shieldLeaf" title="Staying safe from scams" sub="Opens in your browser" />
-            <Row href="/legal/privacy-policy" icon="lockHeart" title="Privacy notice" sub="Opens in your browser" />
+            <Row href="mailto:hello@angelcheck.org" icon="mail" title={t("Email our team")} />
+            <Row href="/faqs" icon="outside" title={t("Questions and answers")} sub={t("Opens in your browser")} />
+            <Row href="/stay-safe" icon="shieldLeaf" title={t("Staying safe from scams")} sub={t("Opens in your browser")} />
+            <Row href="/legal/privacy-policy" icon="lockHeart" title={t("Privacy notice")} sub={t("Opens in your browser")} />
           </div>
         </section>
 
         <section className="space-y-2.5">
           <SignOutButton />
           <div className="flex justify-center gap-2">
-            <ActionButton sm tone="line" className="!border-0" run={signOutEverywhere as never} sure={{ title: "Sign out everywhere?", text: "Use this if you’ve lost a phone. Every phone and computer will need a new code to get back in.", yes: "Sign out everywhere" }}>Sign out everywhere</ActionButton>
-            {me.role !== "office" ? <ActionButton sm tone="line" className="!border-0 !text-danger" run={askToDelete} sure={{ title: "Delete your account?", text: "We’ll ask our team to remove your account, the people you’ve added and your messages. We’ll email you when it’s done.", yes: "Ask to delete" }}>Delete account</ActionButton> : null}
+            <ActionButton sm tone="line" className="!border-0" run={signOutEverywhere as never} sure={{ title: t("Sign out everywhere?"), text: t("Use this if you’ve lost a phone. Every phone and computer will need a new code to get back in."), yes: t("Sign out everywhere") }}>{t("Sign out everywhere")}</ActionButton>
+            {me.role !== "office" ? <ActionButton sm tone="line" className="!border-0 !text-danger" run={askToDelete} sure={{ title: t("Delete your account?"), text: t("We’ll ask our team to remove your account, the people you’ve added and your messages. We’ll email you when it’s done."), yes: t("Ask to delete") }}>{t("Delete account")}</ActionButton> : null}
           </div>
         </section>
       </div>

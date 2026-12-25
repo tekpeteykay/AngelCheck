@@ -11,10 +11,12 @@ import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, Field, MainButton, Sheet, useAct, useToast } from "./client";
 import { PhoneBox } from "./PhoneBox";
+import { useT } from "../Language";
+import { say, type T } from "@/lib/i18n/translate";
 
-const noSignal = "We couldn’t check that. Please try again when you have signal.";
+const noSignal = say("We couldn’t check that. Please try again when you have signal.");
 
-const phoneCheck = (v: Values, k: string): Values => (v[k] && !readPhone(v[k]) ? { [k]: "That number doesn’t look right." } : {});
+const phoneCheck = (v: Values, k: string, t: T): Values => (v[k] && !readPhone(v[k]) ? { [k]: t("That number doesn’t look right.") } : {});
 const phoneSaid = (p?: string) => (p ? (readPhone(p) ?? p) : "");
 
 /** The town for a whole postcode (free lookup, the same one the website uses). */
@@ -32,6 +34,7 @@ type Ask = TalkStep & { ask: string; note?: string; said?: (v: Values) => string
 
 /** Adding someone, one small question at a time. Saved on the phone as they go. */
 export function NewPerson({ draft, owner, next: then }: { draft: string; owner?: string; next?: string }) {
+  const t = useT();
   const [rel, setRel] = useState<string[]>([]);
   const [postcode, setPostcode] = useState("");
   const [town, setTown] = useState("");
@@ -44,13 +47,13 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
   const need = (v: Values, k: string, text: string, min = 2): Values => ((v[k] ?? "").trim().length < min ? { [k]: text } : {});
 
   const steps = (v: Values): Ask[] => {
-    const first = firstWord(v.name) || "they";
+    const name = firstWord(v.name);
     return [
-      { key: "who", names: ["relationship"], optional: true, ask: owner ? "Who are they to the client?" : "Who would you like us to visit?", said: (x) => x.relationship ?? "", body: <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: r }))} value={rel} onChange={(x) => { setRel(x); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
-      { key: "name", names: ["name"], ask: me ? "What’s your full name?" : "What’s their full name?", said: (x) => x.name ?? "", check: (x) => need(x, "name", "Please add their name."), body: <Field name="name" label="Full name" autoComplete="off" /> },
+      { key: "who", names: ["relationship"], optional: true, ask: owner ? t("Who are they to the client?") : t("Who would you like us to visit?"), said: (x) => (x.relationship ? t(x.relationship) : ""), body: <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={(x) => { setRel(x); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
+      { key: "name", names: ["name"], ask: me ? t("What’s your full name?") : t("What’s their full name?"), said: (x) => x.name ?? "", check: (x) => need(x, "name", t("Please add their name.")), body: <Field name="name" label={t("Full name")} autoComplete="off" /> },
       {
-        key: "postcode", names: ["postcode"], ask: me ? "What’s your postcode?" : `What’s ${first === "they" ? "their" : `${first}’s`} postcode?`, note: "So we can check we visit there.", said: (x) => x.postcode ?? "",
-        check: (x) => need(x, "postcode", "Please type the whole postcode, like DY1 4AB.", 5),
+        key: "postcode", names: ["postcode"], ask: me ? t("What’s your postcode?") : name ? t("What’s {name}’s postcode?", { name }) : t("What’s their postcode?"), note: t("So we can check we visit there."), said: (x) => x.postcode ?? "",
+        check: (x) => need(x, "postcode", t("Please type the whole postcode, like DY1 4AB."), 5),
         verify: async (x) => {
           try {
             const r = await checkArea(x.postcode);
@@ -59,32 +62,32 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
               return true;
             }
             if (r.outside && !owner) setOutside(r.outside);
-            else toast(r.error, true);
+            else toast(t(r.error, r.vars), true);
           } catch {
-            toast(noSignal, true);
+            toast(t(noSignal), true);
           }
           return false;
         },
-        body: <Field name="postcode" label="Postcode" autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { const pc = e.target.value.toUpperCase(); setPostcode(pc); void findTown(pc).then((f) => { if (f) { setPostcode(f.postcode); setTown(f.town); } }); }} />,
+        body: <Field name="postcode" label={t("Postcode")} autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { const pc = e.target.value.toUpperCase(); setPostcode(pc); void findTown(pc).then((f) => { if (f) { setPostcode(f.postcode); setTown(f.town); } }); }} />,
       },
       {
-        key: "address", names: ["address_line", "town"], ask: "And the rest of the address?", said: (x) => [x.address_line, x.town].filter(Boolean).join(", "),
-        check: (x) => ({ ...need(x, "address_line", "Please add the address we should visit.", 3), ...need(x, "town", "Please add the town.") }),
-        body: <><Field name="address_line" label="House number and street" autoComplete="off" /><Field name="town" label="Town" autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} /></>,
+        key: "address", names: ["address_line", "town"], ask: t("And the rest of the address?"), said: (x) => [x.address_line, x.town].filter(Boolean).join(", "),
+        check: (x) => ({ ...need(x, "address_line", t("Please add the address we should visit."), 3), ...need(x, "town", t("Please add the town.")) }),
+        body: <><Field name="address_line" label={t("House number and street")} autoComplete="off" /><Field name="town" label={t("Town")} autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} /></>,
       },
-      { key: "phone", names: ["phone"], optional: true, ask: me ? "What’s your phone number?" : `Does ${first === "they" ? "the person" : first} have a phone number?`, said: (x) => phoneSaid(x.phone), check: (x) => phoneCheck(x, "phone"), body: <PhoneBox label="Phone number" autoComplete="off" /> },
-      { key: "likes", names: ["likes"], optional: true, ask: me ? "What do you enjoy?" : `What ${first === "they" ? "do they" : `does ${first}`} enjoy?`, note: "It helps us choose the right visitor.", said: (x) => x.likes ?? "", body: <Field name="likes" label="Things to chat about or do" area placeholder="Tea with two sugars, crosswords, the garden…" /> },
+      { key: "phone", names: ["phone"], optional: true, ask: me ? t("What’s your phone number?") : name ? t("Does {name} have a phone number?", { name }) : t("Do they have a phone number?"), said: (x) => phoneSaid(x.phone), check: (x) => phoneCheck(x, "phone", t), body: <PhoneBox label={t("Phone number")} autoComplete="off" /> },
+      { key: "likes", names: ["likes"], optional: true, ask: me ? t("What do you enjoy?") : name ? t("What does {name} enjoy?", { name }) : t("What do they enjoy?"), note: t("It helps us choose the right visitor."), said: (x) => x.likes ?? "", body: <Field name="likes" label={t("Things to chat about or do")} area placeholder={t("Tea with two sugars, crosswords, the garden…")} /> },
       {
-        key: "care", names: ["good_to_know", "entry_notes"], optional: true, ask: "Anything our visitor should know?", said: (x) => [x.good_to_know, x.entry_notes].filter(Boolean).join("\n"),
-        body: <><Field name="good_to_know" label="Good to know" area placeholder="A little hard of hearing. Has a friendly dog." hint="Only your visitor and our team will see this." /><Field name="entry_notes" label="Getting in" area placeholder="Ring twice and give her a minute." hint="Your visitor sees this only on the day of a visit." /></>,
+        key: "care", names: ["good_to_know", "entry_notes"], optional: true, ask: t("Anything our visitor should know?"), said: (x) => [x.good_to_know, x.entry_notes].filter(Boolean).join("\n"),
+        body: <><Field name="good_to_know" label={t("Good to know")} area placeholder={t("A little hard of hearing. Has a friendly dog.")} hint={t("Only your visitor and our team will see this.")} /><Field name="entry_notes" label={t("Getting in")} area placeholder={t("Ring twice and give her a minute.")} hint={t("Your visitor sees this only on the day of a visit.")} /></>,
       },
-      { key: "emergency", names: ["emergency_name", "emergency_phone"], optional: true, ask: "Who should we call in an emergency?", said: (x) => [x.emergency_name, phoneSaid(x.emergency_phone)].filter(Boolean).join(", "), check: (x) => phoneCheck(x, "emergency_phone"), body: <><Field name="emergency_name" label="Their name" autoComplete="off" /><PhoneBox name="emergency_phone" label="Their number" autoComplete="off" /></> },
+      { key: "emergency", names: ["emergency_name", "emergency_phone"], optional: true, ask: t("Who should we call in an emergency?"), said: (x) => [x.emergency_name, phoneSaid(x.emergency_phone)].filter(Boolean).join(", "), check: (x) => phoneCheck(x, "emergency_phone", t), body: <><Field name="emergency_name" label={t("Their name")} autoComplete="off" /><PhoneBox name="emergency_phone" label={t("Their number")} autoComplete="off" /></> },
       {
-        key: "agreed", names: ["agreed"], ask: me ? "One last thing" : `Is ${first === "they" ? "the person" : first} happy with this?`,
+        key: "agreed", names: ["agreed"], ask: me ? t("One last thing") : name ? t("Is {name} happy with this?", { name }) : t("Are they happy with this?"),
         body: (
           <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-card/70 p-4 text-[16px] leading-snug text-fg">
             <input type="checkbox" name="agreed" className="mt-0.5 h-6 w-6 shrink-0 accent-accent" />
-            <span>{me ? "I’m 18 or over and I’d like these visits." : "They’re 18 or over, and they know about the visits and are happy to have them."}</span>
+            <span>{me ? t("I’m 18 or over and I’d like these visits.") : t("They’re 18 or over, and they know about the visits and are happy to have them.")}</span>
           </label>
         ),
       },
@@ -100,9 +103,9 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
           setRead(r.summary);
           window.scrollTo({ top: 0 });
         } else if (r.outside && !owner) setOutside(r.outside);
-        else toast(r.error, true);
+        else toast(t(r.error, r.vars), true);
       } catch {
-        toast(noSignal, true);
+        toast(t(noSignal), true);
       }
     });
 
@@ -145,13 +148,13 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
       {read ? <Summary p={read} me={me} change={edit} /> : null}
       {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
       <div hidden={!!read}>
-        <div role="img" aria-label={`Question ${at + 1} of ${list.length}`} className="mb-5 flex gap-1.5">
+        <div role="img" aria-label={t("Question {n} of {total}", { n: at + 1, total: list.length })} className="mb-5 flex gap-1.5">
           {list.map((s, i) => <span key={s.key} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= at ? "bg-accent" : "bg-fg/12 dark:bg-fg/25")} />)}
         </div>
         {saved ? (
-          <div role="status" className="mist-lime mb-5 flex items-center gap-3 rounded-[1.5rem] py-1.5 pl-4 pr-2 text-[15px] leading-snug text-fg">
-            <span className="flex-1 py-2">Welcome back. We kept your answers.</span>
-            <button type="button" onClick={restart} className="min-h-11 shrink-0 px-2 font-semibold underline">Start again</button>
+          <div role="status" className="mist-lime mb-5 flex items-center gap-3 rounded-[1.5rem] py-1.5 ps-4 pe-2 text-[15px] leading-snug text-fg">
+            <span className="flex-1 py-2">{t("Welcome back. We kept your answers.")}</span>
+            <button type="button" onClick={restart} className="min-h-11 shrink-0 px-2 font-semibold underline">{t("Start again")}</button>
           </div>
         ) : null}
         {said.length ? (
@@ -159,7 +162,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
             {said.map((s) => (
               <li key={s.key} className="flex flex-col items-end">
                 <span className="px-2 text-[13px] text-fg/60">{s.ask}</span>
-                <button type="button" aria-label={`Change: ${s.ask}`} onClick={() => change(s.key)} className="tap mt-1 min-h-11 max-w-[85%] rounded-[1.4rem] rounded-br-md bg-pick px-4 py-2.5 text-left text-[16px] text-white"><span className="line-clamp-3 whitespace-pre-line break-words">{s.said!(v)}</span></button>
+                <button type="button" aria-label={`${t("Change")}: ${s.ask}`} onClick={() => change(s.key)} className="tap mt-1 min-h-11 max-w-[85%] rounded-[1.4rem] rounded-ee-md bg-pick px-4 py-2.5 text-start text-[16px] text-white"><span className="line-clamp-3 whitespace-pre-line break-words">{s.said!(v)}</span></button>
               </li>
             ))}
           </ul>
@@ -180,14 +183,14 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
       <div className="mt-6 space-y-2.5">
         {read ? (
           <>
-            <MainButton key="save" type="submit" icon="tick" busy={busy}>{then === "book" ? "Yes, pick a day" : "Yes, save it"}</MainButton>
-            <Btn tone="line" className="w-full" disabled={busy} onClick={() => edit("name")}>Change something</Btn>
+            <MainButton key="save" type="submit" icon="tick" busy={busy}>{then === "book" ? t("Yes, pick a day") : t("Yes, save it")}</MainButton>
+            <Btn tone="line" className="w-full" disabled={busy} onClick={() => edit("name")}>{t("Change something")}</Btn>
           </>
         ) : (
           <>
-            {at === last ? <MainButton key="check" type="submit" busy={waiting}>Check my answers</MainButton> : <Btn key="next" type="submit" tone={empty ? "white" : "navy"} className="w-full" busy={waiting}>{empty ? "Skip this" : "Next"}</Btn>}
-            {at > 0 ? <Btn tone="line" className="w-full" disabled={waiting} onClick={back}>Back</Btn> : null}
-            <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-fg/60"><AppIcon name="tick" size={15} /> Saved on this phone as you go</p>
+            {at === last ? <MainButton key="check" type="submit" busy={waiting}>{t("Check my answers")}</MainButton> : <Btn key="next" type="submit" tone={empty ? "white" : "navy"} className="w-full" busy={waiting}>{empty ? t("Skip this") : t("Next")}</Btn>}
+            {at > 0 ? <Btn tone="line" className="w-full" disabled={waiting} onClick={back}>{t("Back")}</Btn> : null}
+            <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-fg/60"><AppIcon name="tick" size={15} /> {t("Saved on this phone as you go")}</p>
           </>
         )}
       </div>
@@ -198,6 +201,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
 
 /** Changing someone already saved: all their details on one page, as people come here to fix one thing. */
 export function PersonForm({ person, next, onDone }: { person: Person; next?: string; onDone?: () => void }) {
+  const t = useT();
   const [rel, setRel] = useState<string[]>(person.relationship ? [person.relationship] : []);
   const [postcode, setPostcode] = useState(person.postcode ?? "");
   const [town, setTown] = useState(person.town ?? "");
@@ -219,9 +223,9 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
           setPostcode(r.summary.postcode);
           form.current?.scrollIntoView({ block: "start" });
         } else if (r.outside) setOutside(r.outside);
-        else toast(r.error, true);
+        else toast(t(r.error, r.vars), true);
       } catch {
-        toast(noSignal, true);
+        toast(t(noSignal), true);
       }
     });
   const change = (field?: string) => {
@@ -237,7 +241,7 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
     const f = await findTown(pc);
     if (!f) return;
     setPostcode(f.postcode);
-    setTown((t) => t || f.town);
+    setTown((was) => was || f.town);
   };
 
   return (
@@ -257,28 +261,28 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
       {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
       <div hidden={!!read} className="space-y-5">
         <div>
-          <p className="mb-2 px-1 text-[14.5px] font-semibold text-fg">Who are they to you?</p>
-          <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: r }))} value={rel} onChange={setRel} />
+          <p className="mb-2 px-1 text-[14.5px] font-semibold text-fg">{t("Who are they to you?")}</p>
+          <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={setRel} />
         </div>
-        <Field name="name" label={me ? "Your full name" : "Their full name"} autoComplete="off" defaultValue={person.name} />
-        <Field name="postcode" label="Postcode" autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { setPostcode(e.target.value.toUpperCase()); void look(e.target.value); }} />
-        <Field name="address_line" label="House number and street" autoComplete="off" defaultValue={person.address_line} />
-        <Field name="town" label="Town" autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} />
-        <PhoneBox label={me ? "Your phone number (optional)" : "Their phone number (optional)"} autoComplete="off" value={person.phone ?? ""} />
-        <Field name="likes" label={me ? "What do you enjoy?" : "What do they enjoy?"} area placeholder="Tea with two sugars, crosswords, the garden…" defaultValue={person.likes} />
-        <Field name="good_to_know" label="Good to know (optional)" area placeholder="A little hard of hearing. Has a friendly dog." defaultValue={person.good_to_know} hint="Only your visitor and our team will see this." />
-        <Field name="entry_notes" label="Getting in (optional)" area placeholder="Ring twice and give her a minute." defaultValue={person.entry_notes} hint="Your visitor sees this only on the day of a visit." />
-        <Field name="emergency_name" label="Emergency contact" autoComplete="off" placeholder="Name" defaultValue={person.emergency_name} />
-        <PhoneBox name="emergency_phone" label="Emergency contact’s number" autoComplete="off" value={person.emergency_phone} />
+        <Field name="name" label={me ? t("Your full name") : t("Their full name")} autoComplete="off" defaultValue={person.name} />
+        <Field name="postcode" label={t("Postcode")} autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { setPostcode(e.target.value.toUpperCase()); void look(e.target.value); }} />
+        <Field name="address_line" label={t("House number and street")} autoComplete="off" defaultValue={person.address_line} />
+        <Field name="town" label={t("Town")} autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} />
+        <PhoneBox label={me ? t("Your phone number (optional)") : t("Their phone number (optional)")} autoComplete="off" value={person.phone ?? ""} />
+        <Field name="likes" label={me ? t("What do you enjoy?") : t("What do they enjoy?")} area placeholder={t("Tea with two sugars, crosswords, the garden…")} defaultValue={person.likes} />
+        <Field name="good_to_know" label={t("Good to know (optional)")} area placeholder={t("A little hard of hearing. Has a friendly dog.")} defaultValue={person.good_to_know} hint={t("Only your visitor and our team will see this.")} />
+        <Field name="entry_notes" label={t("Getting in (optional)")} area placeholder={t("Ring twice and give her a minute.")} defaultValue={person.entry_notes} hint={t("Your visitor sees this only on the day of a visit.")} />
+        <Field name="emergency_name" label={t("Emergency contact")} autoComplete="off" placeholder={t("Name")} defaultValue={person.emergency_name} />
+        <PhoneBox name="emergency_phone" label={t("Emergency contact’s number")} autoComplete="off" value={person.emergency_phone} />
       </div>
       <div className="mt-6 space-y-2.5">
         {read ? (
           <>
-            <MainButton key="save" type="submit" icon="tick" busy={busy}>{next === "book" ? "Yes, pick a day" : "Yes, save it"}</MainButton>
-            <Btn tone="line" className="w-full" disabled={busy} onClick={() => change()}>Change something</Btn>
+            <MainButton key="save" type="submit" icon="tick" busy={busy}>{next === "book" ? t("Yes, pick a day") : t("Yes, save it")}</MainButton>
+            <Btn tone="line" className="w-full" disabled={busy} onClick={() => change()}>{t("Change something")}</Btn>
           </>
         ) : (
-          <MainButton key="check" type="submit" busy={checking}>Check my answers</MainButton>
+          <MainButton key="check" type="submit" busy={checking}>{t("Check my answers")}</MainButton>
         )}
       </div>
       <Outside district={outside} postcode={postcode} close={() => setOutside("")} again={() => { setOutside(""); change("postcode"); }} />
@@ -287,52 +291,54 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
 }
 
 function Outside({ district, postcode, close, again }: { district: string; postcode: string; close: () => void; again: () => void }) {
+  const t = useT();
   const { busy, act } = useAct();
   return (
-    <Sheet open={!!district} close={close} title={`We don’t visit ${district} yet`}>
-      <p className="text-[16px] leading-relaxed text-fg/80">We’re starting in the West Midlands and growing. Shall we tell you when we reach you?</p>
-      <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => tellMeWhenYouVisit(postcode), close)}>Yes, tell me</MainButton></div>
-      <Btn tone="line" className="mt-2.5 w-full" onClick={again}>Check the postcode</Btn>
+    <Sheet open={!!district} close={close} title={t("We don’t visit {area} yet", { area: district })}>
+      <p className="text-[16px] leading-relaxed text-fg/80">{t("We’re starting in the West Midlands and growing. Shall we tell you when we reach you?")}</p>
+      <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => tellMeWhenYouVisit(postcode), close)}>{t("Yes, tell me")}</MainButton></div>
+      <Btn tone="line" className="mt-2.5 w-full" onClick={again}>{t("Check the postcode")}</Btn>
     </Sheet>
   );
 }
 
 /** Everything they typed, read back in plain words. Each line can be changed. */
 function Summary({ p, me, change }: { p: PersonSummary; me: boolean; change: (field?: string) => void }) {
+  const t = useT();
   const lines: [string, string, string][] = [
-    ["Phone", p.phone ?? "", "phone"],
-    [me ? "You enjoy" : "Enjoys", p.likes, "likes"],
-    ["Good to know", p.good_to_know, "good_to_know"],
-    ["Getting in", p.entry_notes, "entry_notes"],
-    ["Emergency contact", [p.emergency_name, p.emergency_phone].filter(Boolean).join(", "), p.emergency_name ? "emergency_phone" : "emergency_name"],
+    [t("Phone"), p.phone ?? "", "phone"],
+    [me ? t("You enjoy") : t("Enjoys"), p.likes, "likes"],
+    [t("Good to know"), p.good_to_know, "good_to_know"],
+    [t("Getting in"), p.entry_notes, "entry_notes"],
+    [t("Emergency contact"), [p.emergency_name, p.emergency_phone].filter(Boolean).join(", "), p.emergency_name ? "emergency_phone" : "emergency_name"],
   ];
   // Only a number saved before we checked them can get this far.
   const wrong = [p.phone && !readPhone(p.phone) ? "phone" : "", p.emergency_phone && !readPhone(p.emergency_phone) ? "emergency_phone" : ""].filter(Boolean);
   return (
     <div className="cx-in space-y-3.5">
-      <div className="px-1"><h2 className="text-[27px] font-semibold leading-tight text-fg">Is this right?</h2><p className="mt-1 text-[15.5px] leading-snug text-fg/70">Please look closely at the address. It’s the door we’ll knock on.</p></div>
+      <div className="px-1"><h2 className="text-[27px] font-semibold leading-tight text-fg">{t("Is this right?")}</h2><p className="mt-1 text-[15.5px] leading-snug text-fg/70">{t("Please look closely at the address. It’s the door we’ll knock on.")}</p></div>
       <section className="mist-navy rounded-[2rem] p-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0"><p className="font-display text-[21px] font-semibold leading-tight">{p.name}</p>{p.relationship && !me ? <p className="text-[15px] text-white/75">{p.relationship}</p> : null}</div>
-          <Change dark what="name" onClick={() => change("name")} />
+          <div className="min-w-0"><p className="font-display text-[21px] font-semibold leading-tight">{p.name}</p>{p.relationship && !me ? <p className="text-[15px] text-white/75">{t(p.relationship)}</p> : null}</div>
+          <Change dark what={t("Name")} onClick={() => change("name")} />
         </div>
         <div className="mt-4 flex items-start justify-between gap-3 border-t border-white/15 pt-4">
-          <address className="min-w-0 text-[17px] not-italic leading-relaxed">{p.address_line}<br />{p.town}<br /><strong className="font-semibold tracking-wide">{p.postcode}</strong></address>
-          <Change dark what="address" onClick={() => change("address_line")} />
+          <address dir="ltr" className="min-w-0 rtl:text-end text-[17px] not-italic leading-relaxed">{p.address_line}<br />{p.town}<br /><strong className="font-semibold tracking-wide">{p.postcode}</strong></address>
+          <Change dark what={t("Address")} onClick={() => change("address_line")} />
         </div>
-        {p.area && !p.unknown ? <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-lime-500 px-3 py-1.5 text-[14px] font-semibold text-navy-900"><AppIcon name="pinCheck" size={16} /> We visit here</p> : null}
+        {p.area && !p.unknown ? <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-lime-500 px-3 py-1.5 text-[14px] font-semibold text-navy-900"><AppIcon name="pinCheck" size={16} /> {t("We visit here")}</p> : null}
       </section>
       {p.unknown ? (
-        <div role="alert" className="flex items-start gap-3 rounded-[1.5rem] bg-warn p-4 text-[15px] leading-snug text-warn-fg"><AppIcon name="alert" size={22} className="mt-0.5 shrink-0" /><p><strong className="font-semibold">We can’t find {p.postcode}.</strong> Please check it. If it’s a new home and the postcode is right, carry on. <button type="button" className="font-semibold underline" onClick={() => change("postcode")}>Change postcode</button></p></div>
+        <div role="alert" className="flex items-start gap-3 rounded-[1.5rem] bg-warn p-4 text-[15px] leading-snug text-warn-fg"><AppIcon name="alert" size={22} className="mt-0.5 shrink-0" /><p><strong className="font-semibold">{t("We can’t find {postcode}.", { postcode: p.postcode })}</strong> {t("Please check it. If it’s a new home and the postcode is right, carry on.")} <button type="button" className="font-semibold underline" onClick={() => change("postcode")}>{t("Change postcode")}</button></p></div>
       ) : null}
       {wrong.map((field) => (
-        <div key={field} role="alert" className="flex items-start gap-3 rounded-[1.5rem] bg-warn p-4 text-[15px] leading-snug text-warn-fg"><AppIcon name="alert" size={22} className="mt-0.5 shrink-0" /><p><strong className="font-semibold">{field === "phone" ? "The phone number" : "The emergency contact’s number"} doesn’t look right.</strong> We may not be able to call it. <button type="button" className="font-semibold underline" onClick={() => change(field)}>Change it</button></p></div>
+        <div key={field} role="alert" className="flex items-start gap-3 rounded-[1.5rem] bg-warn p-4 text-[15px] leading-snug text-warn-fg"><AppIcon name="alert" size={22} className="mt-0.5 shrink-0" /><p><strong className="font-semibold">{field === "phone" ? t("The phone number doesn’t look right.") : t("The emergency contact’s number doesn’t look right.")}</strong> {t("We may not be able to call it.")} <button type="button" className="font-semibold underline" onClick={() => change(field)}>{t("Change it")}</button></p></div>
       ))}
       <dl className="glass divide-y divide-fg/[0.08] rounded-[1.9rem] px-5 py-1.5">
         {lines.map(([k, v, field]) => (
           <div key={k} className="flex items-start justify-between gap-3 py-3">
-            <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd className={v ? "whitespace-pre-line break-words text-[16px] text-fg" : "text-[16px] text-fg/50"}>{v || "Not added"}</dd></div>
-            <Change what={k.toLowerCase()} add={!v} onClick={() => change(field)} />
+            <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd className={v ? "whitespace-pre-line break-words text-[16px] text-fg" : "text-[16px] text-fg/50"}>{v || t("Not added")}</dd></div>
+            <Change what={k} add={!v} onClick={() => change(field)} />
           </div>
         ))}
       </dl>
@@ -341,5 +347,6 @@ function Summary({ p, me, change }: { p: PersonSummary; me: boolean; change: (fi
 }
 
 function Change({ what, add, dark, onClick }: { what: string; add?: boolean; dark?: boolean; onClick: () => void }) {
-  return <button type="button" aria-label={`${add ? "Add" : "Change"} ${what}`} onClick={onClick} className={`-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold ${dark ? "text-lime-400" : "text-accent"}`}>{add ? "Add" : "Change"}</button>;
+  const t = useT();
+  return <button type="button" aria-label={`${add ? t("Add") : t("Change")}: ${what}`} onClick={onClick} className={`-me-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold ${dark ? "text-lime-400" : "text-accent"}`}>{add ? t("Add") : t("Change")}</button>;
 }

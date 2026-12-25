@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getAdminUserByEmail, storageMode } from "../db";
 import { sendAppCode } from "../email";
+import type { Lang } from "../i18n/config";
+import { chosenLang, phoneLang } from "../i18n/phone";
+import { say, type T } from "../i18n/translate";
 import { verifyTotp } from "../totp";
+import { langOf, tFor } from "./language";
 import { appKeys, appReady, codes, countCodeTry, localIsEmpty, newId, now, users, type AppUser, type Role } from "./store";
 
 /**
@@ -34,7 +38,7 @@ const same = (a: string, b: string) => {
 export async function sendCode(email: string): Promise<{ sent: boolean; code?: string }> {
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   await codes.put({ id: email, code_hash: await sign(`code.${email}.${code}`), tries: 0, expires_at: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString() });
-  const sent = await sendAppCode(email, code, CODE_MINUTES);
+  const sent = await sendAppCode(email, code, CODE_MINUTES, await tFor(await phoneLang()));
   // On a developer's computer there is no email, so the screen shows the code instead.
   return demoMode() ? { sent: true, code } : { sent };
 }
@@ -42,8 +46,8 @@ export async function sendCode(email: string): Promise<{ sent: boolean; code?: s
 export type SignIn = { ok: true; isNew: boolean } | { ok: false; error: string } | { ok: false; needsApp: string };
 
 export async function checkCode(email: string, code: string): Promise<SignIn> {
-  const wrong = { ok: false as const, error: "That code isn’t right. Please check it and try again." };
-  const old = { ok: false as const, error: "That code has run out. Please ask for a new one." };
+  const wrong = { ok: false as const, error: say("That code isn’t right. Please check it and try again.") };
+  const old = { ok: false as const, error: say("That code has run out. Please ask for a new one.") };
   const row = await codes.get(email);
   if (!row || Date.parse(row.expires_at) < Date.now()) return old;
   if ((await countCodeTry(email)) > MAX_TRIES) return old;
@@ -60,16 +64,16 @@ export async function checkCode(email: string, code: string): Promise<SignIn> {
 /** Second step for office logins that use an authenticator app. */
 export async function checkAuthenticator(email: string, ticket: string, code: string): Promise<SignIn> {
   const [until, sig] = ticket.split(".");
-  if (!sig || Number(until) < Date.now() || !same(sig, await sign(`totp.${email}.${until}`))) return { ok: false, error: "Please start again with your email." };
+  if (!sig || Number(until) < Date.now() || !same(sig, await sign(`totp.${email}.${until}`))) return { ok: false, error: say("Please start again with your email.") };
   const admin = await getAdminUserByEmail(email);
-  if (!admin?.active || !admin.totp_secret || !verifyTotp(admin.totp_secret, code)) return { ok: false, error: "That code isn’t right. Open your authenticator app and use the newest code." };
+  if (!admin?.active || !admin.totp_secret || !verifyTotp(admin.totp_secret, code)) return { ok: false, error: say("That code isn’t right. Open your authenticator app and use the newest code.") };
   return enter(email);
 }
 
 async function enter(email: string): Promise<SignIn> {
   const admin = await getAdminUserByEmail(email);
   let user = await users.first({ eq: { email } });
-  if (user && !user.active) return { ok: false, error: "This account is switched off. Please contact the AngelCheck team." };
+  if (user && !user.active) return { ok: false, error: say("This account is switched off. Please contact the AngelCheck team.") };
   const isNew = !user;
   if (!user) {
     user = await users.insert(blankUser({ email, name: admin?.active ? admin.name : "", role: admin?.active ? "office" : "client" }));
@@ -77,12 +81,18 @@ async function enter(email: string): Promise<SignIn> {
     await users.update(user.id, { role: "office" });
     user = { ...user, role: "office" };
   } else if (user.role === "office" && !admin?.active && !user.prefs.office) {
-    return { ok: false, error: "This account is switched off. Please contact the AngelCheck team." };
+    return { ok: false, error: say("This account is switched off. Please contact the AngelCheck team.") };
   }
   // Signing in with a code proves it's them, so an unused join link is no longer needed.
-  if (user.prefs.invite) await users.update(user.id, { prefs: { ...user.prefs, invite: undefined } });
+  if (user.prefs.invite) user = { ...user, prefs: { ...user.prefs, invite: undefined } };
+  await users.update(user.id, { prefs: await withLang(user.prefs) });
   await startSession(user);
   return { ok: true, isNew: isNew || !user.name };
+}
+
+/** A language chosen on the sign-in screen goes with them to their other phones. */
+export async function withLang(prefs: AppUser["prefs"]): Promise<AppUser["prefs"]> {
+  return { ...prefs, lang: (await chosenLang()) ?? prefs.lang, shown: await phoneLang() };
 }
 
 // ---------- join links ----------
@@ -139,9 +149,22 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
   if (!user || !user.active || String(user.session_version) !== version) return null;
   if (Date.now() - Number(issued) > DAYS[user.role] * 86400_000) return null;
   if (user.role === "office" && !user.prefs.office && !(demoMode() || (await getAdminUserByEmail(user.email))?.active)) return null;
-  if (!user.last_seen_at || Date.now() - Date.parse(user.last_seen_at) > 10 * 60_000) await users.update(user.id, { last_seen_at: now() });
+  if (!user.last_seen_at || Date.now() - Date.parse(user.last_seen_at) > 10 * 60_000) {
+    const shown = await phoneLang();
+    const prefs = shown === user.prefs.shown ? user.prefs : { ...user.prefs, shown };
+    await users.update(user.id, { last_seen_at: now(), ...(prefs === user.prefs ? {} : { prefs }) });
+    return { ...user, prefs };
+  }
   return user;
 });
+
+/** The language of the screen: what they chose, or their phone's if it is one of ours. The office's is always English. */
+export const getAppLang = cache(async (): Promise<Lang> => {
+  const phone = await phoneLang();
+  const me = await getUser().catch(() => null); // the page itself deals with a database that is down
+  return me ? langOf({ ...me, prefs: { lang: me.prefs.lang, shown: phone } }) : phone;
+});
+export const getAppT = cache(async (): Promise<T> => tFor(await getAppLang()));
 
 export async function requireUser(...roles: Role[]): Promise<AppUser> {
   const user = await getUser();
@@ -167,3 +190,6 @@ export async function prepare(): Promise<boolean> {
   if (demoMode()) await (seeding ??= seedOnce());
   return true;
 }
+
+/** A screen's name, in the reader's language. */
+export const titled = async (title: string) => ({ title: (await getAppT())(title) });

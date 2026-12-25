@@ -11,6 +11,9 @@ import { cameraKeep, cameraReady, cameraWhy } from "@/lib/app/words";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { ActForm, ActionButton, Btn, Chips, Field, FormChips, MainButton, Outside, Sheet, useAct } from "./client";
+import { useT } from "../Language";
+import { listed } from "@/lib/i18n/translate";
+import { withParts } from "./parts";
 
 /** What the buttons below do. The demo swaps these for ones that save nothing. */
 const real = { answerAsk, askRecording, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted };
@@ -23,13 +26,14 @@ const Badge = ({ dark }: { dark?: boolean }) => <span className={cx("inline-flex
 
 /** "On from 10:04 to 10:31", then each time it was off in between. */
 export function CameraTimes({ spans }: { spans: Spans }) {
+  const t = useT();
   if (!spans.length) return null;
   const last = spans.at(-1)!;
   const gaps = spans.slice(1).map((s, i) => [spans[i].off!, s.on]);
   return (
     <>
-      <p className="text-[16px] font-medium text-fg">{last.off ? `On from ${clock(spans[0].on)} to ${clock(last.off)}` : `On since ${clock(spans[0].on)}`}</p>
-      {gaps.length ? <p className="mt-0.5 text-[15px] text-fg/70">Off for a while: {gaps.map(([a, b]) => (clock(a) === clock(b) ? clock(a) : `${clock(a)} to ${clock(b)}`)).join(", ")}</p> : null}
+      <p className="text-[16px] font-medium text-fg">{last.off ? t("On from {from} to {to}", { from: clock(spans[0].on), to: clock(last.off) }) : t("On since {time}", { time: clock(spans[0].on) })}</p>
+      {gaps.length ? <p className="mt-0.5 text-[15px] text-fg/70">{t("Off for a while: {times}", { times: listed(gaps.map(([a, b]) => (clock(a) === clock(b) ? clock(a) : t("{from} to {to}", { from: clock(a), to: clock(b) }))), t) })}</p> : null}
     </>
   );
 }
@@ -37,42 +41,44 @@ export function CameraTimes({ spans }: { spans: Spans }) {
 // ---------- the family ----------
 /** Two big choices, used when booking. */
 export function CameraChoice({ first, me, office, value, onChange }: { first: string; me: boolean; office: boolean; value: "" | "yes" | "no"; onChange: (v: "yes" | "no") => void }) {
+  const t = useT();
   const options = [
-    ["yes", "Yes, please", me ? "Your visitor will still ask you at the door each time." : `${first} must be happy with it too. We’ll ask at the door each time.`],
-    ["no", "No, thank you", "The visit is just the same without one."],
+    ["yes", t("Yes, please"), me ? t("Your visitor will still ask you at the door each time.") : t("{name} must be happy with it too. We’ll ask at the door each time.", { name: first })],
+    ["no", t("No, thank you"), t("The visit is just the same without one.")],
   ] as const;
   return (
     <div className="space-y-4">
-      <p className="text-[16px] leading-relaxed text-fg/75">A small camera on the visitor’s uniform records picture and sound during the visit.{office ? " Please ask the family before you choose." : ""}</p>
-      <div role="radiogroup" aria-label="Body camera" className="space-y-2.5">
+      <p className="text-[16px] leading-relaxed text-fg/75">{t("A small camera on the visitor’s uniform records picture and sound during the visit.")}{office ? " Please ask the family before you choose." : ""}</p>
+      <div role="radiogroup" aria-label={t("Body camera")} className="space-y-2.5">
         {options.map(([v, title, text]) => (
-          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={cx("tap flex w-full items-center gap-4 rounded-[1.8rem] p-5 text-left", value === v ? "bg-pick text-white" : "glass text-fg")}>
+          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={cx("tap flex w-full items-center gap-4 rounded-[1.8rem] p-5 text-start", value === v ? "bg-pick text-white" : "glass text-fg")}>
             <span className={cx("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full", value === v ? "bg-lime-500 text-navy-900" : "border-2 border-fg/20 dark:border-fg/40")}>{value === v ? <AppIcon name="tick" size={17} /> : null}</span>
             <span className="flex-1"><span className="block font-display text-[19px] font-semibold">{title}</span><span className="mt-0.5 block text-[15px] leading-snug opacity-80">{text}</span></span>
           </button>
         ))}
       </div>
-      <p className="px-1 text-[14.5px] text-fg/65">You can change your mind at any time.</p>
+      <p className="px-1 text-[14.5px] text-fg/65">{t("You can change your mind at any time.")}</p>
     </div>
   );
 }
 
 function ChangeCamera({ id, first, me, wanted, repeats, live }: { id: string; first: string; me: boolean; wanted: boolean; repeats: boolean; live: boolean }) {
+  const t = useT();
   const { chooseCamera } = useActions();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
   const go = (all: boolean) => act(() => chooseCamera(id, !wanted, all), () => setOpen(false));
   return (
     <>
-      <Btn sm tone="line" onClick={() => setOpen(true)}>{wanted ? "No camera, please" : "Ask for a camera"}</Btn>
-      <Sheet open={open} close={() => setOpen(false)} title={wanted ? "No camera?" : "Would you like the visitor to wear a camera?"}>
+      <Btn sm tone="line" onClick={() => setOpen(true)}>{wanted ? t("No camera, please") : t("Ask for a camera")}</Btn>
+      <Sheet open={open} close={() => setOpen(false)} title={wanted ? t("No camera?") : t("Would you like the visitor to wear a camera?")}>
         <p className="text-[16px] leading-relaxed text-fg/75">
-          {wanted ? (live ? "We’ll ask the visitor to turn it off straight away." : "The visit will go ahead just the same.") : `It records picture and sound during the visit. ${me ? "Your visitor will still ask you" : `${first} must be happy with it too, and we’ll ask`} at the door each time.`}
+          {wanted ? (live ? t("We’ll ask the visitor to turn it off straight away.") : t("The visit will go ahead just the same.")) : `${t("It records picture and sound during the visit.")} ${me ? t("Your visitor will still ask you at the door each time.") : t("{name} must be happy with it too. We’ll ask at the door each time.", { name: first })}`}
         </p>
         <div className="mt-6 grid gap-2.5">
-          <Btn busy={busy} onClick={() => go(false)}>{repeats ? "Just this visit" : wanted ? "No camera" : "Yes, please"}</Btn>
-          {repeats ? <Btn tone="line" busy={busy} onClick={() => go(true)}>This and all regular visits</Btn> : null}
-          <Btn tone="line" className="!border-0" onClick={() => setOpen(false)}>Go back</Btn>
+          <Btn busy={busy} onClick={() => go(false)}>{repeats ? t("Just this visit") : wanted ? t("No camera") : t("Yes, please")}</Btn>
+          {repeats ? <Btn tone="line" busy={busy} onClick={() => go(true)}>{t("This and all regular visits")}</Btn> : null}
+          <Btn tone="line" className="!border-0" onClick={() => setOpen(false)}>{t("Go back")}</Btn>
         </div>
       </Sheet>
     </>
@@ -83,6 +89,7 @@ type Changing = { id: string; first: string; me: boolean; repeats: boolean; live
 
 /** What the family sees: the choice before, whether it's on during, and the times after. Never the video. */
 export function FamilyCameraCard({ c, over, office, ...v }: Changing & { c: FamilyCamera; over: boolean; office?: boolean }) {
+  const t = useT();
   const { askRecording } = useActions();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
@@ -91,44 +98,45 @@ export function FamilyCameraCard({ c, over, office, ...v }: Changing & { c: Fami
   const line = c.on
     ? null
     : !c.wanted && !over
-      ? "No camera for this visit."
+      ? t("No camera for this visit.")
       : c.said === "no"
-        ? c.spans.length ? (v.me ? "You asked for it to be turned off." : `${v.first} asked for it to be turned off.`) : v.me ? "You said no this time, so it stayed off." : `${v.first} said no this time, so it stayed off.`
-        : c.spans.length ? (over ? null : "Off for the moment.") : v.live ? "The visitor will ask before turning it on." : `The visitor will ask ${v.me ? "you" : v.first} at the door before turning it on.`;
+        ? c.spans.length ? (v.me ? t("You asked for it to be turned off.") : t("{name} asked for it to be turned off.", { name: v.first })) : v.me ? t("You said no this time, so it stayed off.") : t("{name} said no this time, so it stayed off.", { name: v.first })
+        : c.spans.length ? (over ? null : t("Off for the moment.")) : v.live ? t("The visitor will ask before turning it on.") : v.me ? t("The visitor will ask you at the door before turning it on.") : t("The visitor will ask {name} at the door before turning it on.", { name: v.first });
   return (
     <section className="glass rounded-[1.9rem] p-5">
       <div className="flex items-center gap-3.5">
         <Badge />
-        <h2 className="flex-1 text-[18.5px] font-semibold text-fg">Body camera</h2>
-        {c.on ? <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-pick px-3 text-[13px] font-semibold text-white"><span className="live-dot mx-0.5" /> On now</span> : null}
+        <h2 className="flex-1 text-[18.5px] font-semibold text-fg">{t("Body camera")}</h2>
+        {c.on ? <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-pick px-3 text-[13px] font-semibold text-white"><span className="live-dot mx-0.5" /> {t("On now")}</span> : null}
       </div>
       <div className="mt-3.5">
         <CameraTimes spans={c.spans} />
         {line ? <p className={cx("text-[15.5px] leading-snug text-fg/75", c.spans.length > 0 && "mt-1.5")}>{line}</p> : null}
-        {c.spans.length && !office ? <p className="mt-2.5 text-[14px] leading-snug text-fg/65">{c.deleted ? "The recording has been deleted." : `We don’t show the video here. The recording is due to be deleted on ${longDay(c.deleteOn!)}.`}</p> : null}
+        {c.spans.length && !office ? <p className="mt-2.5 text-[14px] leading-snug text-fg/65">{c.deleted ? t("The recording has been deleted.") : t("We don’t show the video here. The recording is due to be deleted on {day}.", { day: longDay(c.deleteOn!, t) })}</p> : null}
       </div>
-      {!office ? c.asks.map((a) => <Asked key={a.at} a={a} who="You asked" />) : null}
+      {!office ? c.asks.map((a) => <Asked key={a.at} a={a} who={t("You asked")} />) : null}
       {v.canChange || (c.spans.length && !office && !c.deleted) ? (
         <div className="mt-4 flex flex-wrap gap-2">
           {v.canChange ? <ChangeCamera id={v.id} first={v.first} me={v.me} wanted={c.wanted} repeats={v.repeats} live={c.on} /> : null}
-          {c.spans.length && !office && !c.deleted && !waiting ? <Btn sm tone="line" onClick={() => setOpen(true)}>Ask about the recording</Btn> : null}
+          {c.spans.length && !office && !c.deleted && !waiting ? <Btn sm tone="line" onClick={() => setOpen(true)}>{t("Ask about the recording")}</Btn> : null}
         </div>
       ) : null}
-      <Sheet open={open} close={() => setOpen(false)} title="Ask about the recording">
-        <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">Tell us what you’d like to know or see. Our team will reply here within a month, and usually much sooner.{v.me ? "" : ` We may need to check with ${v.first} first.`}</p>
-        <textarea aria-label="What would you like to know?" value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="For example: could I see the part around lunchtime?" className="field" />
-        <Btn className="mt-4 w-full" busy={busy} onClick={() => act(() => askRecording(v.id, note), () => { setOpen(false); setNote(""); })}>Send</Btn>
+      <Sheet open={open} close={() => setOpen(false)} title={t("Ask about the recording")}>
+        <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">{t("Tell us what you’d like to know or see. Our team will reply here within a month, and usually much sooner.")}{v.me ? "" : ` ${t("We may need to check with {name} first.", { name: v.first })}`}</p>
+        <textarea aria-label={t("What would you like to know?")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder={t("For example: could I see the part around lunchtime?")} className="field" />
+        <Btn className="mt-4 w-full" busy={busy} onClick={() => act(() => askRecording(v.id, note), () => { setOpen(false); setNote(""); })}>{t("Send")}</Btn>
       </Sheet>
     </section>
   );
 }
 
 function Asked({ a, who, children }: { a: CameraAsk; who: string; children?: ReactNode }) {
+  const t = useT();
   return (
     <div className="mt-4 rounded-[1.4rem] bg-card/75 p-4 text-[15.5px] leading-snug text-fg">
-      <p className="text-[13.5px] text-fg/60">{who}, {friendlyTime(a.at)}</p>
+      <p className="text-[13.5px] text-fg/60">{listed([who, friendlyTime(a.at, t)], t)}</p>
       <p className="mt-1 whitespace-pre-line break-words">{a.note}</p>
-      {a.reply ? <p className="mt-3 whitespace-pre-line break-words border-l-[3px] border-lime-500 pl-3">{a.reply}</p> : children ?? <p className="mt-2 text-[14px] text-fg/65">We’re looking into it.</p>}
+      {a.reply ? <p className="mt-3 whitespace-pre-line break-words border-s-[3px] border-lime-500 ps-3">{a.reply}</p> : children ?? <p className="mt-2 text-[14px] text-fg/65">{t("We’re looking into it.")}</p>}
     </div>
   );
 }
@@ -138,64 +146,66 @@ const KEEP = "ac-connect-camera";
 
 /** Asks at the door, then shows whether the camera is on. The visitor works the real camera; this only keeps the record. */
 export function StaffCamera({ id, first, here, c, cameras }: { id: string; first: string; here: boolean; c: Pick<FamilyCamera, "wanted" | "said" | "on" | "spans">; cameras: string[] }) {
+  const t = useT();
   const { cameraAnswer, cameraPause } = useActions();
   const { busy, act } = useAct();
   const [pick, setPick] = useState(false);
   const [again, setAgain] = useState(false);
-  const say = (yes: boolean, camera = "") => act(() => cameraAnswer(id, yes, camera), () => { setPick(false); setAgain(false); });
+  const answer = (yes: boolean, camera = "") => act(() => cameraAnswer(id, yes, camera), () => { setPick(false); setAgain(false); });
   const started = c.spans.length > 0;
-  const yes = () => (cameras.length === 1 ? say(true, cameras[0]) : setPick(true));
+  const yes = () => (cameras.length === 1 ? answer(true, cameras[0]) : setPick(true));
 
-  if (!here) return c.wanted ? <section className="glass flex items-center gap-3.5 rounded-[1.7rem] p-4"><Badge /><p className="flex-1 text-[15.5px] leading-snug text-fg"><strong className="font-semibold">Bring a body camera.</strong> Keep it off until you’ve asked {first} at the door.</p></section> : null;
+  if (!here) return c.wanted ? <section className="glass flex items-center gap-3.5 rounded-[1.7rem] p-4"><Badge /><p className="flex-1 text-[15.5px] leading-snug text-fg"><strong className="font-semibold">{t("Bring a body camera.")}</strong> {t("Keep it off until you’ve asked {name} at the door.", { name: first })}</p></section> : null;
 
   // The family changed their mind while it was on.
   if (!c.wanted) return c.on ? (
     <section className="rounded-[2rem] bg-alarm p-5 text-white">
-      <h2 className="text-[19px] font-semibold">Please turn the camera off now</h2>
-      <p className="mb-4 mt-1 text-[15.5px] leading-snug">The family has asked for no camera.</p>
-      <Btn tone="white" className="w-full" busy={busy} onClick={() => act(() => cameraPause(id, false))}>It’s off</Btn>
+      <h2 className="text-[19px] font-semibold">{t("Please turn the camera off now")}</h2>
+      <p className="mb-4 mt-1 text-[15.5px] leading-snug">{t("The family has asked for no camera.")}</p>
+      <Btn tone="white" className="w-full" busy={busy} onClick={() => act(() => cameraPause(id, false))}>{t("It’s off")}</Btn>
     </section>
   ) : null;
 
-  const reminder = <p className="mt-4 rounded-2xl bg-warn p-3.5 text-[15px] leading-snug text-warn-fg"><strong className="font-semibold">Turn it off</strong> for the bathroom, dressing and private calls.</p>;
+  const reminder = <p className="mt-4 rounded-2xl bg-warn p-3.5 text-[15px] leading-snug text-warn-fg">{withParts(t("[Turn it off] for the bathroom, dressing and private calls."), (words) => <strong className="font-semibold">{words}</strong>)}</p>;
 
   return (
     <section className="glass rounded-[2rem] p-5">
       <div className="flex items-center gap-3.5">
         <Badge />
-        <h2 className="flex-1 text-[18.5px] font-semibold text-fg">{c.said === null || again ? "Ask about the camera" : c.on ? "Camera on" : c.said === "no" ? "Camera stays off" : "Camera off for now"}</h2>
-        {c.on ? <span className="live-dot mr-1" /> : null}
+        <h2 className="flex-1 text-[18.5px] font-semibold text-fg">{c.said === null || again ? t("Ask about the camera") : c.on ? t("Camera on") : c.said === "no" ? t("Camera stays off") : t("Camera off for now")}</h2>
+        {c.on ? <span className="live-dot me-1" /> : null}
       </div>
       {c.said === null || again ? (
         <>
-          <p className="mt-4 rounded-[1.4rem] bg-card/75 p-4 font-display text-[20px] font-semibold leading-snug text-fg">“Are you still happy for me to wear the camera?”</p>
-          <p className="mt-2.5 px-1 text-[14.5px] leading-snug text-fg/70">It records picture and sound. If {first} isn’t sure or can’t tell you, keep it off.</p>
+          <p className="mt-4 rounded-[1.4rem] bg-card/75 p-4 font-display text-[20px] font-semibold leading-snug text-fg">{t("“Are you still happy for me to wear the camera?”")}</p>
+          <p className="mt-2.5 px-1 text-[14.5px] leading-snug text-fg/70">{t("It records picture and sound. If {name} isn’t sure or can’t tell you, keep it off.", { name: first })}</p>
           <div className="mt-4 grid gap-2.5">
-            <Btn busy={busy} icon="tick" onClick={yes}>{first} said yes, camera is on</Btn>
-            <Btn tone="line" busy={busy} onClick={() => say(false)}>{first} said no, keep it off</Btn>
+            <Btn busy={busy} icon="tick" onClick={yes}>{t("{name} said yes, camera is on", { name: first })}</Btn>
+            <Btn tone="line" busy={busy} onClick={() => answer(false)}>{t("{name} said no, keep it off", { name: first })}</Btn>
           </div>
         </>
       ) : c.said === "no" ? (
         <>
-          <p className="mt-3 text-[15.5px] leading-snug text-fg/75">{first} said no. That’s fine, carry on with the visit.</p>
-          <Btn sm tone="line" className="mt-3.5" onClick={() => setAgain(true)}>{first} changed their mind</Btn>
+          <p className="mt-3 text-[15.5px] leading-snug text-fg/75">{t("{name} said no. That’s fine, carry on with the visit.", { name: first })}</p>
+          <Btn sm tone="line" className="mt-3.5" onClick={() => setAgain(true)}>{t("{name} changed their mind", { name: first })}</Btn>
         </>
       ) : (
         <>
           <div className="mt-3"><CameraTimes spans={c.spans} /></div>
           <div className="mt-4 grid gap-2.5">
-            {c.on ? <Btn busy={busy} onClick={() => act(() => cameraPause(id, false))}>I’ve turned it off for now</Btn> : <Btn busy={busy} onClick={() => act(() => cameraPause(id, true))}>It’s back on</Btn>}
-            <Btn tone="line" busy={busy} onClick={() => say(false)}>{first} wants it off</Btn>
+            {c.on ? <Btn busy={busy} onClick={() => act(() => cameraPause(id, false))}>{t("I’ve turned it off for now")}</Btn> : <Btn busy={busy} onClick={() => act(() => cameraPause(id, true))}>{t("It’s back on")}</Btn>}
+            <Btn tone="line" busy={busy} onClick={() => answer(false)}>{t("{name} wants it off", { name: first })}</Btn>
           </div>
         </>
       )}
       {c.said !== "no" || again ? reminder : null}
-      <PickCamera open={pick} close={() => setPick(false)} cameras={cameras} busy={busy} onPick={(x) => say(true, x)} started={started} />
+      <PickCamera open={pick} close={() => setPick(false)} cameras={cameras} busy={busy} onPick={(x) => answer(true, x)} started={started} />
     </section>
   );
 }
 
 function PickCamera({ open, close, cameras, busy, onPick, started }: { open: boolean; close: () => void; cameras: string[]; busy: boolean; onPick: (camera: string) => void; started: boolean }) {
+  const t = useT();
   const [camera, setCamera] = useState(() => {
     // Visitors usually wear the same one, so this phone remembers it.
     try { return typeof window === "undefined" ? "" : localStorage.getItem(KEEP) ?? ""; } catch { return ""; }
@@ -206,10 +216,10 @@ function PickCamera({ open, close, cameras, busy, onPick, started }: { open: boo
     onPick(camera);
   };
   return (
-    <Sheet open={open} close={close} title="Which camera are you wearing?">
-      <p className="mb-4 text-[15.5px] text-fg/75">{started ? "Use the one you started with." : "Look for the name on the camera."}</p>
+    <Sheet open={open} close={close} title={t("Which camera are you wearing?")}>
+      <p className="mb-4 text-[15.5px] text-fg/75">{started ? t("Use the one you started with.") : t("Look for the name on the camera.")}</p>
       <Chips options={cameras.map((x) => ({ value: x, label: x }))} value={ok ? [camera] : []} onChange={(x) => setCamera(x[0])} />
-      <div className="mt-6"><MainButton variant="navy" icon="tick" busy={busy} disabled={!ok} onClick={go}>Camera is on</MainButton></div>
+      <div className="mt-6"><MainButton variant="navy" icon="tick" busy={busy} disabled={!ok} onClick={go}>{t("Camera is on")}</MainButton></div>
     </Sheet>
   );
 }

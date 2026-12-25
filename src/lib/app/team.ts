@@ -6,6 +6,7 @@ import { EMAIL_RE } from "../validation";
 import { blankUser, joinToken } from "./auth";
 import { newId, notices, now, people, pushes, users, visits, type AppUser, type Profile } from "./store";
 import { changeVetting, vettingOf } from "./vetting";
+import { langOf, tFor } from "./language";
 import { firstName } from "./words";
 
 /**
@@ -34,7 +35,7 @@ export async function sendInvite(u: AppUser, by: string): Promise<{ user: AppUse
   const user = { ...u, prefs: { ...u.prefs, invite } };
   await users.update(u.id, { prefs: user.prefs });
   const link = await inviteLink(user);
-  return { user, link, sent: await sendTeamInvite({ to: u.email, name: u.name, by, office: u.role === "office", link, days: INVITE_DAYS }) };
+  return { user, link, sent: await sendTeamInvite({ to: u.email, name: u.name, by, office: u.role === "office", link, days: INVITE_DAYS, t: await tFor(langOf(u)) }) };
 }
 
 export async function addTeamMember(input: { role: TeamRole; email: string; name: string; phone?: string | null; profile?: Profile; by: string }): Promise<{ user: AppUser; link: string; sent: boolean } | { error: string }> {
@@ -53,7 +54,8 @@ export async function addTeamMember(input: { role: TeamRole; email: string; name
     user = { ...old, ...set, prefs, active: true, session_version: old.session_version + 1 };
     await users.update(old.id, { ...set, prefs, active: true, session_version: user.session_version });
   } else user = await users.insert(blankUser({ email, ...set, prefs }));
-  await notices.insert({ id: newId(), user_id: user.id, title: "Welcome to the AngelCheck team", body: role === "staff" ? "Send us your details for our checks. Once the office approves you, your visits will show on your home screen." : "You can look after visits, visitors and clients here.", url: "/connect", icon: "halo", read_at: null, created_at: now() });
+  const t = await tFor(langOf(user));
+  await notices.insert({ id: newId(), user_id: user.id, title: t("Welcome to the AngelCheck team"), body: role === "staff" ? t("Send us your details for our checks. Once the office approves you, your visits will show on your home screen.") : "You can look after visits, visitors and clients here.", url: "/connect", icon: "halo", read_at: null, created_at: now() });
   return sendInvite(user, by);
 }
 
@@ -84,7 +86,7 @@ export async function cancelInvite(u: AppUser): Promise<string | null> {
   const busy = await stillBusy(u);
   if (busy) return busy;
   if (u.last_seen_at) {
-    await users.update(u.id, { role: "client", profile: {}, prefs: { push: u.prefs.push, email: u.prefs.email }, session_version: u.session_version + 1 });
+    await users.update(u.id, { role: "client", profile: {}, prefs: { push: u.prefs.push, email: u.prefs.email, lang: u.prefs.lang, shown: u.prefs.shown }, session_version: u.session_version + 1 });
     return null;
   }
   await notices.remove({ eq: { user_id: u.id } });

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/app/auth";
+import { getAppT, requireUser } from "@/lib/app/auth";
 import { series } from "@/lib/app/store";
 import { fillSeries } from "@/lib/app/visits";
 import { getPaymentLink, updatePaymentLink } from "@/lib/db";
@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Where the payment page sends people back to. Confirms the payment, then opens what they paid for. */
 export default async function Paid({ searchParams }: PageProps<"/connect/paid">) {
+  const t = await getAppT();
   const me = await requireUser();
   const sp = await searchParams;
   const id = typeof sp.session_id === "string" ? sp.session_id : "";
@@ -40,8 +41,8 @@ export default async function Paid({ searchParams }: PageProps<"/connect/paid">)
   if (paid) redirect(`${back}?paid=1`);
   return (
     <main className="cx-col flex min-h-svh items-center px-5">
-      <Empty icon="clock" title="We’re checking your payment" text="This can take a minute. We’ll email you as soon as it’s confirmed. You won’t be charged twice.">
-        <LiquidButton href={back} variant="navy">See my booking</LiquidButton>
+      <Empty icon="clock" title={t("We’re checking your payment")} text={t("This can take a minute. We’ll email you as soon as it’s confirmed. You won’t be charged twice.")}>
+        <LiquidButton href={back} variant="navy">{t("See my booking")}</LiquidButton>
       </Empty>
     </main>
   );

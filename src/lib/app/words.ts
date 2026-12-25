@@ -1,65 +1,68 @@
 // Plain-language wording and choices shared by the app's pages and its server code.
+// Words inside say() are in English here and translated where they are shown.
+
+import { inEnglish, say, type T } from "../i18n/translate";
 
 export type VisitStatus = "requested" | "confirmed" | "on_way" | "arrived" | "finished" | "no_answer" | "cancelled";
 
 /** What the family sees on the small label. */
 export const statusLabel: Record<VisitStatus, string> = {
-  requested: "Finding a visitor",
-  confirmed: "Confirmed",
-  on_way: "On the way",
-  arrived: "Happening now",
-  finished: "Finished",
-  no_answer: "No answer",
-  cancelled: "Cancelled",
+  requested: say("Finding a visitor"),
+  confirmed: say("Confirmed"),
+  on_way: say("On the way"),
+  arrived: say("Happening now"),
+  finished: say("Finished"),
+  no_answer: say("No answer"),
+  cancelled: say("Cancelled"),
 };
 
 export const liveStatuses: VisitStatus[] = ["on_way", "arrived"];
 export const openStatuses: VisitStatus[] = ["requested", "confirmed", "on_way", "arrived"];
 
 export const taskIdeas = [
-  "A chat and a cup of tea",
-  "Check all is well at home",
-  "A short walk together",
-  "Help with a phone or tablet",
-  "Read or play a game",
-  "Pick up a few shopping bits",
-  "Help to make a light meal",
-  "Water the plants",
+  say("A chat and a cup of tea"),
+  say("Check all is well at home"),
+  say("A short walk together"),
+  say("Help with a phone or tablet"),
+  say("Read or play a game"),
+  say("Pick up a few shopping bits"),
+  say("Help to make a light meal"),
+  say("Water the plants"),
 ];
 
 export const moods = [
-  { id: "great", label: "In great spirits" },
-  { id: "good", label: "Happy and well" },
-  { id: "okay", label: "Doing okay" },
-  { id: "low", label: "A little low today" },
+  { id: "great", label: say("In great spirits") },
+  { id: "good", label: say("Happy and well") },
+  { id: "okay", label: say("Doing okay") },
+  { id: "low", label: say("A little low today") },
 ] as const;
-export const moodLabel = (id: string) => moods.find((m) => m.id === id)?.label ?? "Doing okay";
+export const moodLabel = (id: string, t: T = inEnglish) => t(moods.find((m) => m.id === id)?.label ?? "Doing okay");
 
 /** What the office must record before a visitor can be approved. `badge` is what families see once it's done. */
 export const vetChecks = [
-  { key: "identity", title: "Identity", badge: "ID checked", ask: "What did you look at?", ways: ["Passport", "Driving licence", "Other photo ID"], dated: "When did you see it?", confirm: "I’ve held the original, and the photo is them.", help: "Compare the original with the person in front of you. The photo they sent only helps you get ready." },
+  { key: "identity", title: "Identity", badge: say("ID checked"), ask: "What did you look at?", ways: ["Passport", "Driving licence", "Other photo ID"], dated: "When did you see it?", confirm: "I’ve held the original, and the photo is them.", help: "Compare the original with the person in front of you. The photo they sent only helps you get ready." },
   { key: "work", title: "Right to work in the UK", badge: "", ask: "How did you check?", ways: ["Share code on GOV.UK", "Original documents", "Digital identity service"], dated: "When did you check?", confirm: "I did this check myself and kept a dated copy.", help: "Do this for everyone, before their first visit. A photo or scan of a document doesn’t count. Keep the copy while they’re with you and for 2 years after." },
-  { key: "dbs", title: "DBS", badge: "DBS checked", ask: "Which level is it?", ways: ["Basic", "Standard", "Enhanced", "Enhanced with adults’ barred list"], dated: "Date on the certificate", confirm: "I’ve seen the original certificate and it’s suitable for this work.", help: "Look at the original paper certificate, not a copy. There’s no need to keep a copy here." },
-  { key: "references", title: "References", badge: "References checked", ask: "How did they reply?", ways: ["By phone", "In writing", "Both"], dated: "When did you hear from the second one?", confirm: "I’ve heard from both referees and I’m happy with what they said.", help: "Check each referee is who they say they are." },
-  { key: "training", title: "Safeguarding training", badge: "Safeguarding trained", ask: "How did they do it?", ways: ["With us", "Certificate from elsewhere"], dated: "When did they finish?", confirm: "I’ve seen proof they finished it.", help: "They should know how to spot a worry and who to tell." },
+  { key: "dbs", title: "DBS", badge: say("DBS checked"), ask: "Which level is it?", ways: ["Basic", "Standard", "Enhanced", "Enhanced with adults’ barred list"], dated: "Date on the certificate", confirm: "I’ve seen the original certificate and it’s suitable for this work.", help: "Look at the original paper certificate, not a copy. There’s no need to keep a copy here." },
+  { key: "references", title: "References", badge: say("References checked"), ask: "How did they reply?", ways: ["By phone", "In writing", "Both"], dated: "When did you hear from the second one?", confirm: "I’ve heard from both referees and I’m happy with what they said.", help: "Check each referee is who they say they are." },
+  { key: "training", title: "Safeguarding training", badge: say("Safeguarding trained"), ask: "How did they do it?", ways: ["With us", "Certificate from elsewhere"], dated: "When did they finish?", confirm: "I’ve seen proof they finished it.", help: "They should know how to spot a worry and who to tell." },
 ] as const;
 export type VetKey = (typeof vetChecks)[number]["key"];
 /** Extra training the office can tick by hand. */
-export const extraChecks = ["First aid trained", "Dementia aware"];
+export const extraChecks = [say("First aid trained"), say("Dementia aware")];
 
 export const workRoutes = [
-  { value: "passport", label: "I have a British or Irish passport" },
-  { value: "share", label: "I have a share code" },
-  { value: "other", label: "I have other documents" },
+  { value: "passport", label: say("I have a British or Irish passport") },
+  { value: "share", label: say("I have a share code") },
+  { value: "other", label: say("I have other documents") },
 ];
 export const dbsAnswers = [
-  { value: "have", label: "I have a certificate" },
-  { value: "service", label: "I’m on the Update Service" },
-  { value: "need", label: "I need one" },
+  { value: "have", label: say("I have a certificate") },
+  { value: "service", label: say("I’m on the Update Service") },
+  { value: "need", label: say("I need one") },
 ];
 export const labelOf = (list: { value: string; label: string }[], value = "") => list.find((x) => x.value === value)?.label ?? "";
 
-export const relationships = ["Mum", "Dad", "Grandparent", "Partner", "Brother or sister", "Son or daughter (18+)", "Friend", "Neighbour", "Me"];
+export const relationships = [say("Mum"), say("Dad"), say("Grandparent"), say("Partner"), say("Brother or sister"), say("Son or daughter (18+)"), say("Friend"), say("Neighbour"), say("Me")];
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || "";
 export const initials = (name: string) =>
@@ -70,7 +73,14 @@ export const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join("");
 
-export const minutesLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : m % 60 === 0 ? `${m / 60} hours` : `${Math.floor(m / 60)} hr ${m % 60} min`);
+export function minutesLabel(m: number, t: T = inEnglish) {
+  if (m < 60) return t("{n} minutes", { n: m });
+  if (m === 60) return t("1 hour");
+  return m % 60 === 0 ? t("{n} hours", { n: m / 60 }) : t("{h} hr {m} min", { h: Math.floor(m / 60), m: m % 60 });
+}
+
+/** Private photos are only given to people who are signed in. */
+export const photoUrl = (name: string) => `/connect/photo/${name}`;
 
 /** Photo behind a visit card when the person has no photo of their own. Never a portrait, which could pass for them. */
 const covers = ["/images/regular-wellbeing-check.jpg", "/images/friends-laughing-together.jpg", "/images/neighbourhood-walk.jpg", "/images/independent-living-support.jpg", "/images/international-family-reassurance.jpg"];

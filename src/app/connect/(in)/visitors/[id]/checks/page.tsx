@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppIcon } from "@/components/app/AppIcon";
-import { Fact, Heading, photoUrl, Top } from "@/components/app/kit";
+import { Fact, Heading, Top } from "@/components/app/kit";
 import { CheckCard, Decide } from "@/components/app/Vetting";
 import { requireUser } from "@/lib/app/auth";
 import { users } from "@/lib/app/store";
 import { dayKey, friendlyTime, longDay } from "@/lib/app/time";
 import { missingChecks, vetLabel, vetState, vettingOf } from "@/lib/app/vetting";
-import { dbsAnswers, firstName, labelOf, vetChecks, workRoutes } from "@/lib/app/words";
+import { dbsAnswers, firstName, labelOf, photoUrl, vetChecks, workRoutes } from "@/lib/app/words";
 
 export const metadata: Metadata = { title: "Checks" };
 

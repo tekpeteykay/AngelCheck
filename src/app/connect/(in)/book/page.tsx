@@ -1,7 +1,6 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BookFlow, type Offer } from "@/components/app/BookFlow";
-import { requireUser } from "@/lib/app/auth";
+import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { cameraSettings } from "@/lib/app/store";
 import { mini, peopleFor, planMinutes, planRhythm, planSpec, plansOf, visitorsOf } from "@/lib/app/visits";
 import { isBookable, simulationAllowed } from "@/lib/checkout";
@@ -10,10 +9,12 @@ import { checkVisitPostcode } from "@/lib/coverage";
 import { countFoundingCustomers, getPlans } from "@/lib/db";
 import { FOUNDING_CUSTOMER_LIMIT, FOUNDING_OFFER_MONTHS } from "@/lib/pricing";
 import { stripe } from "@/lib/stripe";
+import { say } from "@/lib/i18n/translate";
 
-export const metadata: Metadata = { title: "Book a visit" };
+export const generateMetadata = () => titled(say("Book a visit"));
 
 export default async function Book({ searchParams }: PageProps<"/connect/book">) {
+  const t = await getAppT();
   const me = await requireUser("client", "office");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
@@ -29,9 +30,9 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
     return [{
       id: p.id,
       kind: p.kind,
-      name: p.name,
-      summary: p.summary,
-      allowance: p.allowance,
+      name: t(p.name),
+      summary: t(p.summary),
+      allowance: t(p.allowance),
       minutes: planMinutes(p),
       price: early && p.introPence ? p.introPence : p.standardPence,
       after: early && p.introPence && p.kind !== "one-off" ? { price: p.standardPence, months: FOUNDING_OFFER_MONTHS } : null,
@@ -48,7 +49,7 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
       camera={filming.on}
       people={list.map((p) => ({ ...mini(p), me: me.role === "client" && p.relationship === "Me" && p.owner_id === me.id, address: [p.address_line, p.town, p.postcode].filter(Boolean).join(", "), town: p.town, cover: checkVisitPostcode(p.postcode, areas).status }))}
       offers={offers}
-      plans={mine.filter((p) => p.status === "paid" && p.left > 0).map((p) => ({ token: p.token, name: p.name, minutes: p.minutes, left: p.left, total: p.total }))}
+      plans={mine.filter((p) => p.status === "paid" && p.left > 0).map((p) => ({ token: p.token, name: t(p.name), minutes: p.minutes, left: p.left, total: p.total }))}
       visitors={met.filter((u) => u.active).slice(0, 6).map(mini)}
       start={{ who: one("who"), day: one("day"), staff: one("staff") }}
       pay={stripe() ? "now" : simulationAllowed() ? "test" : "later"}

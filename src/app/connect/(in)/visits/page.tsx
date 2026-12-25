@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
 import { nowMs } from "@/lib/app/time";
 import { Empty, Heading, Top, VisitRow } from "@/components/app/kit";
 import { WeekStrip } from "@/components/app/WeekStrip";
 import { LiquidButton } from "@/components/LiquidButton";
-import { requireUser } from "@/lib/app/auth";
+import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { fillFor, viewVisits, visitsFor } from "@/lib/app/visits";
+import { say } from "@/lib/i18n/translate";
 
-export const metadata: Metadata = { title: "Visits" };
+export const generateMetadata = () => titled(say("Visits"));
 
 export default async function Visits() {
+  const t = await getAppT();
   const me = await requireUser();
   if (me.role === "client") await fillFor(me);
   const day = 86400_000;
@@ -20,28 +21,28 @@ export default async function Visits() {
   const inWeek = all.filter((v) => v.status !== "cancelled");
   return (
     <main className="cx-page">
-      <Top title={me.role === "staff" ? "Your diary" : "Visits"} right={me.role === "client" || me.role === "office" ? <LiquidButton href="/connect/book" size="sm" variant="navy" icon="plus">Book</LiquidButton> : null} />
+      <Top title={me.role === "staff" ? t("Your diary") : t("Visits")} right={me.role === "client" || me.role === "office" ? <LiquidButton href="/connect/book" size="sm" variant="navy" icon="plus">{t("Book")}</LiquidButton> : null} />
       {all.length ? (
         <div className="cx-in space-y-7">
-          <WeekStrip visits={inWeek.map((v) => ({ id: v.id, at: v.starts_at }))} empty="Nothing on this day." bookLink={me.role === "client"}>
+          <WeekStrip visits={inWeek.map((v) => ({ id: v.id, at: v.starts_at }))} empty={t("Nothing on this day.")} bookLink={me.role === "client"}>
             {inWeek.map((v) => <VisitRow key={v.id} v={v} show={show} />)}
           </WeekStrip>
           {ahead.length ? (
             <section>
-              <Heading>Coming up</Heading>
+              <Heading>{t("Coming up")}</Heading>
               <div className="tray space-y-2">{ahead.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
             </section>
           ) : null}
           {past.length ? (
             <section>
-              <Heading>Past visits</Heading>
+              <Heading>{t("Past visits")}</Heading>
               <div className="tray space-y-2">{past.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
             </section>
           ) : null}
         </div>
       ) : (
-        <Empty icon="diary" title="No visits yet" text={me.role === "staff" ? "Visits that are yours will show here. You can also offer to take one." : "Book the first one. It takes about a minute."}>
-          {me.role === "staff" ? <LiquidButton href="/connect/available">See available visits</LiquidButton> : <LiquidButton href="/connect/book">Book a visit</LiquidButton>}
+        <Empty icon="diary" title={t("No visits yet")} text={me.role === "staff" ? t("Visits that are yours will show here. You can also offer to take one.") : t("Book the first one. It takes about a minute.")}>
+          {me.role === "staff" ? <LiquidButton href="/connect/available">{t("See available visits")}</LiquidButton> : <LiquidButton href="/connect/book">{t("Book a visit")}</LiquidButton>}
         </Empty>
       )}
     </main>

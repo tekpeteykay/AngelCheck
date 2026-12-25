@@ -3,7 +3,9 @@ import crypto from "crypto";
 import { after } from "next/server";
 import * as webpush from "web-push";
 import { sendAppEmail, sendAppTeamEmail } from "../email";
+import type { T } from "../i18n/translate";
 import { siteUrl } from "../stripe";
+import { langOf, tFor } from "./language";
 import { appKeys, newId, notices, now, pushes, users, type AppUser } from "./store";
 
 /**
@@ -27,25 +29,33 @@ export type Note = {
 
 export const pushId = (endpoint: string) => crypto.createHash("sha256").update(endpoint).digest("hex");
 
-/** Sends to everyone listed. Returns once the notices are saved; pop-ups and emails go out after the page has answered. */
-export async function notify(to: (string | null | undefined)[], note: Note) {
+/**
+ * Sends to everyone listed, each in their own language: `note` is given a `t` for the person it is going to.
+ * Returns once the notices are saved; pop-ups and emails go out after the page has answered.
+ */
+export async function notify(to: (string | null | undefined)[], note: (t: T) => Note) {
   const ids = [...new Set(to.filter((x): x is string => !!x))];
   if (!ids.length) return;
   try {
-    const list = (await users.list({ in: { id: ids } })).filter((u) => u.active);
-    await Promise.all(list.map((u) => notices.insert({ id: newId(), user_id: u.id, title: note.title, body: note.body, url: note.url, icon: note.icon ?? "bell", read_at: null, created_at: now() })));
-    after(() => Promise.all(list.map((u) => deliver(u, note))));
+    const list = await Promise.all(
+      (await users.list({ in: { id: ids } })).filter((u) => u.active).map(async (u) => {
+        const t = await tFor(langOf(u));
+        return { u, t, n: note(t) };
+      }),
+    );
+    await Promise.all(list.map(({ u, n }) => notices.insert({ id: newId(), user_id: u.id, title: n.title, body: n.body, url: n.url, icon: n.icon ?? "bell", read_at: null, created_at: now() })));
+    after(() => Promise.all(list.map(({ u, t, n }) => deliver(u, n, t))));
   } catch (e) {
     console.error("[connect] notify failed", e); // a visit must never fail because a message about it did
   }
 }
 
-async function deliver(u: AppUser, note: Note) {
+async function deliver(u: AppUser, note: Note, t: T) {
   try {
     const popped = u.prefs.push === false ? 0 : await push(u.id, note);
     const mode = note.email ?? "no";
     if (u.prefs.email === false || mode === "no" || (mode === "quiet" && popped)) return;
-    await sendAppEmail({ to: u.email, name: u.name, title: note.title, text: note.body, url: `${siteUrl()}${note.url}`, button: note.button ?? "Open AngelCheck Connect" });
+    await sendAppEmail({ to: u.email, name: u.name, title: note.title, text: note.body, url: `${siteUrl()}${note.url}`, button: note.button ?? t("Open AngelCheck Connect"), t });
   } catch (e) {
     console.error("[connect] delivery failed", e);
   }
@@ -84,6 +94,6 @@ const canWait = (startsAt?: string) => !!process.env.CRON_SECRET && (!startsAt |
 /** Tells the office. Emails go once to the team addresses set in the website admin, not to each login. */
 export async function notifyOffice(note: Omit<Note, "email"> & { email?: "yes" | "no" | "daily"; /** The visit it is about, so news of one in the next two days isn't held back. */ visitAt?: string }) {
   const office = await users.list({ eq: { role: "office", active: true } });
-  await notify(office.map((u) => u.id), { ...note, email: "no" });
+  await notify(office.map((u) => u.id), () => ({ ...note, email: "no" }));
   if (note.email === "yes" || (note.email === "daily" && !canWait(note.visitAt))) after(() => sendAppTeamEmail({ title: note.title, text: note.body, url: `${siteUrl()}${note.url}` }));
 }

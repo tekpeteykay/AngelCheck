@@ -49,8 +49,9 @@ async function remind() {
     if (!person) continue;
     const url = `/connect/visits/${v.id}`;
     const time = clock(v.starts_at);
-    await notify(await followers(person), { title: `${firstName(person.name)} has a visit tomorrow`, body: `${staff ? firstName(staff.name) : "Your visitor"} is coming at ${time}.`, url, icon: "diary", email: "quiet", button: "See the visit" });
-    await notify([staff?.id], { title: "You have a visit tomorrow", body: `${firstName(person.name)} at ${time}.`, url, icon: "diary", email: "quiet", button: "See the visit" });
+    const who = firstName(person.name);
+    await notify(await followers(person), (t) => ({ title: t("{name} has a visit tomorrow", { name: who }), body: staff ? t("{name} is coming at {time}.", { name: firstName(staff.name), time }) : t("Your visitor is coming at {time}.", { time }), url, icon: "diary", email: "quiet", button: t("See the visit") }));
+    await notify([staff?.id], (t) => ({ title: t("You have a visit tomorrow"), body: t("{name} at {time}.", { name: who, time }), url, icon: "diary", email: "quiet", button: t("See the visit") }));
     sent++;
   }
   return sent;

@@ -7,27 +7,30 @@ import { LiquidButton } from "../LiquidButton";
 import { cx } from "../ui";
 import { installed, useOnPhone } from "./useInstall";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { useLang, useT } from "../Language";
+import { say } from "@/lib/i18n/translate";
+import { dateLocale, localePath } from "@/lib/i18n/config";
 
 // ---------- short messages at the top of the screen ----------
 const ToastCtx = createContext<(text: string, bad?: boolean) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 export function Toasts({ children }: { children: ReactNode }) {
-  const [t, setT] = useState<{ text: string; bad?: boolean; id: number } | null>(null);
+  const [now, setNow] = useState<{ text: string; bad?: boolean; id: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = useCallback((text: string, bad?: boolean) => {
     clearTimeout(timer.current);
-    setT({ text, bad, id: Date.now() });
-    timer.current = setTimeout(() => setT(null), bad ? 6000 : 3200);
+    setNow({ text, bad, id: Date.now() });
+    timer.current = setTimeout(() => setNow(null), bad ? 6000 : 3200);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[80] flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-        {t ? (
-          <p key={t.id} className={cx("cx-shade flex max-w-[26rem] items-center gap-2.5 rounded-[1.4rem] px-4 py-3 text-[15px] font-medium shadow-xl", t.bad ? "bg-alarm text-white" : "bg-navy-900 text-white dark:bg-pick")}>
-            <AppIcon name={t.bad ? "alert" : "tick"} size={19} className={cx("shrink-0", !t.bad && "text-lime-400")} />
-            {t.text}
+        {now ? (
+          <p key={now.id} className={cx("cx-shade flex max-w-[26rem] items-center gap-2.5 rounded-[1.4rem] px-4 py-3 text-[15px] font-medium shadow-xl", now.bad ? "bg-alarm text-white" : "bg-navy-900 text-white dark:bg-pick")}>
+            <AppIcon name={now.bad ? "alert" : "tick"} size={19} className={cx("shrink-0", !now.bad && "text-lime-400")} />
+            {now.text}
           </p>
         ) : null}
       </div>
@@ -37,6 +40,7 @@ export function Toasts({ children }: { children: ReactNode }) {
 
 /** Runs one of the app's actions: shows what went wrong, or moves on to where it says. */
 export function useAct() {
+  const t = useT();
   const [busy, start] = useTransition();
   const router = useRouter();
   const toast = useToast();
@@ -49,16 +53,16 @@ export function useAct() {
         } catch (e) {
           // Moving to another page also arrives here, and must carry on.
           if (typeof (e as { digest?: string })?.digest === "string" && (e as { digest: string }).digest.startsWith("NEXT_")) throw e;
-          r = { ok: false, error: navigator.onLine ? "Something went wrong. Please try again." : "You’re offline. Please try again when you have signal." };
+          r = { ok: false, error: navigator.onLine ? say("Something went wrong. Please try again.") : say("You’re offline. Please try again when you have signal.") };
         }
-        if (!r.ok) return toast(r.error, true);
-        if (r.message) toast(r.message);
+        if (!r.ok) return toast(t(r.error, r.vars), true);
+        if (r.message) toast(t(r.message, r.vars));
         done?.();
         if (r.go?.startsWith("http")) window.location.assign(r.go);
         else if (r.go) router.push(r.go);
         else router.refresh();
       }),
-    [router, toast],
+    [router, toast, t],
   );
   return { busy, act };
 }
@@ -86,6 +90,7 @@ export function MainButton({ busy, children, ...rest }: { busy?: boolean; childr
 
 /** A button for one action, with an optional "are you sure?" first. */
 export function ActionButton({ run, sure, children, ...rest }: { run: () => Promise<Result>; sure?: { title: string; text: string; yes: string }; children: ReactNode } & Parameters<typeof Btn>[0]) {
+  const t = useT();
   const { busy, act } = useAct();
   const [ask, setAsk] = useState(false);
   return (
@@ -98,7 +103,7 @@ export function ActionButton({ run, sure, children, ...rest }: { run: () => Prom
           <p className="text-[16px] leading-relaxed text-fg/75">{sure.text}</p>
           <div className="mt-6 grid gap-2.5">
             <Btn tone="red" busy={busy} onClick={() => act(run, () => setAsk(false))}>{sure.yes}</Btn>
-            <Btn tone="line" onClick={() => setAsk(false)}>Go back</Btn>
+            <Btn tone="line" onClick={() => setAsk(false)}>{t("Go back")}</Btn>
           </div>
         </Sheet>
       ) : null}
@@ -108,6 +113,7 @@ export function ActionButton({ run, sure, children, ...rest }: { run: () => Prom
 
 /** A panel that slides up from the bottom of the screen. */
 export function Sheet({ open, close, title, children }: { open: boolean; close: () => void; title: string; children: ReactNode }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -123,7 +129,7 @@ export function Sheet({ open, close, title, children }: { open: boolean; close: 
           <span className="mx-auto block h-1.5 w-11 rounded-full bg-fg/15 dark:bg-fg/35" />
           <div className="mb-4 mt-4 flex items-start justify-between gap-4">
             <h2 className="text-[23px] font-semibold leading-tight text-fg">{title}</h2>
-            <button type="button" onClick={close} aria-label="Close" className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fg/[0.07] text-fg">
+            <button type="button" onClick={close} aria-label={t("Close")} className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fg/[0.07] text-fg">
               <AppIcon name="close" size={19} />
             </button>
           </div>
@@ -189,7 +195,7 @@ export function FormChips({ initial, ...rest }: Omit<Parameters<typeof Chips>[0]
 export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx("relative h-8 w-[3.4rem] shrink-0 rounded-full transition-colors", on ? "bg-lime-500" : "bg-fg/20 dark:bg-fg/35")}>
-      <span className={cx("absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform", on && "translate-x-[1.4rem] dark:bg-navy-900")} />
+      <span className={cx("absolute start-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform", on && "translate-x-[1.4rem] rtl:-translate-x-[1.4rem] dark:bg-navy-900")} />
     </button>
   );
 }
@@ -211,15 +217,16 @@ export async function shrink(file: File, max = 1280): Promise<Blob | null> {
 }
 
 export function PhotoButton({ save, children }: { save: (f: FormData) => Promise<Result>; children: ReactNode }) {
+  const t = useT();
   const { busy, act } = useAct();
   return (
     <label className="tap relative inline-block cursor-pointer">
       {children}
-      <span className="absolute -bottom-1 -right-1 inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-lime-500 text-navy-900">{busy ? <Spinner /> : <AppIcon name="camera" size={17} />}</span>
+      <span className="absolute -bottom-1 -end-1 inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-lime-500 text-navy-900">{busy ? <Spinner /> : <AppIcon name="camera" size={17} />}</span>
       <input
         type="file"
         accept="image/*"
-        aria-label="Change photo"
+        aria-label={t("Change photo")}
         className="sr-only"
         onChange={async (e) => {
           const file = e.target.files?.[0];
@@ -227,7 +234,7 @@ export function PhotoButton({ save, children }: { save: (f: FormData) => Promise
           if (!file) return;
           act(async () => {
             const small = await shrink(file, 900);
-            if (!small) return { ok: false, error: "We couldn’t open that photo. Please try another one." };
+            if (!small) return { ok: false, error: say("We couldn’t open that photo. Please try another one.") };
             const f = new FormData();
             f.set("photo", small, "photo.jpg");
             return save(f);
@@ -256,18 +263,20 @@ export function Live({ every = 15 }: { every?: number }) {
 
 /** "That’s 06:00 where you are", for families in another time zone. */
 export function YourTime({ at }: { at: string }) {
+  const t = useT();
   const text = useOnPhone(() => {
-    const f = (timeZone?: string) => new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(at));
-    return f() === f("Europe/London") ? "" : f().replace(",", "");
+    const f = (timeZone?: string) => new Intl.DateTimeFormat(dateLocale(t.lang), { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(at));
+    return f() === f("Europe/London") ? "" : f().replace(/[,،]/, "");
   }, "");
-  return text ? <span className="block text-[13.5px] opacity-75">UK time. That’s {text} where you are.</span> : null;
+  return text ? <span className="block text-[13.5px] opacity-75">{t("UK time. That’s {time} where you are.", { time: text })}</span> : null;
 }
 
 /**
  * A link to the website or another site. It must never open inside the installed app, so from there it is
  * handed to the phone's own browser: Android through an "intent" address, iPhone through Safari's.
  */
-export function Outside({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+export function Outside({ href: page, className, children }: { href: string; className?: string; children: ReactNode }) {
+  const href = localePath(page, useLang());
   return (
     <a
       href={href}

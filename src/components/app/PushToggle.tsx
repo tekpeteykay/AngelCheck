@@ -7,6 +7,7 @@ import { Btn, Sheet, Switch, useToast } from "./client";
 import { clearDraft } from "../forms/draft";
 import { StepsFor } from "./Install";
 import { installed, useOnPhone, whichPhone, type Phone } from "./useInstall";
+import { useT } from "../Language";
 
 const bytes = (b64: string) => Uint8Array.from(atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
@@ -27,6 +28,7 @@ function usePush(publicKey: string) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const t = useT();
   useEffect(() => {
     let live = true;
     (async () => {
@@ -46,12 +48,12 @@ function usePush(publicKey: string) {
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) }));
       const r = await savePush(JSON.parse(JSON.stringify(sub)));
-      if (!r.ok) return toast(r.error, true);
+      if (!r.ok) return toast(t(r.error, r.vars), true);
       setState("on");
-      toast("Notifications are on");
+      toast(t("Notifications are on"));
     } catch (e) {
       console.warn("[connect] push", e);
-      toast("We couldn’t switch on notifications. Please try again.", true);
+      toast(t("We couldn’t switch on notifications. Please try again."), true);
     } finally {
       setBusy(false);
     }
@@ -72,6 +74,7 @@ const hidden = () => { try { return !!localStorage.getItem(LATER); } catch { ret
 
 /** A gentle card until notifications are switched on. With `title`, "Not now" puts it away for good; the switch stays under You. */
 export function PushCard({ publicKey, text, title }: { publicKey: string; text: string; title?: string }) {
+  const t = useT();
   const { state, busy, turnOn } = usePush(publicKey);
   const phone = useOnPhone<Phone>(whichPhone, "android");
   const [steps, setSteps] = useState(false);
@@ -84,8 +87,8 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
     try { localStorage.setItem(LATER, "1"); } catch {}
   };
   const how = (
-    <Sheet open={steps} close={() => setSteps(false)} title="First, add the app to your phone">
-      <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.</p>
+    <Sheet open={steps} close={() => setSteps(false)} title={t("First, add the app to your phone")}>
+      <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">{t("iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.")}</p>
       <StepsFor phone={phone} />
     </Sheet>
   );
@@ -96,7 +99,7 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
           <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="bell" size={22} /></span>
           <div className="min-w-0 flex-1"><h2 className="text-[18px] font-semibold leading-tight text-fg">{title}</h2><p className="mt-1 text-[14.5px] leading-snug text-fg/70">{text}</p></div>
         </div>
-        <div className="mt-4 flex gap-2.5"><Btn sm tone="navy" className="flex-1" busy={busy} onClick={start}>Turn on</Btn><Btn sm tone="line" className="flex-1" onClick={notNow}>Not now</Btn></div>
+        <div className="mt-4 flex gap-2.5"><Btn sm tone="navy" className="flex-1" busy={busy} onClick={start}>{t("Turn on")}</Btn><Btn sm tone="line" className="flex-1" onClick={notNow}>{t("Not now")}</Btn></div>
         {how}
       </section>
     );
@@ -104,35 +107,37 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
     <div className="glass flex items-center gap-3.5 rounded-[1.8rem] p-3.5">
       <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="bell" size={22} /></span>
       <p className="min-w-0 flex-1 text-[14.5px] leading-snug text-fg">{text}</p>
-      <Btn sm tone="navy" busy={busy} onClick={start}>Turn on</Btn>
+      <Btn sm tone="navy" busy={busy} onClick={start}>{t("Turn on")}</Btn>
       {how}
     </div>
   );
 }
 
 export function PushSwitch({ publicKey }: { publicKey: string }) {
+  const t = useT();
   const { state, busy, turnOn, turnOff } = usePush(publicKey);
   const words: Record<State, string> = {
-    loading: "Checking…",
-    on: "On for this phone",
-    off: "Off for this phone",
-    blocked: "Blocked. Allow notifications for AngelCheck in your phone’s settings.",
-    install: "Add the app to your Home Screen first",
-    none: "This browser can’t show notifications",
+    loading: t("Checking…"),
+    on: t("On for this phone"),
+    off: t("Off for this phone"),
+    blocked: t("Blocked. Allow notifications for AngelCheck in your phone’s settings."),
+    install: t("Add the app to your Home Screen first"),
+    none: t("This browser can’t show notifications"),
   };
   return (
     <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="bell" size={21} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[16px] font-semibold text-fg">Phone notifications</span>
+        <span className="block font-display text-[16px] font-semibold text-fg">{t("Phone notifications")}</span>
         <span className="block text-[14px] leading-snug text-fg/65">{words[state]}</span>
       </span>
-      {state === "on" || state === "off" ? <Switch on={state === "on"} label="Phone notifications" onChange={(on) => { if (!busy) void (on ? turnOn() : turnOff()); }} /> : null}
+      {state === "on" || state === "off" ? <Switch on={state === "on"} label={t("Phone notifications")} onChange={(on) => { if (!busy) void (on ? turnOn() : turnOff()); }} /> : null}
     </div>
   );
 }
 
 export function SignOutButton() {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <Btn
@@ -147,7 +152,7 @@ export function SignOutButton() {
         await signOut(sub?.endpoint);
       }}
     >
-      Sign out
+      {t("Sign out")}
     </Btn>
   );
 }
