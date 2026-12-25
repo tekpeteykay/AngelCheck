@@ -2,20 +2,23 @@ import Link from "next/link";
 import { LiquidButton } from "@/components/LiquidButton";
 import { bringFromWebsite, fillFor, peopleFor, plansOf, viewVisits, visitsFor, type VisitView } from "@/lib/app/visits";
 import { appKeys, series, type AppUser } from "@/lib/app/store";
-import { clock, friendlyDay, longDay, nowMs } from "@/lib/app/time";
-import { coversFor, dealCovers, firstName, liveStatuses, moodLabel } from "@/lib/app/words";
+import { clock, friendlyDay, friendlyTime, longDay, nowMs } from "@/lib/app/time";
+import { coversFor, dealCovers, firstName, liveStatuses, moodLabel, photoUrl } from "@/lib/app/words";
 import { getPaymentLink } from "@/lib/db";
 import { AppIcon } from "./AppIcon";
 import { Carousel } from "./Carousel";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
 import { CarryOn } from "./CarryOn";
-import { Avatar, Heading, Status, StepBars, VisitRow, photoUrl } from "./kit";
+import { Avatar, Heading, Status, StepBars, VisitRow } from "./kit";
 import { PushCard } from "./PushToggle";
 import { CoverSlides, GlowSlides } from "./Slides";
 import { WeekStrip } from "./WeekStrip";
+import { getAppT } from "@/lib/app/auth";
+import { inside, listed } from "@/lib/i18n/translate";
 
 export async function ClientHome({ me }: { me: AppUser }) {
+  const t = await getAppT();
   await bringFromWebsite(me);
   await fillFor(me);
   const day = 86400_000;
@@ -30,20 +33,20 @@ export async function ClientHome({ me }: { me: AppUser }) {
   if (!list.length)
     return (
       <main className="cx-page">
-        <HomeTop me={me} line="Let’s get you started" />
+        <HomeTop me={me} line={t("Let’s get you started")} />
         <div className="cx-in space-y-5">
           <CarryOn userId={me.id} />
           <div className="glow">
             <GlowSlides photos={coversFor([], 1)} />
             <div className="melt flex min-h-[27rem] flex-col justify-end p-6" style={{ "--melt": "34%" } as React.CSSProperties}>
               <CoverSlides photos={coversFor([], 1)} priority />
-              <h2 className="text-[30px] font-semibold leading-[1.12]">Who would you like us to visit?</h2>
-              <p className="mt-2 text-[16px] leading-relaxed text-white/85">Tell us a little about them. Then choose a day, and we’ll find the right person to pop round.</p>
-              <div className="mt-5"><LiquidButton href="/connect/family/new?next=book">Add someone</LiquidButton></div>
+              <h2 className="text-[30px] font-semibold leading-[1.12]">{t("Who would you like us to visit?")}</h2>
+              <p className="mt-2 text-[16px] leading-relaxed text-white/85">{t("Tell us a little about them. Then choose a day, and we’ll find the right person to pop round.")}</p>
+              <div className="mt-5"><LiquidButton href="/connect/family/new?next=book">{t("Add someone")}</LiquidButton></div>
             </div>
           </div>
           <ol className="tray space-y-2">
-            {[["person", "Tell us about them", "What they enjoy, and how to reach them"], ["diary", "Pick a day and time", "A one-off visit, or regular ones"], ["heartCheck", "Follow along", "See when we arrive, and how it went"]].map(([icon, a, b]) => (
+            {[["person", t("Tell us about them"), t("What they enjoy, and how to reach them")], ["diary", t("Pick a day and time"), t("A one-off visit, or regular ones")], ["heartCheck", t("Follow along"), t("See when we arrive, and how it went")]].map(([icon, a, b]) => (
               <li key={a} className="leaf flex items-center gap-3.5 p-3.5">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pick text-lime-400"><AppIcon name={icon} size={21} /></span>
                 <span><span className="block font-display text-[16px] font-semibold text-fg">{a}</span><span className="block text-[14px] text-fg/65">{b}</span></span>
@@ -57,7 +60,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
   const next = soon.slice(0, 5);
   // Next to "with Margaret now", a photo of somebody else would look like today's visit, so their own stays put.
   const photos = dealCovers([...live.map((v) => ({ first: v.cover, alone: !!v.person.photo })), ...next.map((v) => ({ first: v.cover }))]);
-  const line = live[0] ? "A visit is happening now" : soon[0] ? `Next visit: ${friendlyDay(soon[0].starts_at)}, ${clock(soon[0].starts_at)}` : "No visits booked yet";
+  const line = live[0] ? t("A visit is happening now") : soon[0] ? t("Next visit: {when}", { when: inside(friendlyTime(soon[0].starts_at, t), t) }) : t("No visits booked yet");
   return (
     <main className="cx-page">
       <Live every={live.length ? 10 : 45} />
@@ -67,71 +70,71 @@ export async function ClientHome({ me }: { me: AppUser }) {
         {live.map((v, i) => <LiveCard key={v.id} v={v} photos={photos[i]} />)}
 
         {problem ? (
-          <Link href="/connect/you" className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> Your last payment didn’t go through. Tap to fix it.</Link>
+          <Link href="/connect/you" className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> {t("Your last payment didn’t go through. Tap to fix it.")}</Link>
         ) : null}
         {waiting.map(({ s }) => (
-          <Link key={s.id} href={`/connect/family/${s.person_id}`} className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> One thing left: pay for {firstName(list.find((a) => a.person.id === s.person_id)?.person.name ?? "the")}’s plan to start the visits.</Link>
+          <Link key={s.id} href={`/connect/family/${s.person_id}`} className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> {t("One thing left: pay for {name}’s plan to start the visits.", { name: firstName(list.find((a) => a.person.id === s.person_id)?.person.name ?? "") })}</Link>
         ))}
-        {all.length && list.some((a) => a.mine) ? <PushCard publicKey={keys.vapidPublic} title="Get updates on your phone" text="Know the moment a visit starts and finishes, with fewer emails." /> : null}
+        {all.length && list.some((a) => a.mine) ? <PushCard publicKey={keys.vapidPublic} title={t("Get updates on your phone")} text={t("Know the moment a visit starts and finishes, with fewer emails.")} /> : null}
 
         {soon.length ? (
           <section>
-            <Heading action={{ href: "/connect/visits", text: "See all" }}>Coming up</Heading>
-            <Carousel label="Upcoming visits">{next.map((v, i) => <SoonCard key={v.id} v={v} photos={photos[live.length + i]} small={live.length > 0} />)}</Carousel>
+            <Heading action={{ href: "/connect/visits", text: t("See all") }}>{t("Coming up")}</Heading>
+            <Carousel label={t("Upcoming visits")}>{next.map((v, i) => <SoonCard key={v.id} v={v} photos={photos[live.length + i]} small={live.length > 0} />)}</Carousel>
           </section>
         ) : !live.length ? (
           <section className="glow">
             <GlowSlides photos={coversFor([], 2)} />
             <div className="melt flex min-h-[23rem] flex-col justify-end p-6" style={{ "--melt": "36%" } as React.CSSProperties}>
               <CoverSlides photos={coversFor([], 2)} priority />
-              <h2 className="text-[27px] font-semibold leading-tight">Shall we pop round?</h2>
-              <p className="mt-1.5 text-[16px] text-white/85">Pick a day for {firstName(list[0].person.name)}. It takes about a minute.</p>
-              <div className="mt-5"><LiquidButton href="/connect/book">Book a visit</LiquidButton></div>
+              <h2 className="text-[27px] font-semibold leading-tight">{t("Shall we pop round?")}</h2>
+              <p className="mt-1.5 text-[16px] text-white/85">{t("Pick a day for {name}. It takes about a minute.", { name: firstName(list[0].person.name) })}</p>
+              <div className="mt-5"><LiquidButton href="/connect/book">{t("Book a visit")}</LiquidButton></div>
             </div>
           </section>
         ) : null}
 
         {update ? (
           <section>
-            <Heading>Latest update</Heading>
+            <Heading>{t("Latest update")}</Heading>
             <Link href={`/connect/visits/${update.id}`} className="mist-lime tap block rounded-[2rem] p-5 text-fg">
               <span className="flex items-center gap-3">
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-card/75"><AppIcon name={update.update!.mood} size={27} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-display text-[17px] font-semibold">{update.person.first}: {moodLabel(update.update!.mood).toLowerCase()}</span>
-                  <span className="block text-[14px] text-fg/70">{update.staff ? `${update.staff.first}, ` : ""}{friendlyDay(update.starts_at)}</span>
+                  <span className="block font-display text-[17px] font-semibold">{update.person.first}: {inside(moodLabel(update.update!.mood, t), t)}</span>
+                  <span className="block text-[14px] text-fg/70">{listed([update.staff?.first ?? "", friendlyDay(update.starts_at, t)], t)}</span>
                 </span>
               </span>
               {update.update!.photos[0] ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img src={photoUrl(update.update!.photos[0])} alt="" className="mt-4 h-44 w-full rounded-[1.4rem] object-cover" />
               ) : null}
-              <span className="mt-4 line-clamp-3 text-[16px] leading-relaxed">“{update.update!.note}”</span>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-[14.5px] font-semibold">{update.rating ? "Read it again" : "Read it and say thank you"} <AppIcon name="arrowRight" size={17} /></span>
+              <span dir="auto" className="mt-4 line-clamp-3 text-[16px] leading-relaxed">“{update.update!.note}”</span>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-[14.5px] font-semibold">{update.rating ? t("Read it again") : t("Read it and say thank you")} <AppIcon name="arrowRight" size={17} className="icon-directional" /></span>
             </Link>
           </section>
         ) : null}
 
         <section>
-          <Heading>Your week</Heading>
-          <WeekStrip visits={all.map((v) => ({ id: v.id, at: v.starts_at, off: v.status === "cancelled" }))} empty="Nothing on this day." bookLink>
+          <Heading>{t("Your week")}</Heading>
+          <WeekStrip visits={all.map((v) => ({ id: v.id, at: v.starts_at, off: v.status === "cancelled" }))} empty={t("Nothing on this day.")} bookLink>
             {all.filter((v) => v.status !== "cancelled").map((v) => <VisitRow key={v.id} v={v} />)}
           </WeekStrip>
         </section>
 
         <section>
-          <Heading>Your people</Heading>
+          <Heading>{t("Your people")}</Heading>
           <div className="no-scrollbar -mx-[1.15rem] flex gap-3 overflow-x-auto px-[1.15rem] pb-1">
             {list.map(({ person }) => (
               <Link key={person.id} href={`/connect/family/${person.id}`} className="glass tap flex w-[8.6rem] shrink-0 flex-col items-center rounded-[1.8rem] px-3 pb-4 pt-4 text-center">
                 <Avatar who={person} size={76} />
                 <span className="mt-3 w-full truncate font-display text-[16px] font-semibold text-fg">{firstName(person.name)}</span>
-                <span className="w-full truncate text-[13.5px] text-fg/60">{person.relationship || person.town}</span>
+                <span className="w-full truncate text-[13.5px] text-fg/60">{person.relationship ? t(person.relationship) : person.town}</span>
               </Link>
             ))}
             <Link href="/connect/family/new" className="tap flex w-[8.6rem] shrink-0 flex-col items-center justify-center rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 px-3 text-center text-fg">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-card"><AppIcon name="plus" size={22} /></span>
-              <span className="mt-2.5 text-[14.5px] font-semibold">Add someone</span>
+              <span className="mt-2.5 text-[14.5px] font-semibold">{t("Add someone")}</span>
             </Link>
           </div>
         </section>
@@ -140,8 +143,8 @@ export async function ClientHome({ me }: { me: AppUser }) {
           <section key={p.token} className="mist-navy flex items-center gap-4 rounded-[2rem] p-5">
             <Ring value={p.total - p.left} of={p.total} />
             <div className="min-w-0 flex-1">
-              <h2 className="text-[18px] font-semibold">{p.name} plan</h2>
-              <p className="mt-0.5 text-[14.5px] leading-snug text-white/80">{p.left ? `${p.left} of ${p.total} visits still to book before ${friendlyDay(p.renews)}` : `All ${p.total} visits booked until ${friendlyDay(p.renews)}`}</p>
+              <h2 className="text-[18px] font-semibold">{t("{plan} plan", { plan: p.name })}</h2>
+              <p className="mt-0.5 text-[14.5px] leading-snug text-white/80">{p.left ? t("{n} of {total} visits still to book before {day}", { n: p.left, total: p.total, day: inside(friendlyDay(p.renews, t), t) }) : t("All {n} visits booked until {day}", { n: p.total, day: inside(friendlyDay(p.renews, t), t) })}</p>
             </div>
           </section>
         ))}
@@ -165,11 +168,12 @@ function Ring({ value, of }: { value: number; of: number }) {
 }
 
 /** A visit happening right now: big photo, glass panel, and how far along it is. */
-export function LiveCard({ v, photos }: { v: VisitView; photos: string[] }) {
+export async function LiveCard({ v, photos }: { v: VisitView; photos: string[] }) {
+  const t = await getAppT();
   const here = v.status === "arrived";
-  const done = v.tasks.filter((t) => t.done_at).length;
-  const last = v.tasks.filter((t) => t.done_at).sort((a, b) => a.done_at!.localeCompare(b.done_at!)).at(-1);
-  const name = v.staff?.first ?? "Your visitor";
+  const done = v.tasks.filter((x) => x.done_at).length;
+  const last = v.tasks.filter((x) => x.done_at).sort((a, b) => a.done_at!.localeCompare(b.done_at!)).at(-1);
+  const name = v.staff?.first ?? t("Your visitor");
   return (
     <div className="glow">
       <GlowSlides photos={photos} />
@@ -180,12 +184,12 @@ export function LiveCard({ v, photos }: { v: VisitView; photos: string[] }) {
           {v.staff ? <Avatar who={v.staff} size={52} className="ring-[3px] ring-white/70" /> : null}
         </span>
         <span className="glass-clear block rounded-[1.8rem] p-5">
-          <span className="block font-display text-[25px] font-semibold leading-[1.15]">{here ? (v.person.me ? `${name} is with you now` : `${name} is with ${v.person.first} now`) : `${name} is on the way${v.person.me ? "" : ` to ${v.person.first}`}`}</span>
-          <span className="mb-4 mt-1.5 block text-[15.5px] text-white/85">{here ? (last ? `Just done: ${last.label.toLowerCase()}` : `Arrived at ${clock(v.times.arrived!)}`) : v.eta ? `About ${v.eta} minutes away` : `Due at ${clock(v.starts_at)}`}</span>
+          <span className="block font-display text-[25px] font-semibold leading-[1.15]">{here ? (v.person.me ? t("{name} is with you now", { name }) : t("{name} is with {person} now", { name, person: v.person.first })) : v.person.me ? t("{name} is on the way", { name }) : t("{name} is on the way to {person}", { name, person: v.person.first })}</span>
+          <span className="mb-4 mt-1.5 block text-[15.5px] text-white/85">{here ? (last ? t("Just done: {task}", { task: inside(t(last.label), t) }) : t("Arrived at {time}", { time: clock(v.times.arrived!) })) : v.eta ? t("About {n} minutes away", { n: v.eta }) : t("Due at {time}", { time: clock(v.starts_at) })}</span>
           <StepBars status={v.status} dark />
           <span className="mt-4 flex items-center justify-between">
-            <span className="text-[15px] font-medium">{here && v.tasks.length ? `${done} of ${v.tasks.length} things done` : "Follow the visit"}</span>
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/75"><AppIcon name="arrowRight" size={20} /></span>
+            <span className="text-[15px] font-medium">{here && v.tasks.length ? t("{n} of {total} things done", { n: done, total: v.tasks.length }) : t("Follow the visit")}</span>
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/75"><AppIcon name="arrowRight" size={20} className="icon-directional" /></span>
           </span>
         </span>
       </Link>
@@ -193,7 +197,8 @@ export function LiveCard({ v, photos }: { v: VisitView; photos: string[] }) {
   );
 }
 
-function SoonCard({ v, photos, small }: { v: VisitView; photos: string[]; small?: boolean }) {
+async function SoonCard({ v, photos, small }: { v: VisitView; photos: string[]; small?: boolean }) {
+  const t = await getAppT();
   return (
     <div className="glow">
       <GlowSlides photos={photos} />
@@ -206,8 +211,8 @@ function SoonCard({ v, photos, small }: { v: VisitView; photos: string[]; small?
             {v.staff ? <Avatar who={v.staff} size={56} className="ring-[3px] ring-white/80" /> : null}
           </span>
           <span className="font-display text-[27px] font-semibold leading-[1.12]">{v.title}</span>
-          <span className="mt-2 text-[16px] text-white/90">{longDay(v.starts_at)}, {clock(v.starts_at)}</span>
-          <span className="text-[15px] text-white/75">{v.staff ? `with ${v.staff.name}` : v.person.town}</span>
+          <span className="mt-2 text-[16px] text-white/90">{t("{day}, {time}", { day: longDay(v.starts_at, t), time: clock(v.starts_at) })}</span>
+          <span className="text-[15px] text-white/75">{v.staff ? t("with {name}", { name: v.staff.name }) : v.person.town}</span>
         </span>
       </Link>
     </div>

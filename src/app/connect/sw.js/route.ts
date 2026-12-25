@@ -3,7 +3,7 @@
 export const dynamic = "force-static";
 
 const script = `
-const CACHE = "ac-connect-1";
+const CACHE = "ac-connect-2";
 const OFFLINE = "/connect/offline";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, "/connect-app/icon-192.png"])).then(() => self.skipWaiting()));

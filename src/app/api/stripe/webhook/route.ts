@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import type Stripe from "stripe";
+import { langOf, tFor } from "@/lib/app/language";
+import { users } from "@/lib/app/store";
 import { fillPaid } from "@/lib/app/visits";
 import { findPaymentLink, firstTimeStripeEvent, getEnquiry, getPaymentLink, getPlan, ignoreMissingApp, logActivity, updatePaymentLink, type PaymentLink } from "@/lib/db";
 import { sendPaymentAlert, sendPaymentConfirmation, sendPaymentFailed, sourceOf } from "@/lib/email";
@@ -21,6 +23,12 @@ const billingUrl = (l: PaymentLink) => `${siteUrl()}/billing/${l.token}`;
 
 async function planName(l: PaymentLink) {
   return (await getPlan(l.plan_id))?.name ?? l.plan_id;
+}
+
+/** Someone who uses the app hears about their payment in the app's language, everyone else in English. */
+async function wordsFor(l: PaymentLink) {
+  const user = await users.first({ eq: { email: l.customer_email.toLowerCase() } }).catch(() => null);
+  return tFor(user ? langOf(user) : "en");
 }
 
 async function note(l: PaymentLink, event: string, patch: Partial<PaymentLink> = {}) {
@@ -99,7 +107,7 @@ async function handle(s: Stripe, event: Stripe.Event) {
       if (!wasPaid) {
         const updated = { ...link, ...patch };
         const plan = await planName(link);
-        await sendPaymentConfirmation(link.customer_email, link.customer_name || "", plan, patch.stripe_customer_id ? billingUrl(updated) : null);
+        await sendPaymentConfirmation(link.customer_email, link.customer_name || "", plan, patch.stripe_customer_id ? billingUrl(updated) : null, await wordsFor(link));
         await alert(link, "Payment received", [["Amount", session.amount_total != null ? gbp(session.amount_total) : null], ["Founding offer", link.founding_offer ? "Yes" : "No"]]);
       }
       return;
@@ -126,7 +134,7 @@ async function handle(s: Stripe, event: Stripe.Event) {
       const link = await linkForInvoice(inv);
       if (!link) return;
       await note(link, "Renewal payment failed", { status: "past_due" });
-      await sendPaymentFailed(link.customer_email, link.customer_name || "", await planName(link), billingUrl(link));
+      await sendPaymentFailed(link.customer_email, link.customer_name || "", await planName(link), billingUrl(link), await wordsFor(link));
       await alert(link, "Renewal payment failed", [["Amount due", gbp(inv.amount_due)], ["What happens", "Stripe retries automatically and the customer has been emailed a link to update their card."]]);
       return;
     }

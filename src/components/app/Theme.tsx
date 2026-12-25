@@ -3,6 +3,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
+import { useT } from "../Language";
+import { say } from "@/lib/i18n/translate";
 
 type Choice = "auto" | "light" | "dark";
 const KEY = "ac-theme";
@@ -70,23 +72,24 @@ function choose(c: Choice) {
 }
 
 const options: { value: Choice; label: string }[] = [
-  { value: "auto", label: "Like my phone" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+  { value: "auto", label: say("Like my phone") },
+  { value: "light", label: say("Light") },
+  { value: "dark", label: say("Dark") },
 ];
 
 /** Light, dark, or whatever the phone is set to. Remembered on this phone only. */
 export function ThemeRow() {
+  const t = useT();
   const now = useSyncExternalStore(listen, read, () => "auto" as Choice);
   return (
     <div className="leaf p-3">
       <div className="flex min-h-11 items-center gap-3.5">
         <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="moon" size={21} /></span>
-        <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">Dark mode</span><span className="block text-[14px] leading-snug text-fg/65">Easier on the eyes at night</span></span>
+        <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">{t("Dark mode")}</span><span className="block text-[14px] leading-snug text-fg/65">{t("Easier on the eyes at night")}</span></span>
       </div>
-      <div role="group" aria-label="Dark mode" className="mt-3 grid grid-cols-[1.5fr_1fr_1fr] rounded-full bg-well p-1">
+      <div role="group" aria-label={t("Dark mode")} className="mt-3 grid grid-cols-[1.5fr_1fr_1fr] rounded-full bg-well p-1">
         {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={now === o.value} onClick={() => choose(o.value)} className={cx("min-h-11 rounded-full px-2 text-[14.5px] font-semibold transition-colors", now === o.value ? "bg-pick text-white" : "text-fg/75")}>{o.label}</button>
+          <button key={o.value} type="button" aria-pressed={now === o.value} onClick={() => choose(o.value)} className={cx("min-h-11 rounded-full px-2 text-[14.5px] font-semibold transition-colors", now === o.value ? "bg-pick text-white" : "text-fg/75")}>{t(o.label)}</button>
         ))}
       </div>
     </div>

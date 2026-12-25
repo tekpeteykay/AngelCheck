@@ -8,6 +8,9 @@ import { StartHelper } from "@/components/app/PushToggle";
 import { Splash } from "@/components/app/Splash";
 import { ThemeSetup } from "@/components/app/Theme";
 import { fontClasses } from "@/lib/fonts";
+import { AppLanguage } from "@/components/app/Language";
+import { getAppLang } from "@/lib/app/auth";
+import { isRtl, language } from "@/lib/i18n/config";
 
 // iPhones show a blank white screen while an app opens unless there is a picture of exactly their size.
 // These are plain navy (public/connect-app/launch), so the opening screen follows on from them.
@@ -38,17 +41,20 @@ export const viewport: Viewport = {
   // No themeColor here: Theme.tsx sets it, because it changes with dark mode.
 };
 
-export default function ConnectLayout({ children }: LayoutProps<"/connect">) {
+export default async function ConnectLayout({ children }: LayoutProps<"/connect">) {
+  const lang = await getAppLang();
   return (
-    <html lang="en-GB" data-scroll-behavior="smooth" className={fontClasses} suppressHydrationWarning>
+    <html lang={language(lang).locale} dir={isRtl(lang) ? "rtl" : "ltr"} data-scroll-behavior="smooth" className={fontClasses} suppressHydrationWarning>
       <body className="cx">
         <ThemeSetup />
         <script dangerouslySetInnerHTML={{ __html: catchInstall }} />
         <Splash />
         <GooFilter />
         <div className="cx-mesh" aria-hidden />
-        <Toasts>{children}</Toasts>
-        <StartHelper />
+        <AppLanguage lang={lang}>
+          <Toasts>{children}</Toasts>
+          <StartHelper />
+        </AppLanguage>
       </body>
     </html>
   );

@@ -4,6 +4,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import * as webpush from "web-push";
 import { ignoreMissingApp, liveWithoutDatabase, NO_DB_MESSAGE, sb } from "../db";
+import type { Lang } from "../i18n/config";
 import type { VetKey, VisitStatus } from "./words";
 
 /**
@@ -30,6 +31,10 @@ export type AppUser = {
   photo: string | null;
   profile: Profile;
   prefs: {
+    /** The language they chose in the app. */
+    lang?: Lang;
+    /** The language their phone last showed the app in, for messages to people who never chose one. */
+    shown?: Lang;
     push?: boolean;
     email?: boolean;
     /** Runs visits in the app without a website login. Only an owner can set this, in Admin > Team. */

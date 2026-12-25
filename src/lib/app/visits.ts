@@ -3,6 +3,8 @@ import crypto from "crypto";
 import { cache } from "react";
 import { findPersonData, getPaymentLink, getPlans, type PaymentLink } from "../db";
 import type { Plan } from "../pricing";
+import { inEnglish, type T } from "../i18n/translate";
+import { getAppT } from "./auth";
 import { family, messages, newId, now, people, reads, series, users, visits, type AppUser, type Person, type Series, type Visit } from "./store";
 import { addDays, dayKey, ukTime, weekday } from "./time";
 import { isCleared } from "./vetting";
@@ -75,9 +77,12 @@ export type VisitView = {
 const mini = (u: { id: string; name: string; photo: string | null }): Mini => ({ id: u.id, name: u.name, first: firstName(u.name), photo: u.photo });
 export { mini };
 
-export const visitTitle = (minutes: number, person: Person) => {
-  const long = minutesLabel(minutes).replace(/^1 hour$/, "An hour");
-  return person.relationship === "Me" ? `${long} with a friendly face` : `${long} with ${firstName(person.name)}`;
+export const visitTitle = (minutes: number, person: Person, t: T = inEnglish) => {
+  const name = firstName(person.name);
+  const me = person.relationship === "Me";
+  if (minutes === 60) return me ? t("An hour with a friendly face") : t("An hour with {name}", { name });
+  const time = minutesLabel(minutes, t);
+  return me ? t("{time} with a friendly face", { time }) : t("{time} with {name}", { time, name });
 };
 
 export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitView[]> {
@@ -88,6 +93,7 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
     Promise.all([...new Set(list.map((v) => v.pay_token).filter((x): x is string => !!x))].map((t) => getPaymentLink(t))),
     getPlans({ includeDeleted: true }),
   ]);
+  const t = await getAppT();
   return list.flatMap((v) => {
     const p = ps.find((x) => x.id === v.person_id);
     if (!p) return [];
@@ -100,7 +106,7 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
       {
         id: v.id,
         ref: v.ref,
-        title: visitTitle(v.minutes, p),
+        title: visitTitle(v.minutes, p, t),
         person: { ...mini(p), town: p.town, me: family && p.relationship === "Me" && p.owner_id === user.id },
         staff: s ? mini(s) : null,
         status: v.status,

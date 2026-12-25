@@ -648,3 +648,8 @@ html:has(.cx-welcome) .cx-mesh::after {
 ::view-transition-new(root) {
   animation-duration: 0.35s;
 }
+
+/* Chinese has no spaces, so a long title could leave one character alone on its last line. */
+.cx :is(h1, h2, h3):lang(zh) {
+  text-wrap: balance;
+}

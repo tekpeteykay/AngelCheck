@@ -24,6 +24,9 @@ export function language(code: Lang) {
   return languages.find((l) => l.code === code)!;
 }
 
+/** For dates and lists. Arabic keeps the digits used everywhere else in the app and site. */
+export const dateLocale = (code: Lang) => (code === "ar" ? "ar-u-nu-latn" : language(code).locale);
+
 export const isRtl = (code: Lang) => code === "ar";
 
 const PREFIX = new RegExp(`^/(${languages.map((l) => l.code).join("|")})(?=[/?#]|$)`);
@@ -36,7 +39,7 @@ export function stripLang(path: string) {
 
 /** A page's address in a language: "/about" → "/fr/about". Other links are left as they are. */
 export function localePath(href: string, lang: Lang) {
-  if (!href.startsWith("/") || href.startsWith("//") || /^\/(api|admin)(\/|$)|^\/billing\/./.test(href)) return href;
+  if (!href.startsWith("/") || href.startsWith("//") || /^\/(api|admin|connect)(\/|$)|^\/billing\/./.test(href)) return href;
   const path = stripLang(href);
   return lang === defaultLang ? path : `/${lang}${path.replace(/^\/(?=[?#]|$)/, "")}`;
 }

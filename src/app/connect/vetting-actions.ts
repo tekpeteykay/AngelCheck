@@ -9,6 +9,7 @@ import { dayKey, longDay } from "@/lib/app/time";
 import { changeVetting, missingChecks, showChecks, tidyDetails, vettingOf } from "@/lib/app/vetting";
 import { dbsAnswers, firstName, vetChecks, workRoutes } from "@/lib/app/words";
 import { fullPostcode } from "@/lib/coverage";
+import { say } from "@/lib/i18n/translate";
 import { rateLimited } from "@/lib/spam";
 import { clean, cleanMultiline, EMAIL_RE, normalisePhone } from "@/lib/validation";
 import type { Result } from "./actions";
@@ -16,13 +17,15 @@ import type { Result } from "./actions";
 // Checking visitors before their first visit. See src/lib/app/vetting.ts for the rules.
 
 const no = (error: string): Result => ({ ok: false, error });
+/** The office's screens are always in English, so these words aren't translated. */
+const refuse = no;
 const refresh = () => {
   revalidatePath("/connect", "layout");
   revalidatePath("/admin/team");
 };
 const str = (f: FormData, k: string, max = 200) => clean(f.get(k), max);
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
-const changed = "Someone else has just changed this. Please have another look.";
+const changed = say("Someone else has just changed this. Please have another look.");
 const checksUrl = (id: string) => `/connect/visitors/${id}/checks`;
 
 // ---------- the visitor ----------
@@ -41,7 +44,7 @@ export async function saveIdPhoto(f: FormData): Promise<Result> {
   }
   await deletePhotos([v.details.id_photo]);
   refresh();
-  return { ok: true, message: "Photo added" };
+  return { ok: true, message: say("Photo added") };
 }
 
 export async function sendChecks(f: FormData): Promise<Result> {
@@ -69,7 +72,7 @@ export async function sendChecks(f: FormData): Promise<Result> {
     const how = str(f, `ref_how_${n}`, 100);
     const typed = str(f, `ref_contact_${n}`, 160);
     const contact = EMAIL_RE.test(typed) ? typed.toLowerCase() : normalisePhone(typed.replace(/^0(?!0)/, "+44"));
-    if (name.length < 2 || how.length < 2 || !contact) return no(`Please check the details of your ${n === "1" ? "first" : "second"} referee.`);
+    if (name.length < 2 || how.length < 2 || !contact) return no(n === "1" ? say("Please check the details of your first referee.") : say("Please check the details of your second referee."));
     if (contact === me.email || contact === me.phone) return no("A referee needs to be someone else.");
     referees.push({ name, how, contact });
   }
@@ -79,7 +82,7 @@ export async function sendChecks(f: FormData): Promise<Result> {
   if (!(await changeVetting(v, { status: "sent", details, ask: "" }, me, "Sent their details"))) return no(changed);
   await notifyOffice({ title: `${me.name} is ready for your checks`, body: "They’ve sent their details. They can’t be given visits until you approve them.", url: checksUrl(me.id), icon: "badge", email: "daily" });
   refresh();
-  return { ok: true, go: "/connect", message: "Thank you. We’ve got your details." };
+  return { ok: true, go: "/connect", message: say("Thank you. We’ve got your details.") };
 }
 
 // ---------- the office ----------
@@ -93,24 +96,24 @@ const gone = "We couldn’t find that visitor.";
 export async function recordCheck(id: string, key: string, f: FormData): Promise<Result> {
   const c = await open(id);
   const check = vetChecks.find((x) => x.key === key);
-  if (!c || !check) return no(gone);
-  if (c.v.status === "declined") return no("This person isn’t going ahead. Switch their access back on to start again.");
+  if (!c || !check) return refuse(gone);
+  if (c.v.status === "declined") return refuse("This person isn’t going ahead. Switch their access back on to start again.");
   const how = str(f, "how", 60);
   const on = str(f, "on", 10);
-  if (!(check.ways as readonly string[]).includes(how)) return no("Please choose one of the options.");
-  if (!isDate(on) || on > dayKey() || on < "1990-01-01") return no("Please add a date that isn’t in the future.");
+  if (!(check.ways as readonly string[]).includes(how)) return refuse("Please choose one of the options.");
+  if (!isDate(on) || on > dayKey() || on < "1990-01-01") return refuse("Please add a date that isn’t in the future.");
   let until: string | undefined;
   if (check.key === "work") {
-    if (!["yes", "no"].includes(str(f, "limited", 5))) return no("Please say whether their right to work has an end date.");
+    if (!["yes", "no"].includes(str(f, "limited", 5))) return refuse("Please say whether their right to work has an end date.");
     if (str(f, "limited", 5) === "yes") {
       until = str(f, "until", 10);
-      if (!isDate(until) || until < dayKey()) return no("Please add the last day they can work. It can’t be in the past.");
+      if (!isDate(until) || until < dayKey()) return refuse("Please add the last day they can work. It can’t be in the past.");
     }
   }
-  if (f.get("confirm") !== "on") return no("Please tick the box to confirm.");
+  if (f.get("confirm") !== "on") return refuse("Please tick the box to confirm.");
   const record: VetRecord = { how, on, note: cleanMultiline(f.get("note"), 500), by: c.me.name, at: now(), ...(until ? { until } : {}) };
   const saved = await changeVetting(c.v, { checks: { ...c.v.checks, [check.key]: record }, ...(check.key === "work" ? { work_until: until ?? null, warned: null } : {}) }, c.me, `${c.v.checks[check.key] ? "Checked again" : "Checked"}: ${check.title} (${how}${until ? `, until ${longDay(until)} ${until.slice(0, 4)}` : ""})`);
-  if (!saved) return no(changed);
+  if (!saved) return refuse(changed);
   await showChecks(c.u.id, await vettingOf(c.u.id));
   refresh();
   return { ok: true, message: "Check saved" };
@@ -119,11 +122,11 @@ export async function recordCheck(id: string, key: string, f: FormData): Promise
 export async function undoCheck(id: string, key: string): Promise<Result> {
   const c = await open(id);
   const check = vetChecks.find((x) => x.key === key);
-  if (!c || !check) return no(gone);
-  if (c.v.status === "approved") return no("Pause their approval first.");
+  if (!c || !check) return refuse(gone);
+  if (c.v.status === "approved") return refuse("Pause their approval first.");
   const checks = { ...c.v.checks };
   delete checks[check.key];
-  if (!(await changeVetting(c.v, { checks, ...(check.key === "work" ? { work_until: null, warned: null } : {}) }, c.me, `Took back: ${check.title}`))) return no(changed);
+  if (!(await changeVetting(c.v, { checks, ...(check.key === "work" ? { work_until: null, warned: null } : {}) }, c.me, `Took back: ${check.title}`))) return refuse(changed);
   await showChecks(c.u.id, await vettingOf(c.u.id));
   refresh();
   return { ok: true, message: "Taken back" };
@@ -131,17 +134,17 @@ export async function undoCheck(id: string, key: string): Promise<Result> {
 
 export async function approveVisitor(id: string): Promise<Result> {
   const c = await open(id);
-  if (!c) return no(gone);
-  if (!c.u.active) return no("Switch their access back on first.");
-  if (c.v.status === "approved") return no(`${c.first} is already approved.`);
-  if (c.v.status === "declined") return no("This person isn’t going ahead.");
+  if (!c) return refuse(gone);
+  if (!c.u.active) return refuse("Switch their access back on first.");
+  if (c.v.status === "approved") return refuse(`${c.first} is already approved.`);
+  if (c.v.status === "declined") return refuse("This person isn’t going ahead.");
   const missing = missingChecks(c.v);
-  if (missing.length) return no(`Still to do: ${missing.map((m) => m.title).join(", ")}.`);
-  if (c.v.work_until && c.v.work_until < dayKey()) return no("Their right to work has run out. Please check it again.");
+  if (missing.length) return refuse(`Still to do: ${missing.map((m) => m.title).join(", ")}.`);
+  if (c.v.work_until && c.v.work_until < dayKey()) return refuse("Their right to work has run out. Please check it again.");
   const photo = c.v.details.id_photo;
-  if (!(await changeVetting(c.v, { status: "approved", ask: "", details: tidyDetails(c.v.details) }, c.me, "Approved"))) return no(changed);
+  if (!(await changeVetting(c.v, { status: "approved", ask: "", details: tidyDetails(c.v.details) }, c.me, "Approved"))) return refuse(changed);
   await deletePhotos([photo]);
-  await notify([c.u.id], { title: "You’re approved. Welcome to the team", body: "All your checks are complete. You can see and take visits now.", url: "/connect", icon: "halo", email: "quiet" });
+  await notify([c.u.id], (t) => ({ title: t("You’re approved. Welcome to the team"), body: t("All your checks are complete. You can see and take visits now."), url: "/connect", icon: "halo", email: "quiet" }));
   refresh();
   return { ok: true, message: `${c.first} can be given visits now` };
 }
@@ -149,12 +152,12 @@ export async function approveVisitor(id: string): Promise<Result> {
 /** Sends them back to their form with a note about what to fix. */
 export async function askAgain(id: string, f: FormData): Promise<Result> {
   const c = await open(id);
-  if (!c) return no(gone);
-  if (c.v.status !== "sent") return no("They haven’t sent their details yet.");
+  if (!c) return refuse(gone);
+  if (c.v.status !== "sent") return refuse("They haven’t sent their details yet.");
   const ask = cleanMultiline(f.get("ask"), 400);
-  if (ask.length < 5) return no("Please say what they need to change.");
-  if (!(await changeVetting(c.v, { status: "collecting", ask }, c.me, "Asked them to change something"))) return no(changed);
-  await notify([c.u.id], { title: "We need one more thing from you", body: "Please open the app and have another look at your details.", url: "/connect/checks", icon: "pencil", email: "quiet" });
+  if (ask.length < 5) return refuse("Please say what they need to change.");
+  if (!(await changeVetting(c.v, { status: "collecting", ask }, c.me, "Asked them to change something"))) return refuse(changed);
+  await notify([c.u.id], (t) => ({ title: t("We need one more thing from you"), body: t("Please open the app and have another look at your details."), url: "/connect/checks", icon: "pencil", email: "quiet" }));
   refresh();
   return { ok: true, message: `We’ve asked ${c.first}` };
 }
@@ -162,23 +165,23 @@ export async function askAgain(id: string, f: FormData): Promise<Result> {
 /** Stops an approved visitor being given visits, for example while the office looks into something. */
 export async function pauseApproval(id: string): Promise<Result> {
   const c = await open(id);
-  if (!c) return no(gone);
-  if (c.v.status !== "approved") return no(`${c.first} isn’t approved.`);
+  if (!c) return refuse(gone);
+  if (c.v.status !== "approved") return refuse(`${c.first} isn’t approved.`);
   const busy = await stillBusy(c.u);
-  if (busy) return no(busy);
-  if (!(await changeVetting(c.v, { status: "sent" }, c.me, "Approval paused"))) return no(changed);
+  if (busy) return refuse(busy);
+  if (!(await changeVetting(c.v, { status: "sent" }, c.me, "Approval paused"))) return refuse(changed);
   refresh();
   return { ok: true, message: "Approval paused" };
 }
 
 export async function declineVisitor(id: string): Promise<Result> {
   const c = await open(id);
-  if (!c) return no(gone);
-  if (c.v.status === "approved") return no("Pause their approval first.");
+  if (!c) return refuse(gone);
+  if (c.v.status === "approved") return refuse("Pause their approval first.");
   const problem = await switchAccess(c.u, false);
-  if (problem) return no(problem);
+  if (problem) return refuse(problem);
   const photo = c.v.details.id_photo;
-  if (!(await changeVetting(c.v, { status: "declined", details: {}, ask: "" }, c.me, "Not going ahead. Their details were deleted"))) return no(changed);
+  if (!(await changeVetting(c.v, { status: "declined", details: {}, ask: "" }, c.me, "Not going ahead. Their details were deleted"))) return refuse(changed);
   await deletePhotos([photo]);
   refresh();
   return { ok: true, message: "Saved. They’ve been signed out and their details deleted." };

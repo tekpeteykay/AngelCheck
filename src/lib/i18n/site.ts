@@ -19,8 +19,9 @@ export async function getLang(): Promise<Lang> {
 }
 
 export const getT = cache(async (): Promise<T> => {
-  const { ui, content } = await dictionary(await getLang());
-  return makeT({ ...ui, ...content });
+  const lang = await getLang();
+  const { ui, content } = await dictionary(lang);
+  return makeT({ ...ui, ...content }, lang);
 });
 
 /** Choices in the forms are sent to the team as they are written, so the form translates only what is shown. */

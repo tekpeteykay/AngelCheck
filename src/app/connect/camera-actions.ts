@@ -9,6 +9,7 @@ import { addDays, dayKey, friendlyTime, longDay } from "@/lib/app/time";
 import { followers, visitFor } from "@/lib/app/visits";
 import { cameraKeep, cameraReady, cameraWhy, firstName, openStatuses } from "@/lib/app/words";
 import { ignoreMissingApp } from "@/lib/db";
+import { say, type Vars } from "@/lib/i18n/translate";
 import { rateLimited } from "@/lib/spam";
 import { clean, cleanMultiline } from "@/lib/validation";
 import type { Result } from "./actions";
@@ -16,9 +17,11 @@ import type { Result } from "./actions";
 // The body camera buttons. As in actions.ts, each one checks who is asking and what they may touch.
 
 const no = (error: string) => ({ ok: false as const, error });
+/** The office's screens are always in English, so these words aren't translated. */
+const refuse = no;
 const refresh = () => revalidatePath("/connect", "layout");
 const url = (id: string) => `/connect/visits/${id}`;
-const OFF = "Body cameras are switched off at the moment.";
+const OFF = say("Body cameras are switched off at the moment.");
 
 // ---------- the family's choice ----------
 /** `all` also changes the rest of someone's regular visits. */
@@ -45,10 +48,15 @@ export async function chooseCamera(id: string, wanted: boolean, all = false): Pr
       if (x.staff_id) team.add(x.staff_id);
     }
   }
-  if (!want && isOn(before)) await notify([v.staff_id], { title: "Please turn the camera off now", body: `${who}’s family has asked for no camera.`, url: url(v.id), icon: "camera", tag: v.id });
-  else if (before.wanted !== want || all) await notify([...team], { title: want ? `Camera wanted: ${who}` : `No camera now: ${who}`, body: `${friendlyTime(v.starts_at)}${all && v.series_id ? ", and the regular visits after it" : ""}.${want ? ` Ask ${who} at the door before you turn it on.` : ""}`, url: url(v.id), icon: "camera" });
+  if (!want && isOn(before)) await notify([v.staff_id], (t) => ({ title: t("Please turn the camera off now"), body: t("{name}’s family has asked for no camera.", { name: who }), url: url(v.id), icon: "camera", tag: v.id }));
+  else if (before.wanted !== want || all)
+    await notify([...team], (t) => {
+      const when = friendlyTime(v.starts_at, t);
+      const body = [all && v.series_id ? t("{when}, and the regular visits after it.", { when }) : `${when}.`, want ? t("Ask {name} at the door before you turn it on.", { name: who }) : ""];
+      return { title: want ? t("Camera wanted: {name}", { name: who }) : t("No camera now: {name}", { name: who }), body: body.filter(Boolean).join(" "), url: url(v.id), icon: "camera" };
+    });
   refresh();
-  return { ok: true, message: want ? "Camera added" : "No camera" };
+  return { ok: true, message: want ? say("Camera added") : say("No camera") };
 }
 
 /** A family asks about a recording. The office answers in the app, within a month. */
@@ -60,15 +68,15 @@ export async function askRecording(id: string, raw: string): Promise<Result> {
   if (note.length < 5) return no("Please tell us what you’d like to know.");
   if (await rateLimited(me.id, 10, 86400_000, "app-camera-ask")) return no("That’s a lot of questions today. Please send our team a message.");
   const problem = await changeCamera(found.visit, me, (c) => {
-    if (!c.spans.length) return "There’s no recording of this visit.";
-    if (c.deleted_at) return "This recording has been deleted.";
-    if (openAsks(c).some((a) => a.by === me.id)) return "We already have your question. We’ll answer it here.";
+    if (!c.spans.length) return say("There’s no recording of this visit.");
+    if (c.deleted_at) return say("This recording has been deleted.");
+    if (openAsks(c).some((a) => a.by === me.id)) return say("We already have your question. We’ll answer it here.");
     return { patch: { asks: [...c.asks, { at: now(), by: me.id, note }] }, what: "Asked about the recording" };
   });
   if (problem) return no(problem);
   await notifyOffice({ title: "A question about a recording", body: `${me.name} asked about ${found.access.person.name}’s visit, ${friendlyTime(found.visit.starts_at)}. Please don’t delete the recording until you’ve answered.`, url: url(found.visit.id), icon: "camera", email: "yes" });
   refresh();
-  return { ok: true, message: "Sent. We’ll answer you here." };
+  return { ok: true, message: say("Sent. We’ll answer you here.") };
 }
 
 // ---------- the visitor ----------
@@ -88,20 +96,24 @@ export async function cameraAnswer(id: string, yes: boolean, rawCamera = ""): Pr
   if (agreed && !s.on) return no(OFF);
   if (agreed && !s.cameras.includes(camera)) return no("Please choose which camera you’re wearing.");
   let news = false;
+  let vars: Vars | undefined;
   const problem = await changeCamera(c.v, c.me, (x) => {
-    if (agreed && !x.wanted) return "The family has asked for no camera. Please keep it off.";
-    if (agreed && isOn(x)) return "The camera is already on.";
+    if (agreed && !x.wanted) return say("The family has asked for no camera. Please keep it off.");
+    if (agreed && isOn(x)) return say("The camera is already on.");
     // A different camera would lose track of the first one's recording.
-    if (agreed && x.spans.length && x.camera !== camera) return `Please use ${x.camera}, the camera you started with.`;
+    if (agreed && x.spans.length && x.camera !== camera) {
+      vars = { camera: x.camera };
+      return say("Please use {camera}, the camera you started with.");
+    }
     news = !agreed && x.said !== "no";
     return agreed
       ? { patch: { said: "yes", said_at: now(), spans: [...x.spans, { on: now(), off: null }], camera, worn_by: c.me.id, delete_on: [addDays(dayKey(), s.keepDays), x.delete_on ?? ""].sort().at(-1)! }, what: `They said yes. ${camera} on` }
       : { patch: { said: "no", said_at: now(), spans: closeSpans(x) }, what: "They said no. Camera off" };
   });
-  if (problem) return no(problem);
-  if (news) await notify(await followers(c.person), { title: `No camera at ${firstName(c.person.name)}’s visit`, body: "We asked at the visit, and the answer was no. The visit carries on as normal.", url: url(c.v.id), icon: "camera" });
+  if (problem) return { ok: false, error: problem, vars };
+  if (news) await notify(await followers(c.person), (t) => ({ title: t("No camera at {name}’s visit", { name: firstName(c.person.name) }), body: t("We asked at the visit, and the answer was no. The visit carries on as normal."), url: url(c.v.id), icon: "camera" }));
   refresh();
-  return { ok: true, message: agreed ? "Camera on" : "Camera off" };
+  return { ok: true, message: agreed ? say("Camera on") : say("Camera off") };
 }
 
 /** Off for a private moment, and on again. Turning it off is always allowed. */
@@ -113,13 +125,13 @@ export async function cameraPause(id: string, on: boolean): Promise<Result> {
   const problem = await changeCamera(c.v, c.me, (x) => {
     // Turned off because the family changed their mind: if they change it back, the visitor asks again.
     if (!back) return { patch: { spans: closeSpans(x), ...(x.wanted ? {} : { said: null }) }, what: "Camera off" };
-    if (!x.wanted || x.said !== "yes") return "Please ask again before you turn it on.";
-    if (isOn(x)) return "The camera is already on.";
+    if (!x.wanted || x.said !== "yes") return say("Please ask again before you turn it on.");
+    if (isOn(x)) return say("The camera is already on.");
     return { patch: { spans: [...x.spans, { on: now(), off: null }] }, what: "Camera on again" };
   });
   if (problem) return no(problem);
   refresh();
-  return { ok: true, message: back ? "Camera on" : "Camera off" };
+  return { ok: true, message: back ? say("Camera on") : say("Camera off") };
 }
 
 // ---------- the office ----------
@@ -133,9 +145,9 @@ const GONE = "This recording has already been deleted.";
 
 export async function answerAsk(id: string, at: string, raw: string): Promise<Result> {
   const c = await recorded(id);
-  if (!c) return no(NONE);
+  if (!c) return refuse(NONE);
   const reply = cleanMultiline(raw, 1000);
-  if (reply.length < 5) return no("Please write a sentence or two.");
+  if (reply.length < 5) return refuse("Please write a sentence or two.");
   let to = "";
   const problem = await changeCamera(c.v, c.me, (x) => {
     const ask = x.asks.find((a) => a.at === at);
@@ -143,8 +155,8 @@ export async function answerAsk(id: string, at: string, raw: string): Promise<Re
     to = ask.by;
     return { patch: { asks: x.asks.map((a) => (a === ask ? { ...a, reply, replied_at: now() } : a)) }, what: "Answered a question about the recording" };
   });
-  if (problem) return no(problem);
-  await notify([to], { title: "We’ve answered your question", body: `About the recording of ${firstName(c.person.name)}’s visit.`, url: url(c.v.id), icon: "camera", email: "quiet" });
+  if (problem) return refuse(problem);
+  await notify([to], (t) => ({ title: t("We’ve answered your question"), body: t("About the recording of {name}’s visit.", { name: firstName(c.person.name) }), url: url(c.v.id), icon: "camera", email: "quiet" }));
   refresh();
   return { ok: true, message: "Answer sent" };
 }
@@ -152,17 +164,17 @@ export async function answerAsk(id: string, at: string, raw: string): Promise<Re
 /** Writes down who is opening the camera system and why, then hands over the link. */
 export async function openRecording(id: string, why: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const c = await recorded(id);
-  if (!c) return no(NONE);
-  if (!cameraWhy.includes(why)) return no("Please choose a reason.");
+  if (!c) return refuse(NONE);
+  if (!cameraWhy.includes(why)) return refuse("Please choose a reason.");
   const problem = await changeCamera(c.v, c.me, (x) => (!x.spans.length ? NONE : x.deleted_at ? GONE : { patch: {}, what: `Opened the camera system: ${why.toLowerCase()}` }));
-  if (problem) return no(problem);
+  if (problem) return refuse(problem);
   refresh();
   return { ok: true, url: (await cameraSettings()).url };
 }
 
 export async function recordingDeleted(id: string): Promise<Result> {
   const c = await recorded(id);
-  if (!c) return no(NONE);
+  if (!c) return refuse(NONE);
   const problem = await changeCamera(c.v, c.me, (x) => {
     if (!x.spans.length) return NONE;
     if (x.deleted_at) return GONE;
@@ -170,20 +182,20 @@ export async function recordingDeleted(id: string): Promise<Result> {
     if (openAsks(x).length) return "Please answer the family’s question first.";
     return { patch: { deleted_at: now() }, what: "Marked the recording as deleted" };
   });
-  if (problem) return no(problem);
+  if (problem) return refuse(problem);
   refresh();
   return { ok: true, message: "Marked as deleted" };
 }
 
 export async function keepLonger(id: string, days: number, rawWhy: string): Promise<Result> {
   const c = await recorded(id);
-  if (!c) return no(NONE);
+  if (!c) return refuse(NONE);
   const why = clean(rawWhy, 200);
-  if (!cameraKeep.includes(days)) return no("Please choose how long.");
-  if (why.length < 5) return no("Please say why it’s needed.");
+  if (!cameraKeep.includes(days)) return refuse("Please choose how long.");
+  if (why.length < 5) return refuse("Please say why it’s needed.");
   const until = addDays(dayKey(), days);
   const problem = await changeCamera(c.v, c.me, (x) => (!x.spans.length ? NONE : x.deleted_at ? GONE : until <= x.delete_on! ? `It’s already kept until ${longDay(x.delete_on!)}.` : { patch: { delete_on: until }, what: `Keeping it until ${longDay(until)}: ${why}` }));
-  if (problem) return no(problem);
+  if (problem) return refuse(problem);
   refresh();
   return { ok: true, message: "New date saved" };
 }
@@ -194,9 +206,9 @@ export async function saveCameras(f: FormData): Promise<Result> {
   const list = [...new Set(String(f.get("cameras") ?? "").split(/[\n,]/).map((x) => clean(x, 40)).filter(Boolean))].slice(0, 60);
   const link = clean(f.get("url"), 300);
   const keepDays = Number(f.get("keepDays"));
-  if (link && !(URL.canParse(link) && new URL(link).protocol === "https:")) return no("The link should start with https://");
-  if (!cameraKeep.includes(keepDays)) return no("Please choose how long to keep recordings.");
-  if (s.on && !list.length) return no("Please keep at least one camera, or switch cameras off first.");
+  if (link && !(URL.canParse(link) && new URL(link).protocol === "https:")) return refuse("The link should start with https://");
+  if (!cameraKeep.includes(keepDays)) return refuse("Please choose how long to keep recordings.");
+  if (s.on && !list.length) return refuse("Please keep at least one camera, or switch cameras off first.");
   await saveCameraSettings({ ...s, cameras: list, url: link, keepDays });
   refresh();
   return { ok: true, message: "Saved" };
@@ -219,10 +231,10 @@ export async function switchCameras(on: boolean, ticks: string[] = []): Promise<
     refresh();
     return { ok: true, message: "Cameras are switched off" };
   }
-  if (!cameraReady.every((r) => Array.isArray(ticks) && ticks.includes(r.key))) return no("Please tick everything on the list first.");
-  if (!s.cameras.length) return no("Please add your cameras first.");
+  if (!cameraReady.every((r) => Array.isArray(ticks) && ticks.includes(r.key))) return refuse("Please tick everything on the list first.");
+  if (!s.cameras.length) return refuse("Please add your cameras first.");
   // Without its table (migration 0013) nothing could be saved.
-  if (!(await cameras.list({ limit: 1 }).catch(ignoreMissingApp))) return no("This isn’t set up yet. The database needs its camera update first.");
+  if (!(await cameras.list({ limit: 1 }).catch(ignoreMissingApp))) return refuse("This isn’t set up yet. The database needs its camera update first.");
   await saveCameraSettings({ ...s, on: true, ready: { by: me.name, at: now() } });
   refresh();
   return { ok: true, message: "Cameras are switched on" };

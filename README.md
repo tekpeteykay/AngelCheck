@@ -119,7 +119,7 @@ The app lives at `/connect`: an installable web app (PWA) for families, visitors
 - **Dark mode:** follows the phone's own setting, or people choose Light or Dark under **You → Dark mode** (remembered on that phone). `src/components/app/Theme.tsx` sets `data-theme` on `<html>`; the website never has it. In app screens use the colours named by job (`text-fg`, `bg-card`, `bg-pick`, `text-accent`, `bg-warn` and so on, listed in `globals.css`), not `text-navy-900` or `bg-white`, so new parts work in both. Their dark values are at the end of `connect.css`. Words on lime stay navy.
 - **Installing:** the website's `/technology` page has the install button, pop-up and steps (CMS → Our technology → Install the app). iPhones only allow notifications once the app is on the Home Screen (iOS 16.4 or newer).
 - **Try it without a database:** run `npm run dev`, open `/connect` and use the Family, Visitor and Office buttons. The people are made up. These buttons never appear on Vercel.
-- **Where things are:** screens in `src/app/connect/`, parts in `src/components/app/`, rules and permissions in `src/lib/app/`. The app is in English only for now.
+- **Where things are:** screens in `src/app/connect/`, parts in `src/components/app/`, rules and permissions in `src/lib/app/`. The app speaks the website's seven languages (see [Languages](#languages)); the office's screens are in English.
 
 ## Safety features
 
@@ -161,6 +161,9 @@ The flag menu at the top offers English, French, Spanish, German, Portuguese, Ar
 - Public pages live in `src/app/[lang]/`. The admin, emails and API stay in English, and form answers reach the team in English.
 - Translations are in `src/lib/i18n/<code>.json`, keyed by the exact English text: `content` for text from the CMS defaults, `ui` for text in the code (`t("…")`).
 - Text with no translation shows in English. So when English text changes, in the CMS or in `defaults.ts`, add the new wording and its translations to each file.
+- **The app's words** (`/connect`) are in `src/lib/i18n/app/*.json`, with the English words as the key. Write new app words as `t("…")`, or `say("…")` where the words are kept and translated later, then add them to all six files. `npm run check:words` fails if any are missing, and `npm run check:words -- --list` shows which.
+- **Which language the app uses:** the one the person picked (on the sign-in screen or under You), otherwise the phone's own language, otherwise English. Notifications and emails use the language of the person receiving them. Office screens, office alerts, and the messages and notes people type are never translated.
+- The app's "You're offline" page (`src/app/connect/offline`) carries every language inside it, because a phone with no signal can't fetch one. If you change it, raise the cache name in the app's service worker.
 - To add a language: add it to `src/lib/i18n/config.ts` and `dictionaries.ts`, then create its JSON file.
 - Legal pages stay in English, with a translated note that says so.
 

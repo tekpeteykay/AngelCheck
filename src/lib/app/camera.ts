@@ -1,5 +1,6 @@
 import "server-only";
 import { ignoreMissingApp } from "../db";
+import { say } from "../i18n/translate";
 import { cameras, cameraSettings, now, series, type AppUser, type Camera, type Series, type Visit } from "./store";
 import { dayKey } from "./time";
 
@@ -52,7 +53,7 @@ export async function changeCamera(v: Pick<Visit, "id" | "person_id" | "series_i
       if (!(await cameras.get(old.id))) throw e; // not a clash with someone else, so a real problem
     }
   }
-  return "Someone else just changed this. Please try again.";
+  return say("Someone else just changed this. Please try again.");
 }
 
 /** Keeps the answer given while booking. Returns whether a camera is wanted. A booking never fails because of this. */

@@ -1,25 +1,27 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppIcon } from "@/components/app/AppIcon";
 import { Live, Outside, YourTime } from "@/components/app/client";
 import { FamilyCameraCard, OfficeCameraCard, StaffCamera } from "@/components/app/Camera";
 import { ClientVisitButtons, PayButton, RateVisit } from "@/components/app/ClientVisit";
-import { Avatar, Cover, Fact, photoUrl, Stars, Status, StepBars, Timeline } from "@/components/app/kit";
+import { Avatar, Cover, Fact, Stars, Status, StepBars, Timeline } from "@/components/app/kit";
 import { AssignVisitor, CheckUpdate, Offers } from "@/components/app/OfficeVisit";
+import { withParts } from "@/components/app/parts";
 import { PushCard } from "@/components/app/PushToggle";
 import { StaffVisit } from "@/components/app/StaffVisit";
-import { requireUser } from "@/lib/app/auth";
+import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { answerBy, cameraJobs, cameraOf, familyView, isOn } from "@/lib/app/camera";
 import { choicesFor } from "@/lib/app/offers";
 import { appKeys, cameraSettings, users, type Camera, type CameraSettings, type Person, type Visit } from "@/lib/app/store";
 import { addDays, clock, dayKey, longDay } from "@/lib/app/time";
 import { viewVisits, visitFor } from "@/lib/app/visits";
-import { firstName, liveStatuses, minutesLabel, moodLabel } from "@/lib/app/words";
+import { firstName, liveStatuses, minutesLabel, moodLabel, photoUrl } from "@/lib/app/words";
+import { listed, say } from "@/lib/i18n/translate";
 
-export const metadata: Metadata = { title: "Visit" };
+export const generateMetadata = () => titled(say("Visit"));
 
 export default async function VisitPage({ params, searchParams }: PageProps<"/connect/visits/[id]">) {
+  const t = await getAppT();
   const me = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
@@ -34,7 +36,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   const [filming, cam] = await Promise.all([cameraSettings(), cameraOf(visit)]);
   // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
   const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
-  const doneTasks = v.tasks.filter((t) => t.done_at).length;
+  const doneTasks = v.tasks.filter((x) => x.done_at).length;
 
   return (
     <main className="cx-page !px-0">
@@ -42,7 +44,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
       <div className="melt flex min-h-[23rem] flex-col justify-between !rounded-t-none rounded-b-[2.4rem] px-[1.15rem] pb-6" style={{ "--melt": "36%" } as React.CSSProperties}>
         <Cover src={v.cover} priority />
         <div className="cx-top flex items-center justify-between">
-          <Link href={me.role === "client" ? "/connect" : "/connect/visits"} aria-label="Back" className="glass-chip tap inline-flex h-11 w-11 items-center justify-center rounded-full"><AppIcon name="chevronLeft" size={22} /></Link>
+          <Link href={me.role === "client" ? "/connect" : "/connect/visits"} aria-label={t("Back")} className="glass-chip tap inline-flex h-11 w-11 items-center justify-center rounded-full"><AppIcon name="chevronLeft" size={22} className="icon-directional" /></Link>
           <Status status={v.status} late={v.late} glass />
         </div>
         <div className="cx-in">
@@ -51,7 +53,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
             {v.staff ? <Avatar who={v.staff} size={56} className="ring-[3px] ring-white/80" /> : null}
           </span>
           <h1 className="text-[29px] font-semibold leading-[1.12]">{v.title}</h1>
-          <p className="mt-1.5 text-[16.5px] text-white/90">{longDay(v.starts_at)}, {clock(v.starts_at)}</p>
+          <p className="mt-1.5 text-[16.5px] text-white/90">{t("{day}, {time}", { day: longDay(v.starts_at, t), time: clock(v.starts_at) })}</p>
           {me.role === "client" ? <span className="text-white"><YourTime at={v.starts_at} /></span> : null}
           <div className="mt-5"><StepBars status={v.status} dark /></div>
         </div>
@@ -61,7 +63,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {sp.new || sp.paid ? (
           <div className="mist-lime flex items-center gap-3.5 rounded-[1.7rem] p-4 text-fg">
             <span className="draw-tick inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card/75"><AppIcon name="tick" size={26} /></span>
-            <p className="text-[15.5px] leading-snug"><strong className="font-semibold">{sp.paid ? "Paid, thank you." : "Your booking is in."}</strong> {v.status === "requested" ? "We’ll tell you as soon as your visitor is confirmed." : ""}</p>
+            <p className="text-[15.5px] leading-snug"><strong className="font-semibold">{sp.paid ? t("Paid, thank you.") : t("Your booking is in.")}</strong> {v.status === "requested" ? t("We’ll tell you as soon as your visitor is confirmed.") : ""}</p>
           </div>
         ) : null}
 
@@ -69,34 +71,34 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {me.role === "staff" ? <StaffVisit v={v} today={dayKey(v.starts_at) === dayKey()} phone={me.phone} cameraOn={isOn(cam)} /> : null}
         {me.role === "office" ? <OfficePart visit={visit} person={person} /> : null}
 
-        {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-fg/75">This visit was cancelled{visit.cancel_reason && me.role !== "staff" ? `: “${visit.cancel_reason}”` : ""}.{v.payment === "paid" ? " Our team will be in touch about your payment." : ""}</p></Card> : null}
-        {v.status === "no_answer" && me.role === "client" ? <Card><p className="text-[16px] leading-relaxed text-fg">There was no answer at the door. Our team is looking into it and will be in touch with you. If you have news of {v.person.first}, please send us a message.</p></Card> : null}
+        {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-fg/75">{visit.cancel_reason && me.role !== "staff" ? t("This visit was cancelled: “{reason}”.", { reason: t(visit.cancel_reason) }) : t("This visit was cancelled.")}{v.payment === "paid" ? ` ${t("Our team will be in touch about your payment.")}` : ""}</p></Card> : null}
+        {v.status === "no_answer" && me.role === "client" ? <Card><p className="text-[16px] leading-relaxed text-fg">{t("There was no answer at the door. Our team is looking into it and will be in touch with you. If you have news of {name}, please send us a message.", { name: v.person.first })}</p></Card> : null}
         {me.role === "client" && v.payment === "due" && v.status !== "cancelled" ? <PayButton token={v.payToken!} back={`/connect/visits/${v.id}`} /> : null}
-        {me.role === "client" && (sp.new || sp.paid) ? <PushCard publicKey={(await appKeys()).vapidPublic} title="Get updates on your phone" text="Know the moment a visit starts and finishes, with fewer emails." /> : null}
+        {me.role === "client" && (sp.new || sp.paid) ? <PushCard publicKey={(await appKeys()).vapidPublic} title={t("Get updates on your phone")} text={t("Know the moment a visit starts and finishes, with fewer emails.")} /> : null}
 
         {v.update && me.role !== "office" ? (
           <section className="mist-lime rounded-[2rem] p-5 text-fg">
             <div className="flex items-center gap-3">
               <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-card/75"><AppIcon name={v.update.mood} size={32} /></span>
-              <h2 className="text-[21px] font-semibold leading-tight">{moodLabel(v.update.mood)}</h2>
+              <h2 className="text-[21px] font-semibold leading-tight">{moodLabel(v.update.mood, t)}</h2>
             </div>
-            <p className="mt-4 whitespace-pre-line text-[17px] leading-relaxed">{v.update.note}</p>
+            <p dir="auto" className="mt-4 whitespace-pre-line text-[17px] leading-relaxed">{v.update.note}</p>
             <Photos names={v.update.photos} />
-            {v.staff ? <p className="mt-4 text-[14.5px] font-medium text-fg/75">From {v.staff.first}</p> : null}
+            {v.staff ? <p className="mt-4 text-[14.5px] font-medium text-fg/75">{t("From {name}", { name: v.staff.first })}</p> : null}
           </section>
         ) : null}
         {me.role === "client" && v.status === "finished" && v.update && v.staff ? <RateVisit id={v.id} staff={v.staff.first} rating={v.rating} /> : null}
 
-        {me.role !== "staff" && v.status !== "cancelled" && v.status !== "no_answer" ? <Card title="How it’s going"><Timeline v={v} /></Card> : null}
+        {me.role !== "staff" && v.status !== "cancelled" && v.status !== "no_answer" ? <Card title={t("How it’s going")}><Timeline v={v} /></Card> : null}
 
         {v.tasks.length && !(me.role === "staff" && v.status === "arrived") ? (
-          <Card title={live || v.status === "finished" ? `${doneTasks} of ${v.tasks.length} things done` : "The plan"}>
+          <Card title={live || v.status === "finished" ? t("{n} of {total} things done", { n: doneTasks, total: v.tasks.length }) : t("The plan")}>
             <ul className="space-y-1">
-              {v.tasks.map((t, i) => (
+              {v.tasks.map((x, i) => (
                 <li key={i} className="flex min-h-11 items-center gap-3 text-[16px] text-fg">
-                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${t.done_at ? "bg-lime-500" : "border-2 border-fg/20 dark:border-fg/40"}`}>{t.done_at ? <AppIcon name="tick" size={15} /> : null}</span>
-                  <span className="flex-1">{t.label}</span>
-                  {t.done_at && live ? <span className="text-[13.5px] tabular-nums text-fg/55">{clock(t.done_at)}</span> : null}
+                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${x.done_at ? "bg-lime-500" : "border-2 border-fg/20 dark:border-fg/40"}`}>{x.done_at ? <AppIcon name="tick" size={15} /> : null}</span>
+                  <span className="flex-1">{t(x.label)}</span>
+                  {x.done_at && live ? <span className="text-[13.5px] tabular-nums text-fg/55">{clock(x.done_at)}</span> : null}
                 </li>
               ))}
             </ul>
@@ -112,27 +114,27 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           <Link href={`/connect/visitors/${v.staff.id}`} className="glass tap flex items-center gap-4 rounded-[1.9rem] p-4">
             <Avatar who={v.staff} size={62} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] text-fg/65">{me.role === "office" ? "Visitor" : "Your visitor"}</span>
-              <span className="block truncate font-display text-[19px] font-semibold text-fg">{v.staff.name}</span>
+              <span className="block text-[14px] text-fg/65">{me.role === "office" ? t("Visitor") : t("Your visitor")}</span>
+              <span className="block break-words font-display text-[19px] leading-tight font-semibold text-fg">{v.staff.name}</span>
             </span>
-            <span className="text-[14.5px] font-semibold text-link">See profile</span>
+            <span className="text-[14.5px] font-semibold text-link">{t("See profile")}</span>
           </Link>
         ) : null}
 
         <Card>
           <div className="divide-y divide-fg/[0.07]">
-            <Fact icon="clock" label="How long">{minutesLabel(v.minutes)}{v.repeats ? ", part of regular visits" : ""}</Fact>
-            {me.role !== "staff" || dayKey(v.starts_at) >= addDays(dayKey(), -1) ? <Fact icon="pin" label="Where">{[person.address_line, person.town, person.postcode].filter(Boolean).join(", ")}</Fact> : null}
-            {v.ask ? <Fact icon="chat" label={me.role === "client" ? "Your note" : "Note from the family"}>{v.ask}</Fact> : null}
+            <Fact icon="clock" label={t("How long")}>{listed([minutesLabel(v.minutes, t), v.repeats ? t("part of regular visits") : ""], t)}</Fact>
+            {me.role !== "staff" || dayKey(v.starts_at) >= addDays(dayKey(), -1) ? <Fact icon="pin" label={t("Where")}>{[person.address_line, person.town, person.postcode].filter(Boolean).join(", ")}</Fact> : null}
+            {v.ask ? <Fact icon="chat" label={me.role === "client" ? t("Your note") : t("Note from the family")}>{v.ask}</Fact> : null}
             {me.role === "staff" ? <StaffFacts person={person} visit={visit} /> : null}
-            {me.role !== "staff" ? <Fact icon="badge" label="Booking number">{v.ref}{v.payment === "paid" ? " · Paid" : v.payment === "plan" ? " · Part of a plan" : v.payment === "due" ? " · Not paid yet" : ""}</Fact> : null}
-            {me.role !== "client" && v.rating ? <Fact icon="star" label="Family’s rating"><Stars value={v.rating} />{visit.rating_note && me.role === "office" ? <p className="mt-1">“{visit.rating_note}”</p> : null}</Fact> : null}
+            {me.role !== "staff" ? <Fact icon="badge" label={t("Booking number")}>{[v.ref, v.payment === "paid" ? t("Paid") : v.payment === "plan" ? t("Part of a plan") : v.payment === "due" ? t("Not paid yet") : ""].filter(Boolean).join(" · ")}</Fact> : null}
+            {me.role !== "client" && v.rating ? <Fact icon="star" label={t("Family’s rating")}><Stars value={v.rating} />{visit.rating_note && me.role === "office" ? <p className="mt-1">“{visit.rating_note}”</p> : null}</Fact> : null}
           </div>
         </Card>
 
         {me.role !== "staff" && open && access.canBook ? <ClientVisitButtons id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={me.role === "office"} name={v.person.first} /> : null}
-        <Link href={`/connect/messages/${person.id}`} className="btn btn-white w-full"><AppIcon name="chat" size={20} /> Send a message</Link>
-        {me.role === "client" ? <p className="px-3 text-center text-[13.5px] leading-snug text-fg/65">AngelCheck isn’t an emergency service. If someone is in danger, <a href="tel:999" className="font-semibold underline">call 999</a>.</p> : null}
+        <Link href={`/connect/messages/${person.id}`} className="btn btn-white w-full"><AppIcon name="chat" size={20} /> {t("Send a message")}</Link>
+        {me.role === "client" ? <p className="px-3 text-center text-[13.5px] leading-snug text-fg/65">{withParts(t("AngelCheck isn’t an emergency service. If someone is in danger, [call 999]."), (words) => <a href="tel:999" className="font-semibold underline">{words}</a>)}</p> : null}
       </div>
     </main>
   );
@@ -147,34 +149,36 @@ function Card({ title, children }: { title?: string; children: React.ReactNode }
   );
 }
 
-function Photos({ names }: { names: string[] }) {
+async function Photos({ names }: { names: string[] }) {
+  const t = await getAppT();
   if (!names.length) return null;
   return (
     <div className={`mt-4 grid gap-2 ${names.length > 1 ? "grid-cols-2" : ""}`}>
       {names.map((n) => (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img key={n} src={photoUrl(n)} alt="From the visit" className="aspect-[4/3] w-full rounded-[1.3rem] object-cover" />
+        <img key={n} src={photoUrl(n)} alt={t("From the visit")} className="aspect-[4/3] w-full rounded-[1.3rem] object-cover" />
       ))}
     </div>
   );
 }
 
 /** What a visitor needs at the door. How to get in is shown only on the day itself. */
-function StaffFacts({ person, visit }: { person: Person; visit: Visit }) {
+async function StaffFacts({ person, visit }: { person: Person; visit: Visit }) {
+  const t = await getAppT();
   const today = dayKey(visit.starts_at) === dayKey();
   const map = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([person.address_line, person.town, person.postcode].join(", "))}`;
   return (
     <>
       {today ? (
         <div className="flex flex-wrap gap-2 py-3">
-          <Outside href={map} className="btn btn-sm btn-navy"><AppIcon name="pinCheck" size={17} /> Directions</Outside>
-          {person.phone ? <a href={`tel:${person.phone}`} className="btn btn-sm btn-line"><AppIcon name="phone" size={17} /> Call {firstName(person.name)}</a> : null}
+          <Outside href={map} className="btn btn-sm btn-navy"><AppIcon name="pinCheck" size={17} /> {t("Directions")}</Outside>
+          {person.phone ? <a href={`tel:${person.phone}`} className="btn btn-sm btn-line"><AppIcon name="phone" size={17} /> {t("Call {name}", { name: firstName(person.name) })}</a> : null}
         </div>
       ) : null}
-      {person.entry_notes ? <Fact icon="keyhouse" label="Getting in">{today ? person.entry_notes : "You’ll see this on the day of the visit."}</Fact> : null}
-      {person.likes ? <Fact icon="teacup" label={`What ${firstName(person.name)} enjoys`}>{person.likes}</Fact> : null}
-      {person.good_to_know ? <Fact icon="heartCheck" label="Good to know">{person.good_to_know}</Fact> : null}
-      {today && person.emergency_phone ? <Fact icon="phone" label={`Emergency contact${person.emergency_name ? `: ${person.emergency_name}` : ""}`}><a href={`tel:${person.emergency_phone}`} className="font-semibold underline">{person.emergency_phone}</a></Fact> : null}
+      {person.entry_notes ? <Fact icon="keyhouse" label={t("Getting in")}>{today ? person.entry_notes : t("You’ll see this on the day of the visit.")}</Fact> : null}
+      {person.likes ? <Fact icon="teacup" label={t("What {name} enjoys", { name: firstName(person.name) })}>{person.likes}</Fact> : null}
+      {person.good_to_know ? <Fact icon="heartCheck" label={t("Good to know")}>{person.good_to_know}</Fact> : null}
+      {today && person.emergency_phone ? <Fact icon="phone" label={person.emergency_name ? t("Emergency contact: {name}", { name: person.emergency_name }) : t("Emergency contact")}><a href={`tel:${person.emergency_phone}`} className="font-semibold underline">{person.emergency_phone}</a></Fact> : null}
     </>
   );
 }
