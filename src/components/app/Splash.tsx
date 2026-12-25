@@ -1,7 +1,8 @@
 import { AnimatedLogo } from "@/components/AnimatedLogo";
 
 // Runs before the first paint, so the app never flashes up ahead of the splash. The splash shows once each time the
-// app is opened. In an ordinary browser tab it shows only on the front doors, so links in emails open straight away.
+// app is opened. In an ordinary browser tab it shows only on the front doors, so links in emails
+// and the website's install button open straight away.
 // data-splash on <html> switches it on (connect.css, .cx-splash); without it the splash stays hidden, so it can never block the app.
 const start = `(function(){
 var d=document.documentElement,el=document.getElementById("cx-splash"),l=location,p=l.pathname.replace(/\\/$/,"");
@@ -10,7 +11,7 @@ if(!el||sessionStorage.getItem("ac-splash"))return;
 sessionStorage.setItem("ac-splash","1");
 }catch(e){return}
 var app=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-if(!app&&p!=="/connect"&&!(p==="/connect/sign-in"&&!l.search))return;
+if(!app&&(l.search||p!=="/connect"&&p!=="/connect/sign-in"))return;
 var bar=document.createElement("meta");
 bar.name="theme-color";bar.content="#081540";document.head.prepend(bar);
 d.dataset.splash="on";
