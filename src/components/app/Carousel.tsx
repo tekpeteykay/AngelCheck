@@ -3,18 +3,20 @@
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "../ui";
 
-const BLUR = 13;
+/** Light on purpose: the next card has to be easy to make out, or nobody knows it is there to swipe to. */
+const BLUR = 3;
 /**
  * How a card looks when it is `away` card widths from the middle: like a camera pulling focus. The blur follows the
- * finger, strongest at the side, easing off on the way in, and quite clear just before the card settles.
+ * finger, strongest at the side, easing off on the way in, and quite clear just before the card settles. The first and last
+ * cards rest a little off the middle, so that more of the next one shows, and count as settled there.
  */
 const focus = (away: number) => {
-  const far = Math.min(1, Math.max(0, (Math.abs(away) - 0.04) / 0.86));
+  const far = Math.min(1, Math.max(0, (Math.abs(away) - 0.1) / 0.8));
   const soft = far ** 1.25;
-  return { filter: soft ? `blur(${(soft * BLUR).toFixed(2)}px)` : "none", opacity: (1 - soft * 0.25).toFixed(3) };
+  return { filter: soft ? `blur(${(soft * BLUR).toFixed(2)}px)` : "none", opacity: (1 - soft * 0.08).toFixed(3) };
 };
 
-/** Big cards you swipe through. Only the middle one is in focus: the ones at the sides blur, lean away and shrink a little. */
+/** Big cards you swipe through. Only the middle one is in focus: the ones at the sides peek in a little blurred, lean away and shrink a little. */
 export function Carousel({ children, label }: { children: ReactNode; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const cards = Children.toArray(children);
@@ -39,7 +41,7 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
         const k = Math.max(-1, Math.min(1, off));
         const card = c.firstElementChild as HTMLElement;
         Object.assign(card.style, focus(off));
-        if (!still) card.style.transform = `rotate(${k * 2.6}deg) scale(${1 - Math.abs(k) * 0.07})`;
+        if (!still) card.style.transform = `rotate(${k * 3}deg) scale(${1 - Math.abs(k) * 0.045})`;
       });
       setAt(best);
     };
@@ -55,9 +57,9 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
   }, [cards.length]);
   return (
     <section aria-label={label}>
-      <div ref={ref} className="no-scrollbar relative -mx-[1.15rem] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[11%] pb-14 pt-2">
+      <div ref={ref} className="no-scrollbar relative -mx-[1.15rem] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[9%] pb-14 pt-2">
         {cards.map((c, i) => (
-          <div key={i} className="w-full shrink-0 snap-center">
+          <div key={i} className={cx("shrink-0 snap-center", cards.length === 1 ? "w-full" : "w-[88%]")}>
             <div className="will-change-[transform,filter]" style={focus(i)}>{c}</div>
           </div>
         ))}
