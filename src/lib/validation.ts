@@ -23,3 +23,14 @@ export function normalisePhone(p: string): string | null {
     return null;
   }
 }
+
+/** The same, for a number typed the UK way too: 07700 900123, +44 7700 900123 or 0044 7700 900123. */
+export function readPhone(typed: string): string | null {
+  return normalisePhone(typed.trim().replace(/^00/, "+").replace(/^0/, "+44"));
+}
+
+/** True when two numbers have the same digits, however they were typed. Works for numbers that aren't real too. */
+export function samePhone(a: string, b: string): boolean {
+  const digits = (p: string) => p.trim().replace(/^00/, "+").replace(/^0/, "+44").replace(/\D/g, "");
+  return digits(a) === digits(b);
+}

@@ -139,7 +139,7 @@ export function useTalk<S extends TalkStep>({ id, steps: build, days, prefer, on
     flushSync(() => setAt(i));
     const p = panel(steps[i].key);
     const boxes = p ? [...p.querySelectorAll<HTMLInputElement>("input, textarea")].filter((el) => isTyped(el) && el.offsetParent) : [];
-    const box = (field && boxes.find((b) => b.name === field || b.id === field)) || (steps[i].auto ? null : boxes[0]);
+    const box = (field && boxes.find((b) => b.name === field || b.id === field || b.id === `f-${field}`)) || (steps[i].auto ? null : boxes[0]);
     (box ?? p?.querySelector<HTMLElement>("[data-ask]"))?.focus({ preventScroll: true });
     const top = form.current?.getBoundingClientRect().top ?? 0;
     if (top < 0 || top > window.innerHeight * 0.6) form.current?.scrollIntoView({ block: "start" });
@@ -147,7 +147,7 @@ export function useTalk<S extends TalkStep>({ id, steps: build, days, prefer, on
   const fail = (e: Values) => {
     setErrors(e);
     const p = panel(step.key);
-    const bad = Object.keys(e).map((n) => p?.querySelector<HTMLElement>(`#${n}, [name="${n}"]:not([type="hidden"])`)).find(Boolean);
+    const bad = Object.keys(e).map((n) => p?.querySelector<HTMLElement>(`#${n}, #f-${n}, [name="${n}"]:not([type="hidden"])`)).find(Boolean);
     bad?.focus();
   };
 

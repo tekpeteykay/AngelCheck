@@ -7,6 +7,7 @@ import { dayNames } from "@/lib/app/time";
 import { extraChecks } from "@/lib/app/words";
 import { AppIcon } from "./AppIcon";
 import { ActForm, Field, FormChips, Sheet } from "./client";
+import { PhoneBox } from "./PhoneBox";
 
 export function VisitorForm({ user, office, onDone }: { user?: { id: string; name: string; phone: string; profile: Profile }; office: boolean; onDone?: () => void }) {
   const p = user?.profile ?? {};
@@ -18,7 +19,7 @@ export function VisitorForm({ user, office, onDone }: { user?: { id: string; nam
           <>
             <Field name="name" label="Full name" autoComplete="off" defaultValue={user?.name} />
             {!user ? <Field name="email" label="Email" type="email" inputMode="email" autoCapitalize="none" autoComplete="off" hint="They’ll use this to sign in." /> : null}
-            <Field name="phone" label="Phone" type="tel" autoComplete="off" defaultValue={user?.phone} />
+            <PhoneBox label="Phone" autoComplete="off" value={user?.phone} />
           </>
         ) : null}
         <Field name="about" label={office ? "About them" : "About you"} area maxLength={500} placeholder="I love a good story and a strong cup of tea…" defaultValue={p.about} hint="Families read this." />

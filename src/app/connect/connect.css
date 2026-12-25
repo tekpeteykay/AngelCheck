@@ -380,6 +380,17 @@ html:has(.cx-welcome) .cx-mesh::after {
 .cx textarea.field {
   min-height: 7rem;
 }
+/* The country list of the phone box, in its panel */
+.cx .field-option:hover,
+.cx .field-option:focus-visible {
+  background: color-mix(in srgb, var(--color-fg) 9%, transparent);
+}
+.cx .field-option[data-selected] {
+  background: rgba(181, 230, 24, 0.3);
+}
+[data-theme="dark"] .cx .field-error {
+  color: #ff8a8d;
+}
 .cx ::selection {
   user-select: text;
 }

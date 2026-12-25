@@ -5,6 +5,7 @@ import { saveMe, savePrefs, setCheckUpdates } from "@/app/connect/actions";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { ActForm, Btn, Field, Sheet, Switch, useAct } from "./client";
 import { StepsFor } from "./Install";
+import { PhoneBox } from "./PhoneBox";
 import { useInstall } from "./useInstall";
 
 export function EditMe({ name, phone }: { name: string; phone: string }) {
@@ -14,7 +15,7 @@ export function EditMe({ name, phone }: { name: string; phone: string }) {
       <button type="button" onClick={() => setOpen(true)} className="glass-chip tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold"><AppIcon name="pencil" size={16} /> Edit</button>
       <Sheet open={open} close={() => setOpen(false)} title="Your details">
         <ActForm action={saveMe} submit="Save" onDone={() => setOpen(false)}>
-          <div className="space-y-5"><Field name="name" label="Your name" autoComplete="name" defaultValue={name} /><Field name="phone" label="Phone number" type="tel" autoComplete="tel" defaultValue={phone} /></div>
+          <div className="space-y-5"><Field name="name" label="Your name" autoComplete="name" defaultValue={name} /><PhoneBox label="Phone number" value={phone} /></div>
         </ActForm>
       </Sheet>
     </>

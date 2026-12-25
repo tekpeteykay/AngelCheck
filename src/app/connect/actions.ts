@@ -22,7 +22,7 @@ import { sendSubmissionEmails } from "@/lib/email";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { rateLimited } from "@/lib/spam";
 import { stripe } from "@/lib/stripe";
-import { clean, cleanMultiline, EMAIL_RE, normalisePhone } from "@/lib/validation";
+import { clean, cleanMultiline, EMAIL_RE, normalisePhone, readPhone, samePhone } from "@/lib/validation";
 
 // Everything the app's buttons do. Each action checks who is asking and what they may touch,
 // because an action can be called directly, without the screen it belongs to.
@@ -200,6 +200,16 @@ async function readPerson(me: AppUser, f: FormData): Promise<PersonCheck> {
   const same = !!old && fullPostcode(old.person.postcode) === postcode;
   if (cover.status === "not-covered" && !same) return bad(`We don’t visit ${cover.district} yet.`, cover.district);
   if (address_line.length < 3 || town.length < 2) return bad("Please add the address we should visit.");
+  // A number saved before we checked them mustn't stop someone changing the address or notes. They're shown a warning instead.
+  const phoneOf = (k: "phone" | "emergency_phone") => {
+    const typed = str(f, k, 30);
+    const was = old?.person[k] ?? "";
+    return readPhone(typed) ?? (typed && was && samePhone(typed, was) ? was : typed ? null : "");
+  };
+  const phone = phoneOf("phone");
+  const emergency_phone = phoneOf("emergency_phone");
+  if (phone === null) return bad(`${relationship === "Me" ? "Your" : "Their"} phone number doesn’t look right. Please check it, or leave it empty.`);
+  if (emergency_phone === null) return bad("The emergency contact’s number doesn’t look right. Please check it, or leave it empty.");
   if (!id && f.get("agreed") !== "on") return bad("Please confirm they’re happy to have visits.");
   return {
     ok: true,
@@ -212,12 +222,12 @@ async function readPerson(me: AppUser, f: FormData): Promise<PersonCheck> {
       address_line,
       town,
       postcode,
-      phone: str(f, "phone", 30) || null,
+      phone: phone || null,
       likes: cleanMultiline(f.get("likes"), 600),
       good_to_know: cleanMultiline(f.get("good_to_know"), 600),
       entry_notes: cleanMultiline(f.get("entry_notes"), 400),
       emergency_name: str(f, "emergency_name", 80),
-      emergency_phone: str(f, "emergency_phone", 30),
+      emergency_phone,
     },
   };
 }

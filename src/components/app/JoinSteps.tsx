@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { joinTeam } from "@/app/connect/actions";
 import { dayNames } from "@/lib/app/time";
 import { firstName } from "@/lib/app/words";
-import { normalisePhone } from "@/lib/validation";
+import { readPhone } from "@/lib/validation";
 import { cx } from "../ui";
 import { Btn, Chips, MainButton, useAct } from "./client";
+import { PhoneBox } from "./PhoneBox";
 
 type Answers = { name: string; phone: string; days: string[]; about: string };
 type Step = "hello" | "name" | "phone" | "days" | "about";
@@ -39,7 +40,7 @@ export function JoinSteps({ token, id, by, visitor, ...known }: { token: string;
   const set = (patch: Partial<Answers>) => { setA({ ...a, ...patch }); setError(""); };
   const next = () => {
     if (step === "name" && a.name.trim().length < 2) return setError("Please tell us your name.");
-    if (step === "phone" && !normalisePhone(a.phone.trim().replace(/^0(?!0)/, "+44"))) return setError(a.phone.trim() ? "That number doesn’t look right. Start with + and your country code, or 0 for a UK number." : "Please add a phone number.");
+    if (step === "phone" && !readPhone(a.phone)) return setError(a.phone ? "That number doesn’t look right. Please check the digits and the country." : "Please add a phone number.");
     if (!last) return setAt(at + 1);
     act(async () => {
       const r = await joinTeam(token, { ...a, days: a.days.map(Number) });
@@ -74,11 +75,11 @@ export function JoinSteps({ token, id, by, visitor, ...known }: { token: string;
         <p className="mt-2.5 text-[16.5px] leading-relaxed text-fg/75">{text[step]}</p>
         <div className="mt-7">
           {step === "name" ? <input aria-labelledby="join-q" name="name" autoComplete="name" autoFocus maxLength={80} value={a.name} onChange={(e) => set({ name: e.target.value })} className="field" /> : null}
-          {step === "phone" ? <input aria-labelledby="join-q" name="phone" type="tel" autoComplete="tel" autoFocus maxLength={30} placeholder="07700 900123" value={a.phone} onChange={(e) => set({ phone: e.target.value })} className="field" /> : null}
+          {step === "phone" ? <PhoneBox labelledBy="join-q" autoFocus value={a.phone} onValue={(phone) => set({ phone })} error={error} /> : null}
           {step === "days" ? <Chips many options={dayNames.map((d, i) => ({ value: String(i + 1), label: d }))} value={a.days} onChange={(days) => set({ days })} /> : null}
           {step === "about" ? <textarea aria-labelledby="join-q" name="about" maxLength={500} placeholder="I love a good story and a strong cup of tea…" value={a.about} onChange={(e) => set({ about: e.target.value })} className="field" /> : null}
         </div>
-        {error ? <p role="alert" className="mt-3 px-1 text-[15px] font-semibold text-danger">{error}</p> : null}
+        {error && step !== "phone" ? <p role="alert" className="mt-3 px-1 text-[15px] font-semibold text-danger">{error}</p> : null}
       </div>
       <div className="mt-auto space-y-3 pt-9">
         <MainButton type="submit" busy={busy}>{at === 0 ? "Let’s go" : last ? "Join the team" : "Next"}</MainButton>

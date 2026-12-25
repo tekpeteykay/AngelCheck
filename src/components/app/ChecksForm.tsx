@@ -3,14 +3,38 @@
 import { useState, type ReactNode } from "react";
 import { saveIdPhoto, sendChecks } from "@/app/connect/vetting-actions";
 import { dbsAnswers, labelOf, workRoutes } from "@/lib/app/words";
+import { EMAIL_RE, readPhone } from "@/lib/validation";
 import type { Values } from "../forms/draft";
-import { firstWord, SavedValuesProvider, useTalk, type TalkStep } from "../forms/useTalk";
+import { firstWord, SavedValuesProvider, useSavedValue, useTalk, type TalkStep } from "../forms/useTalk";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, Field, MainButton, Outside, shrink, Spinner, useAct } from "./client";
+import { PhoneBox } from "./PhoneBox";
 
 type Ask = TalkStep & { ask: string; note?: ReactNode; said?: (v: Values) => string; body: ReactNode };
 const link = "font-semibold text-fg underline";
+
+/** A referee's phone number or email: pick which, then one box that knows what it's for. */
+function RefereeContact({ n, known = "" }: { n: "1" | "2"; known?: string }) {
+  const name = `ref_contact_${n}`;
+  const contact = useSavedValue(name) ?? known;
+  const [by, setBy] = useState(useSavedValue(`ref_by_${n}`) || (contact.includes("@") ? "email" : "phone"));
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="mb-2 px-1 text-[14.5px] font-semibold text-fg">How can we reach them?</p>
+        <Chips name={`ref_by_${n}`} options={[{ value: "phone", label: "Phone" }, { value: "email", label: "Email" }]} value={[by]} onChange={([x]) => setBy(x)} />
+      </div>
+      {by === "email" ? <Field name={name} label="Their email" type="email" inputMode="email" autoCapitalize="none" autoComplete="off" defaultValue={contact.includes("@") ? contact : ""} /> : <PhoneBox name={name} label="Their phone number" autoComplete="off" value={contact.includes("@") ? "" : contact} />}
+    </div>
+  );
+}
+
+const contactCheck = (v: Values, n: string): Values => {
+  const contact = (v[`ref_contact_${n}`] ?? "").trim();
+  if (v[`ref_by_${n}`] === "email") return EMAIL_RE.test(contact) ? {} : { [`ref_contact_${n}`]: contact ? "Please check their email address." : "Please add their email." };
+  return readPhone(contact) ? {} : { [`ref_contact_${n}`]: contact ? "Please check their phone number." : "Please add their phone number." };
+};
 
 /** What a new visitor sends for their checks, one small question at a time. Saved on the phone as they go. */
 export function ChecksForm({ id, known, photo }: { id: string; known: Values; photo: boolean }) {
@@ -24,16 +48,16 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
 
   const referee = (n: "1" | "2"): Ask => ({
     key: `ref${n}`,
-    names: [`ref_name_${n}`, `ref_how_${n}`, `ref_contact_${n}`],
+    names: [`ref_name_${n}`, `ref_how_${n}`, `ref_by_${n}`, `ref_contact_${n}`],
     ask: n === "1" ? "Who can tell us about you?" : "And one more person?",
     note: n === "1" ? "A manager, teacher or someone you’ve helped. Not family, please. Ask them first." : "Someone different from the first.",
     said: (v) => v[`ref_name_${n}`] ?? "",
-    check: (v) => ({ ...need(v, `ref_name_${n}`, "Please add their name."), ...need(v, `ref_how_${n}`, "Please say how they know you."), ...need(v, `ref_contact_${n}`, "Please add their phone number or email.", 6) }),
+    check: (v) => ({ ...need(v, `ref_name_${n}`, "Please add their name."), ...need(v, `ref_how_${n}`, "Please say how they know you."), ...contactCheck(v, n) }),
     body: (
       <>
         <Field name={`ref_name_${n}`} label="Their full name" autoComplete="off" defaultValue={known[`ref_name_${n}`]} />
         <Field name={`ref_how_${n}`} label="How they know you" placeholder="My manager at Rosewood Care" autoComplete="off" defaultValue={known[`ref_how_${n}`]} />
-        <Field name={`ref_contact_${n}`} label="Their phone number or email" autoCapitalize="none" autoComplete="off" defaultValue={known[`ref_contact_${n}`]} />
+        <RefereeContact n={n} known={known[`ref_contact_${n}`]} />
       </>
     ),
   });
@@ -100,6 +124,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
   ];
 
   const { form, events, at, last, steps: list, values: v, errors, setErrors, saved, round, next, back, change, finish, restart } = useTalk({ id: `visitor-checks-${id}`, steps, onRestore: (x) => { setRoute(x.work_route ?? ""); setDbs(x.dbs ?? ""); } });
+  const problems = Object.entries(errors).filter(([k]) => !(k.startsWith("ref_contact_") && v[k.replace("contact", "by")] === "phone")).map(([, text]) => text); // the phone box says what's wrong itself
   const said = list.slice(0, at).filter((s) => !s.skip?.(v) && s.said?.(v)).slice(-2);
 
   return (
@@ -134,7 +159,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
                 <h2 id={`q-${s.key}`} data-ask tabIndex={-1} className="text-[25px] font-semibold leading-[1.18] text-fg outline-none">{s.key === "agreed" ? `All set, ${firstWord(v.legal_name) || "then"}?` : s.ask}</h2>
                 {s.note ? <p className="mt-1.5 text-[15px] leading-snug text-fg/70">{s.note}</p> : null}
                 <div className="mt-5 space-y-4">{s.body}</div>
-                {i === at && Object.keys(errors).length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-bad">{Object.values(errors).join(" ")}</p> : null}
+                {i === at && problems.length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-bad">{problems.join(" ")}</p> : null}
               </div>
             ))}
           </div>
