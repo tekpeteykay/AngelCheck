@@ -1,4 +1,4 @@
-import { AnimatedLogo } from "@/components/AnimatedLogo";
+import { SplashLogo } from "./SplashLogo";
 
 // Runs before the first paint, so the app never flashes up ahead of the splash. The splash shows once each time the
 // app is opened. In an ordinary browser tab it shows only on the front doors, so links in emails
@@ -21,16 +21,13 @@ el.addEventListener("click",function(){d.dataset.splash="skip"});
 setTimeout(end,6000);
 })()`;
 
-/** The opening screen: the moving nav bar logo zooms in, its checkmark is drawn and the halo lights up. A tap skips it. */
+/** The opening screen: the logo's heart zooms in, its checkmark is drawn, the halo lights up, then the name appears beneath. A tap skips it. */
 export function Splash() {
   return (
     <>
       {/* Hidden here as well as in the CSS, because the offline page may load without its CSS. */}
       <div id="cx-splash" className="cx-splash" style={{ display: "none" }} aria-hidden>
-        <div className="cx-splash-logo">
-          <span className="cx-splash-halo" />
-          <AnimatedLogo />
-        </div>
+        <SplashLogo />
       </div>
       <script dangerouslySetInnerHTML={{ __html: start }} />
     </>
