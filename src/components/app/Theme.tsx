@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 
@@ -27,6 +27,18 @@ addEventListener("storage",set);addEventListener("${EVENT}",set);
 /** Goes first in the app's <body>. */
 export function ThemeSetup() {
   return <script dangerouslySetInnerHTML={{ __html: start }} />;
+}
+
+/** On the opening screen the strip round the clock is navy in light mode too, so the photo runs on from it. */
+export function WelcomeBar() {
+  useEffect(() => {
+    const bar = document.createElement("meta");
+    bar.name = "theme-color";
+    bar.content = "#081540";
+    document.head.prepend(bar);
+    return () => bar.remove();
+  }, []);
+  return null;
 }
 
 const read = (): Choice => {

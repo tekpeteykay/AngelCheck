@@ -48,13 +48,13 @@ export function SignIn({ ready, demo }: { ready: boolean; demo: boolean }) {
 
   if (!ready)
     return (
-      <div className="glass-clear rounded-[2.2rem] p-6">
+      <div className="glass-clear glass-deep rounded-[2.2rem] p-6">
         <h1 className="text-[28px] font-semibold leading-tight">Nearly ready</h1>
         <p className="mt-2 text-[16px] leading-relaxed text-white/85">AngelCheck Connect is being set up. Please come back soon.</p>
       </div>
     );
   return (
-    <div className="glass-clear cx-in rounded-[2.2rem] p-6">
+    <div className="glass-clear glass-deep cx-in rounded-[2.2rem] p-6">
       {step === "email" ? (
         <form noValidate className="cx-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <h1 className="text-[31px] font-semibold leading-[1.12]">Someone you love, in good company.</h1>
