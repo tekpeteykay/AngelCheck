@@ -472,3 +472,153 @@
     animation: none;
   }
 }
+
+/* ---------- dark mode ----------
+   Midnight navy with the same lime and royal light. Only colours change here, never layout.
+   Colours by job are listed in globals.css; ThemeSetup (Theme.tsx) puts data-theme on <html>. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #eef2ff;
+  --color-fg: #eef2ff;
+  --color-link: #c9ef3f;
+  --color-accent: #c9ef3f;
+  --color-pick: #2f55d9;
+  --color-card: #1d2e6e;
+  --color-well: #2a3f8c;
+  --color-well-2: #2a3f8c;
+  --color-sheet: #0e1b4c;
+  --color-rim: #16245c;
+  --color-ok: #33501f;
+  --color-ok-fg: #e3f79a;
+  --color-warn: #4a3a14;
+  --color-warn-fg: #ffe3a1;
+  --color-bad: #ffb0b0;
+  --color-bad-soft: #572040;
+  --color-danger: #ffa3a5;
+  --color-alarm: #a3242b;
+}
+[data-theme="dark"] .cx {
+  background: #070f31;
+}
+[data-theme="dark"] .cx-mesh {
+  background: linear-gradient(180deg, #0b1848 0%, #081138 55%, #060d2c 100%);
+}
+[data-theme="dark"] .cx-mesh::before {
+  background: radial-gradient(closest-side, rgba(181, 230, 24, 0.17), rgba(181, 230, 24, 0));
+}
+[data-theme="dark"] .cx-mesh::after {
+  background: radial-gradient(closest-side, rgba(47, 85, 217, 0.42), rgba(47, 85, 217, 0));
+}
+
+[data-theme="dark"] .glass {
+  background: linear-gradient(160deg, rgba(66, 96, 206, 0.34), rgba(32, 52, 134, 0.36));
+  border-color: rgba(168, 187, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(200, 212, 255, 0.14),
+    0 18px 40px -24px rgba(0, 0, 0, 0.8);
+}
+[data-theme="dark"] .tray {
+  background: rgba(120, 146, 240, 0.11);
+  border-color: rgba(168, 187, 255, 0.15);
+  box-shadow: 0 24px 50px -34px rgba(0, 0, 0, 0.9);
+}
+[data-theme="dark"] .leaf {
+  background: #182760;
+}
+[data-theme="dark"] .mist-lime {
+  background:
+    radial-gradient(75% 110% at 96% 0%, rgba(181, 230, 24, 0.32), rgba(181, 230, 24, 0) 70%),
+    radial-gradient(70% 90% at 6% 100%, rgba(150, 196, 12, 0.2), rgba(150, 196, 12, 0) 70%),
+    #1b3150;
+  box-shadow: inset 0 0 0 1px rgba(201, 239, 63, 0.2);
+  --color-card: #2c4c66;
+}
+[data-theme="dark"] .mist-navy {
+  background:
+    radial-gradient(70% 100% at 100% 0%, rgba(181, 230, 24, 0.4), rgba(181, 230, 24, 0) 65%),
+    radial-gradient(90% 90% at 0% 100%, rgba(47, 85, 217, 0.85), rgba(47, 85, 217, 0) 70%),
+    #101f5c;
+  box-shadow: inset 0 0 0 1px rgba(168, 187, 255, 0.16);
+}
+
+/* Soft grey words need to be a little stronger on dark than on light. */
+[data-theme="dark"] .cx :is(.text-fg\/55, .text-fg\/60, .text-fg\/65, .text-fg\/70, .text-fg\/75) {
+  color: #bdc8ef;
+}
+[data-theme="dark"] .mist-lime :is(.text-fg\/55, .text-fg\/60, .text-fg\/65, .text-fg\/70, .text-fg\/75) {
+  color: #dbe3fb;
+}
+/* Lime stays lime, so whatever sits on it stays navy. */
+[data-theme="dark"] .cx .bg-lime-500 {
+  color: var(--color-navy-900);
+}
+[data-theme="dark"] .btn-navy,
+[data-theme="dark"] .liquid-btn .bg-navy-800 {
+  background: var(--color-pick);
+}
+[data-theme="dark"] .liquid-btn:hover .bg-navy-800 {
+  background: #3d63e6;
+}
+[data-theme="dark"] .btn-white {
+  background: var(--color-card);
+  color: var(--color-fg);
+  box-shadow: inset 0 0 0 1px rgba(168, 187, 255, 0.24);
+}
+[data-theme="dark"] :is(.bg-alarm, .mist-navy) .btn-white {
+  background: #fff;
+  color: var(--color-navy-900);
+}
+[data-theme="dark"] .btn-line {
+  border-color: rgba(168, 187, 255, 0.42);
+  color: var(--color-fg);
+}
+[data-theme="dark"] .btn-red {
+  background: #c22f35;
+}
+
+[data-theme="dark"] .cx-nav {
+  background: linear-gradient(160deg, rgba(38, 58, 142, 0.86), rgba(17, 30, 84, 0.86));
+}
+[data-theme="dark"] .cx-nav-fade {
+  background: linear-gradient(180deg, rgba(6, 13, 44, 0), rgba(6, 13, 44, 0.94));
+}
+[data-theme="dark"] .cx .field {
+  background: #0b1643;
+  border-color: rgba(168, 187, 255, 0.34);
+}
+[data-theme="dark"] .cx .field::placeholder {
+  color: #9dabd8;
+}
+[data-theme="dark"] .cx .field:hover {
+  border-color: rgba(168, 187, 255, 0.55);
+}
+[data-theme="dark"] .cx .field:focus {
+  border-color: var(--color-lime-500);
+  box-shadow: 0 0 0 4px rgba(181, 230, 24, 0.25);
+}
+[data-theme="dark"] .cx .field[aria-invalid="true"] {
+  border-color: #ff8a8d;
+}
+[data-theme="dark"] .cx input[type="checkbox"]:not(:checked) {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 2px solid rgba(168, 187, 255, 0.65);
+  border-radius: 0.4rem;
+  background: #0b1643;
+}
+/* Browsers paint saved details over the box in their own colour. */
+[data-theme="dark"] .cx .field:autofill {
+  -webkit-text-fill-color: var(--color-fg);
+  box-shadow: 0 0 0 100px #0b1643 inset;
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme="dark"] .glass,
+  [data-theme="dark"] .cx-nav {
+    background: #182760;
+  }
+}
+/* Changing between light and dark: a short fade instead of a flash. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.35s;
+}

@@ -4,6 +4,7 @@ import { AppIcon, type AppIconName } from "@/components/app/AppIcon";
 import { ActionButton, Outside, PhotoButton } from "@/components/app/client";
 import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
 import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
+import { ThemeRow } from "@/components/app/Theme";
 import { CheckSwitch, EditMe, EmailSwitch, InstallRow } from "@/components/app/YouParts";
 import { requireUser } from "@/lib/app/auth";
 import { appKeys, appSettings, cameraSettings } from "@/lib/app/store";
@@ -36,9 +37,9 @@ export default async function You() {
             <div className="tray space-y-2">
               {plans.map((p) => (
                 <div key={p.token} className="leaf p-4">
-                  <p className="font-display text-[18px] font-semibold text-navy-900">{p.name}</p>
-                  <p className="mt-0.5 text-[14.5px] text-navy-900/70">{p.allowance}</p>
-                  <p className={`mt-0.5 text-[14.5px] ${p.status === "past_due" ? "font-semibold text-[#8f1d22]" : "text-navy-900/70"}`}>{p.status === "past_due" ? "Your last payment didn’t go through." : `Next 4 weeks start ${friendlyDay(p.renews)}`}</p>
+                  <p className="font-display text-[18px] font-semibold text-fg">{p.name}</p>
+                  <p className="mt-0.5 text-[14.5px] text-fg/70">{p.allowance}</p>
+                  <p className={`mt-0.5 text-[14.5px] ${p.status === "past_due" ? "font-semibold text-bad" : "text-fg/70"}`}>{p.status === "past_due" ? "Your last payment didn’t go through." : `Next 4 weeks start ${friendlyDay(p.renews)}`}</p>
                   <ActionButton sm tone={p.status === "past_due" ? "navy" : "line"} icon="card" className="mt-3" run={openBilling.bind(null, p.token)}>{p.status === "past_due" ? "Fix payment" : "Card, receipts or cancel"}</ActionButton>
                 </div>
               ))}
@@ -51,6 +52,7 @@ export default async function You() {
           <div className="tray space-y-2">
             <PushSwitch publicKey={keys.vapidPublic} />
             <EmailSwitch on={me.prefs.email !== false} office={me.role === "office"} />
+            <ThemeRow />
             <InstallRow />
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
             {me.role === "office" ? <LinkRow href="/connect/cameras" icon="camera" title="Body cameras" sub={filming.on ? "Switched on" : "Switched off"} /> : null}
@@ -72,7 +74,7 @@ export default async function You() {
           <SignOutButton />
           <div className="flex justify-center gap-2">
             <ActionButton sm tone="line" className="!border-0" run={signOutEverywhere as never} sure={{ title: "Sign out everywhere?", text: "Use this if you’ve lost a phone. Every phone and computer will need a new code to get back in.", yes: "Sign out everywhere" }}>Sign out everywhere</ActionButton>
-            {me.role !== "office" ? <ActionButton sm tone="line" className="!border-0 !text-[#a02026]" run={askToDelete} sure={{ title: "Delete your account?", text: "We’ll ask our team to remove your account, the people you’ve added and your messages. We’ll email you when it’s done.", yes: "Ask to delete" }}>Delete account</ActionButton> : null}
+            {me.role !== "office" ? <ActionButton sm tone="line" className="!border-0 !text-danger" run={askToDelete} sure={{ title: "Delete your account?", text: "We’ll ask our team to remove your account, the people you’ve added and your messages. We’ll email you when it’s done.", yes: "Ask to delete" }}>Delete account</ActionButton> : null}
           </div>
         </section>
       </div>
@@ -83,8 +85,8 @@ export default async function You() {
 function Row({ href, icon, title, sub }: { href: string; icon: AppIconName; title: string; sub?: string }) {
   return (
     <Outside href={href} className="leaf tap flex min-h-16 items-center gap-3.5 p-3">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mist text-navy-800"><AppIcon name={icon} size={21} /></span>
-      <span className="flex-1"><span className="block font-display text-[16px] font-semibold text-navy-900">{title}</span>{sub ? <span className="block text-[14px] text-navy-900/65">{sub}</span> : null}</span>
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name={icon} size={21} /></span>
+      <span className="flex-1"><span className="block font-display text-[16px] font-semibold text-fg">{title}</span>{sub ? <span className="block text-[14px] text-fg/65">{sub}</span> : null}</span>
     </Outside>
   );
 }

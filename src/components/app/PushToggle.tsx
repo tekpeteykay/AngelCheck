@@ -85,7 +85,7 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
   };
   const how = (
     <Sheet open={steps} close={() => setSteps(false)} title="First, add the app to your phone">
-      <p className="mb-4 text-[15.5px] leading-relaxed text-navy-900/75">iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.</p>
+      <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.</p>
       <StepsFor phone={phone} />
     </Sheet>
   );
@@ -93,8 +93,8 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
     return (
       <section className="glass rounded-[1.9rem] p-5">
         <div className="flex items-center gap-3.5">
-          <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="bell" size={22} /></span>
-          <div className="min-w-0 flex-1"><h2 className="text-[18px] font-semibold leading-tight text-navy-900">{title}</h2><p className="mt-1 text-[14.5px] leading-snug text-navy-900/70">{text}</p></div>
+          <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="bell" size={22} /></span>
+          <div className="min-w-0 flex-1"><h2 className="text-[18px] font-semibold leading-tight text-fg">{title}</h2><p className="mt-1 text-[14.5px] leading-snug text-fg/70">{text}</p></div>
         </div>
         <div className="mt-4 flex gap-2.5"><Btn sm tone="navy" className="flex-1" busy={busy} onClick={start}>Turn on</Btn><Btn sm tone="line" className="flex-1" onClick={notNow}>Not now</Btn></div>
         {how}
@@ -102,8 +102,8 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
     );
   return (
     <div className="glass flex items-center gap-3.5 rounded-[1.8rem] p-3.5">
-      <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="bell" size={22} /></span>
-      <p className="min-w-0 flex-1 text-[14.5px] leading-snug text-navy-900">{text}</p>
+      <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="bell" size={22} /></span>
+      <p className="min-w-0 flex-1 text-[14.5px] leading-snug text-fg">{text}</p>
       <Btn sm tone="navy" busy={busy} onClick={start}>Turn on</Btn>
       {how}
     </div>
@@ -122,10 +122,10 @@ export function PushSwitch({ publicKey }: { publicKey: string }) {
   };
   return (
     <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mist text-navy-800"><AppIcon name="bell" size={21} /></span>
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="bell" size={21} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[16px] font-semibold text-navy-900">Phone notifications</span>
-        <span className="block text-[14px] leading-snug text-navy-900/65">{words[state]}</span>
+        <span className="block font-display text-[16px] font-semibold text-fg">Phone notifications</span>
+        <span className="block text-[14px] leading-snug text-fg/65">{words[state]}</span>
       </span>
       {state === "on" || state === "off" ? <Switch on={state === "on"} label="Phone notifications" onChange={(on) => { if (!busy) void (on ? turnOn() : turnOff()); }} /> : null}
     </div>

@@ -14,10 +14,10 @@ export function TimePicker({ value, onChange }: { value: string; onChange: (t: s
     <div className="space-y-4">
       {parts.map(([name, times], i) => (
         <div key={name}>
-          <p className="mb-2 px-1 text-[14.5px] font-semibold text-navy-900">{name}</p>
+          <p className="mb-2 px-1 text-[14.5px] font-semibold text-fg">{name}</p>
           <div className="grid grid-cols-3 gap-2">
             {(!known && value && i === 0 ? [value, ...times] : times).map((t) => (
-              <button key={t} type="button" aria-pressed={t === value} onClick={() => onChange(t)} className={cx("tap min-h-12 rounded-2xl text-[16px] font-semibold tabular-nums transition-colors", t === value ? "bg-navy-800 text-white" : "bg-white text-navy-900 ring-1 ring-navy-900/10")}>{t}</button>
+              <button key={t} type="button" aria-pressed={t === value} onClick={() => onChange(t)} className={cx("tap min-h-12 rounded-2xl text-[16px] font-semibold tabular-nums transition-colors", t === value ? "bg-pick text-white" : "bg-card text-fg ring-1 ring-fg/10 dark:ring-fg/20")}>{t}</button>
             ))}
           </div>
         </div>

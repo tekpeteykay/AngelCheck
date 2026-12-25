@@ -49,10 +49,10 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
               </Link>
             );
           return (
-            <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold", on ? "text-navy-900" : "text-navy-900/60")}>
-              <span className={cx("relative inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-300", on && "bg-navy-800 text-lime-400")}>
+            <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold", on ? "text-fg" : "text-fg/60")}>
+              <span className={cx("relative inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-300", on && "bg-pick text-lime-400")}>
                 <AppIcon name={t.icon} size={22} />
-                {t.icon === "chat" && unread ? <span className="absolute -right-0.5 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-[#c22f35] px-1 text-[11px] font-bold text-white">{unread > 9 ? "9+" : unread}</span> : null}
+                {t.icon === "chat" && unread ? <span className="absolute -right-0.5 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white dark:border-rim bg-[#c22f35] px-1 text-[11px] font-bold text-white">{unread > 9 ? "9+" : unread}</span> : null}
               </span>
               {t.label}
             </Link>

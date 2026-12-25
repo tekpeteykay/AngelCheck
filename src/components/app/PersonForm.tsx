@@ -77,8 +77,8 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
       {
         key: "agreed", names: ["agreed"], ask: me ? "One last thing" : `Is ${first === "they" ? "the person" : first} happy with this?`,
         body: (
-          <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-white/70 p-4 text-[16px] leading-snug text-navy-900">
-            <input type="checkbox" name="agreed" className="mt-0.5 h-6 w-6 shrink-0 accent-[#0c1f5b]" />
+          <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-card/70 p-4 text-[16px] leading-snug text-fg">
+            <input type="checkbox" name="agreed" className="mt-0.5 h-6 w-6 shrink-0 accent-accent" />
             <span>{me ? "I’m 18 or over and I’d like these visits." : "They’re 18 or over, and they know about the visits and are happy to have them."}</span>
           </label>
         ),
@@ -140,10 +140,10 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
       {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
       <div hidden={!!read}>
         <div role="img" aria-label={`Question ${at + 1} of ${list.length}`} className="mb-5 flex gap-1.5">
-          {list.map((s, i) => <span key={s.key} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= at ? "bg-navy-800" : "bg-navy-900/12")} />)}
+          {list.map((s, i) => <span key={s.key} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= at ? "bg-accent" : "bg-fg/12 dark:bg-fg/25")} />)}
         </div>
         {saved ? (
-          <div role="status" className="mist-lime mb-5 flex items-center gap-3 rounded-[1.5rem] py-1.5 pl-4 pr-2 text-[15px] leading-snug text-navy-900">
+          <div role="status" className="mist-lime mb-5 flex items-center gap-3 rounded-[1.5rem] py-1.5 pl-4 pr-2 text-[15px] leading-snug text-fg">
             <span className="flex-1 py-2">Welcome back. We kept your answers.</span>
             <button type="button" onClick={restart} className="min-h-11 shrink-0 px-2 font-semibold underline">Start again</button>
           </div>
@@ -152,8 +152,8 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
           <ul className="mb-5 space-y-2">
             {said.map((s) => (
               <li key={s.key} className="flex flex-col items-end">
-                <span className="px-2 text-[13px] text-navy-900/60">{s.ask}</span>
-                <button type="button" aria-label={`Change: ${s.ask}`} onClick={() => change(s.key)} className="tap mt-1 min-h-11 max-w-[85%] rounded-[1.4rem] rounded-br-md bg-navy-800 px-4 py-2.5 text-left text-[16px] text-white"><span className="line-clamp-3 whitespace-pre-line break-words">{s.said!(v)}</span></button>
+                <span className="px-2 text-[13px] text-fg/60">{s.ask}</span>
+                <button type="button" aria-label={`Change: ${s.ask}`} onClick={() => change(s.key)} className="tap mt-1 min-h-11 max-w-[85%] rounded-[1.4rem] rounded-br-md bg-pick px-4 py-2.5 text-left text-[16px] text-white"><span className="line-clamp-3 whitespace-pre-line break-words">{s.said!(v)}</span></button>
               </li>
             ))}
           </ul>
@@ -162,10 +162,10 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
           <div key={round}>
             {list.map((s, i) => (
               <div key={s.key} data-step={s.key} hidden={i !== at} role="group" aria-labelledby={`q-${s.key}`} className="talk-in glass rounded-[2rem] p-5">
-                <h2 id={`q-${s.key}`} data-ask tabIndex={-1} className="text-[25px] font-semibold leading-[1.18] text-navy-900 outline-none">{s.ask}</h2>
-                {s.note ? <p className="mt-1.5 text-[15px] leading-snug text-navy-900/70">{s.note}</p> : null}
+                <h2 id={`q-${s.key}`} data-ask tabIndex={-1} className="text-[25px] font-semibold leading-[1.18] text-fg outline-none">{s.ask}</h2>
+                {s.note ? <p className="mt-1.5 text-[15px] leading-snug text-fg/70">{s.note}</p> : null}
                 <div className="mt-5 space-y-4">{s.body}</div>
-                {i === at && Object.keys(errors).length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-[#8f1d22]">{Object.values(errors).join(" ")}</p> : null}
+                {i === at && Object.keys(errors).length ? <p role="alert" className="mt-3 px-1 text-[14.5px] font-medium text-bad">{Object.values(errors).join(" ")}</p> : null}
               </div>
             ))}
           </div>
@@ -181,7 +181,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
           <>
             {at === last ? <MainButton key="check" type="submit" busy={waiting}>Check my answers</MainButton> : <Btn key="next" type="submit" tone={empty ? "white" : "navy"} className="w-full" busy={waiting}>{empty ? "Skip this" : "Next"}</Btn>}
             {at > 0 ? <Btn tone="line" className="w-full" disabled={waiting} onClick={back}>Back</Btn> : null}
-            <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-navy-900/60"><AppIcon name="tick" size={15} /> Saved on this phone as you go</p>
+            <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-fg/60"><AppIcon name="tick" size={15} /> Saved on this phone as you go</p>
           </>
         )}
       </div>
@@ -251,7 +251,7 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
       {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
       <div hidden={!!read} className="space-y-5">
         <div>
-          <p className="mb-2 px-1 text-[14.5px] font-semibold text-navy-900">Who are they to you?</p>
+          <p className="mb-2 px-1 text-[14.5px] font-semibold text-fg">Who are they to you?</p>
           <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: r }))} value={rel} onChange={setRel} />
         </div>
         <Field name="name" label={me ? "Your full name" : "Their full name"} autoComplete="off" defaultValue={person.name} />
@@ -286,7 +286,7 @@ function Outside({ district, postcode, close, again }: { district: string; postc
   const { busy, act } = useAct();
   return (
     <Sheet open={!!district} close={close} title={`We don’t visit ${district} yet`}>
-      <p className="text-[16px] leading-relaxed text-navy-900/80">We’re starting in the West Midlands and growing. Shall we tell you when we reach you?</p>
+      <p className="text-[16px] leading-relaxed text-fg/80">We’re starting in the West Midlands and growing. Shall we tell you when we reach you?</p>
       <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => tellMeWhenYouVisit(postcode), close)}>Yes, tell me</MainButton></div>
       <Btn tone="line" className="mt-2.5 w-full" onClick={again}>Check the postcode</Btn>
     </Sheet>
@@ -304,7 +304,7 @@ function Summary({ p, me, change }: { p: PersonSummary; me: boolean; change: (fi
   ];
   return (
     <div className="cx-in space-y-3.5">
-      <div className="px-1"><h2 className="text-[27px] font-semibold leading-tight text-navy-900">Is this right?</h2><p className="mt-1 text-[15.5px] leading-snug text-navy-900/70">Please look closely at the address. It’s the door we’ll knock on.</p></div>
+      <div className="px-1"><h2 className="text-[27px] font-semibold leading-tight text-fg">Is this right?</h2><p className="mt-1 text-[15.5px] leading-snug text-fg/70">Please look closely at the address. It’s the door we’ll knock on.</p></div>
       <section className="mist-navy rounded-[2rem] p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><p className="font-display text-[21px] font-semibold leading-tight">{p.name}</p>{p.relationship && !me ? <p className="text-[15px] text-white/75">{p.relationship}</p> : null}</div>
@@ -317,12 +317,12 @@ function Summary({ p, me, change }: { p: PersonSummary; me: boolean; change: (fi
         {p.area && !p.unknown ? <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-lime-500 px-3 py-1.5 text-[14px] font-semibold text-navy-900"><AppIcon name="pinCheck" size={16} /> We visit here</p> : null}
       </section>
       {p.unknown ? (
-        <div role="alert" className="flex items-start gap-3 rounded-[1.5rem] bg-[#fff1cf] p-4 text-[15px] leading-snug text-[#5a3e00]"><AppIcon name="alert" size={22} className="mt-0.5 shrink-0" /><p><strong className="font-semibold">We can’t find {p.postcode}.</strong> Please check it. If it’s a new home and the postcode is right, carry on. <button type="button" className="font-semibold underline" onClick={() => change("postcode")}>Change postcode</button></p></div>
+        <div role="alert" className="flex items-start gap-3 rounded-[1.5rem] bg-warn p-4 text-[15px] leading-snug text-warn-fg"><AppIcon name="alert" size={22} className="mt-0.5 shrink-0" /><p><strong className="font-semibold">We can’t find {p.postcode}.</strong> Please check it. If it’s a new home and the postcode is right, carry on. <button type="button" className="font-semibold underline" onClick={() => change("postcode")}>Change postcode</button></p></div>
       ) : null}
-      <dl className="glass divide-y divide-navy-900/[0.08] rounded-[1.9rem] px-5 py-1.5">
+      <dl className="glass divide-y divide-fg/[0.08] rounded-[1.9rem] px-5 py-1.5">
         {lines.map(([k, v, field]) => (
           <div key={k} className="flex items-start justify-between gap-3 py-3">
-            <div className="min-w-0"><dt className="text-[14px] text-navy-900/60">{k}</dt><dd className={v ? "whitespace-pre-line break-words text-[16px] text-navy-900" : "text-[16px] text-navy-900/50"}>{v || "Not added"}</dd></div>
+            <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd className={v ? "whitespace-pre-line break-words text-[16px] text-fg" : "text-[16px] text-fg/50"}>{v || "Not added"}</dd></div>
             <Change what={k.toLowerCase()} add={!v} onClick={() => change(field)} />
           </div>
         ))}
@@ -332,5 +332,5 @@ function Summary({ p, me, change }: { p: PersonSummary; me: boolean; change: (fi
 }
 
 function Change({ what, add, dark, onClick }: { what: string; add?: boolean; dark?: boolean; onClick: () => void }) {
-  return <button type="button" aria-label={`${add ? "Add" : "Change"} ${what}`} onClick={onClick} className={`-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold ${dark ? "text-lime-400" : "text-navy-800"}`}>{add ? "Add" : "Change"}</button>;
+  return <button type="button" aria-label={`${add ? "Add" : "Change"} ${what}`} onClick={onClick} className={`-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold ${dark ? "text-lime-400" : "text-accent"}`}>{add ? "Add" : "Change"}</button>;
 }
