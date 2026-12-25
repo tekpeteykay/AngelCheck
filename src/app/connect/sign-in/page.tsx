@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/connect/s
         {invited ? <p className="mb-3 rounded-[1.6rem] bg-navy-900/80 px-5 py-4 text-[15.5px] leading-snug text-white">You’ve been invited to follow someone’s visits. Sign in with the email address your invite came to. There’s nothing to install.</p> : null}
         <SignIn ready={ready} demo={demoMode()} />
       </div>
-      {ready && !invited ? <InstallPopup /> : null}
+      {ready && !invited ? <InstallPopup wait={5500} /> : null}
     </main>
   );
 }
