@@ -21,8 +21,8 @@ export default async function Messages() {
             <Link key={t.person.id} href={`/connect/messages/${t.person.id}`} className="leaf tap flex items-center gap-3.5 p-3.5">
               <Avatar who={t.person} size={56} />
               <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2"><span className="truncate font-display text-[17px] font-semibold text-navy-900">{me.role === "client" ? `${t.person.first}’s chat` : t.person.name}</span>{t.last ? <span className="shrink-0 text-[13px] text-navy-900/55">{ago(t.last.at)}</span> : null}</span>
-                <span className="mt-0.5 flex items-center justify-between gap-3"><span className={`truncate text-[15px] ${t.unread ? "font-semibold text-navy-900" : "text-navy-900/65"}`}>{t.last ? `${t.last.mine ? "You: " : ""}${t.last.text}` : "Say hello to your visitor and our team"}</span>{t.unread ? <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-lime-500 px-1.5 text-[13px] font-bold text-navy-900">{t.unread}</span> : null}</span>
+                <span className="flex items-baseline justify-between gap-2"><span className="truncate font-display text-[17px] font-semibold text-fg">{me.role === "client" ? `${t.person.first}’s chat` : t.person.name}</span>{t.last ? <span className="shrink-0 text-[13px] text-fg/55">{ago(t.last.at)}</span> : null}</span>
+                <span className="mt-0.5 flex items-center justify-between gap-3"><span className={`truncate text-[15px] ${t.unread ? "font-semibold text-fg" : "text-fg/65"}`}>{t.last ? `${t.last.mine ? "You: " : ""}${t.last.text}` : "Say hello to your visitor and our team"}</span>{t.unread ? <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-lime-500 px-1.5 text-[13px] font-bold text-navy-900">{t.unread}</span> : null}</span>
               </span>
             </Link>
           ))}

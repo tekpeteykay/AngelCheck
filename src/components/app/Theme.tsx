@@ -1,0 +1,82 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { cx } from "../ui";
+import { AppIcon } from "./AppIcon";
+
+type Choice = "auto" | "light" | "dark";
+const KEY = "ac-theme";
+const EVENT = "ac-theme-change";
+
+// Runs before the first paint, so a dark screen never flashes white. With nothing chosen it follows the phone,
+// and changes when the phone does. The colour round the clock and battery (theme-color) changes with it.
+// The opening screen (Splash.tsx) puts its own tag in front of this one while it shows.
+const start = `(function(){
+var d=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),bar=document.createElement("meta");
+bar.name="theme-color";document.head.prepend(bar);
+function set(){
+var t=null;try{t=localStorage.getItem("${KEY}")}catch(e){}
+var dark=t==="dark"||t!=="light"&&q.matches;
+d.dataset.theme=dark?"dark":"light";bar.content=dark?"#0b1848":"#e9eee6";
+}
+set();
+if(q.addEventListener)q.addEventListener("change",set);
+addEventListener("storage",set);addEventListener("${EVENT}",set);
+})()`;
+
+/** Goes first in the app's <body>. */
+export function ThemeSetup() {
+  return <script dangerouslySetInnerHTML={{ __html: start }} />;
+}
+
+const read = (): Choice => {
+  try {
+    const t = localStorage.getItem(KEY);
+    return t === "dark" || t === "light" ? t : "auto";
+  } catch {
+    return "auto";
+  }
+};
+const listen = (f: () => void) => {
+  window.addEventListener(EVENT, f);
+  window.addEventListener("storage", f);
+  return () => {
+    window.removeEventListener(EVENT, f);
+    window.removeEventListener("storage", f);
+  };
+};
+function choose(c: Choice) {
+  try {
+    if (c === "auto") localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, c);
+  } catch {
+    return;
+  }
+  const go = () => void window.dispatchEvent(new Event(EVENT));
+  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(go);
+  else go();
+}
+
+const options: { value: Choice; label: string }[] = [
+  { value: "auto", label: "Like my phone" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+/** Light, dark, or whatever the phone is set to. Remembered on this phone only. */
+export function ThemeRow() {
+  const now = useSyncExternalStore(listen, read, () => "auto" as Choice);
+  return (
+    <div className="leaf p-3">
+      <div className="flex min-h-11 items-center gap-3.5">
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="moon" size={21} /></span>
+        <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">Dark mode</span><span className="block text-[14px] leading-snug text-fg/65">Easier on the eyes at night</span></span>
+      </div>
+      <div role="group" aria-label="Dark mode" className="mt-3 grid grid-cols-[1.5fr_1fr_1fr] rounded-full bg-well p-1">
+        {options.map((o) => (
+          <button key={o.value} type="button" aria-pressed={now === o.value} onClick={() => choose(o.value)} className={cx("min-h-11 rounded-full px-2 text-[14.5px] font-semibold transition-colors", now === o.value ? "bg-pick text-white" : "text-fg/75")}>{o.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}

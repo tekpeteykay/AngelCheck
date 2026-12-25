@@ -23,7 +23,7 @@ export default async function Available() {
       <Top title="Available visits" />
       {list?.length ? (
         <div className="cx-in space-y-7">
-          <p className="px-1 text-[16px] leading-relaxed text-navy-900/75">Tell us which ones you can do. The office will confirm, then you’ll see who you’re visiting and where.</p>
+          <p className="px-1 text-[16px] leading-relaxed text-fg/75">Tell us which ones you can do. The office will confirm, then you’ll see who you’re visiting and where.</p>
           {waiting.length ? <section><Heading>Waiting for the office</Heading>{show(waiting)}</section> : null}
           {free.length ? <section>{waiting.length ? <Heading>More visits</Heading> : null}{show(free)}</section> : null}
         </div>

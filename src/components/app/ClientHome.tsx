@@ -45,8 +45,8 @@ export async function ClientHome({ me }: { me: AppUser }) {
           <ol className="tray space-y-2">
             {[["person", "Tell us about them", "What they enjoy, and how to reach them"], ["diary", "Pick a day and time", "A one-off visit, or regular ones"], ["heartCheck", "Follow along", "See when we arrive, and how it went"]].map(([icon, a, b]) => (
               <li key={a} className="leaf flex items-center gap-3.5 p-3.5">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-800 text-lime-400"><AppIcon name={icon} size={21} /></span>
-                <span><span className="block font-display text-[16px] font-semibold text-navy-900">{a}</span><span className="block text-[14px] text-navy-900/65">{b}</span></span>
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pick text-lime-400"><AppIcon name={icon} size={21} /></span>
+                <span><span className="block font-display text-[16px] font-semibold text-fg">{a}</span><span className="block text-[14px] text-fg/65">{b}</span></span>
               </li>
             ))}
           </ol>
@@ -64,10 +64,10 @@ export async function ClientHome({ me }: { me: AppUser }) {
         {live.map((v) => <LiveCard key={v.id} v={v} />)}
 
         {problem ? (
-          <Link href="/connect/you" className="tap flex items-center gap-3 rounded-[1.6rem] bg-[#fff1cf] p-4 text-[15px] font-medium text-[#5a3e00]"><AppIcon name="card" size={22} className="shrink-0" /> Your last payment didn’t go through. Tap to fix it.</Link>
+          <Link href="/connect/you" className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> Your last payment didn’t go through. Tap to fix it.</Link>
         ) : null}
         {waiting.map(({ s }) => (
-          <Link key={s.id} href={`/connect/family/${s.person_id}`} className="tap flex items-center gap-3 rounded-[1.6rem] bg-[#fff1cf] p-4 text-[15px] font-medium text-[#5a3e00]"><AppIcon name="card" size={22} className="shrink-0" /> One thing left: pay for {firstName(list.find((a) => a.person.id === s.person_id)?.person.name ?? "the")}’s plan to start the visits.</Link>
+          <Link key={s.id} href={`/connect/family/${s.person_id}`} className="tap flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-[15px] font-medium text-warn-fg"><AppIcon name="card" size={22} className="shrink-0" /> One thing left: pay for {firstName(list.find((a) => a.person.id === s.person_id)?.person.name ?? "the")}’s plan to start the visits.</Link>
         ))}
         {all.length && list.some((a) => a.mine) ? <PushCard publicKey={keys.vapidPublic} title="Get updates on your phone" text="Know the moment a visit starts and finishes, with fewer emails." /> : null}
 
@@ -91,12 +91,12 @@ export async function ClientHome({ me }: { me: AppUser }) {
         {update ? (
           <section>
             <Heading>Latest update</Heading>
-            <Link href={`/connect/visits/${update.id}`} className="mist-lime tap block rounded-[2rem] p-5 text-navy-900">
+            <Link href={`/connect/visits/${update.id}`} className="mist-lime tap block rounded-[2rem] p-5 text-fg">
               <span className="flex items-center gap-3">
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/75"><AppIcon name={update.update!.mood} size={27} /></span>
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-card/75"><AppIcon name={update.update!.mood} size={27} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[17px] font-semibold">{update.person.first}: {moodLabel(update.update!.mood).toLowerCase()}</span>
-                  <span className="block text-[14px] text-navy-900/70">{update.staff ? `${update.staff.first}, ` : ""}{friendlyDay(update.starts_at)}</span>
+                  <span className="block text-[14px] text-fg/70">{update.staff ? `${update.staff.first}, ` : ""}{friendlyDay(update.starts_at)}</span>
                 </span>
               </span>
               {update.update!.photos[0] ? (
@@ -122,12 +122,12 @@ export async function ClientHome({ me }: { me: AppUser }) {
             {list.map(({ person }) => (
               <Link key={person.id} href={`/connect/family/${person.id}`} className="glass tap flex w-[8.6rem] shrink-0 flex-col items-center rounded-[1.8rem] px-3 pb-4 pt-4 text-center">
                 <Avatar who={person} size={76} />
-                <span className="mt-3 w-full truncate font-display text-[16px] font-semibold text-navy-900">{firstName(person.name)}</span>
-                <span className="w-full truncate text-[13.5px] text-navy-900/60">{person.relationship || person.town}</span>
+                <span className="mt-3 w-full truncate font-display text-[16px] font-semibold text-fg">{firstName(person.name)}</span>
+                <span className="w-full truncate text-[13.5px] text-fg/60">{person.relationship || person.town}</span>
               </Link>
             ))}
-            <Link href="/connect/family/new" className="tap flex w-[8.6rem] shrink-0 flex-col items-center justify-center rounded-[1.8rem] border-2 border-dashed border-navy-900/20 px-3 text-center text-navy-900">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white"><AppIcon name="plus" size={22} /></span>
+            <Link href="/connect/family/new" className="tap flex w-[8.6rem] shrink-0 flex-col items-center justify-center rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 px-3 text-center text-fg">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-card"><AppIcon name="plus" size={22} /></span>
               <span className="mt-2.5 text-[14.5px] font-semibold">Add someone</span>
             </Link>
           </div>

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode exists only in the app (/connect), which puts data-theme on <html>. The website never does. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --color-navy-950: #050d2b;
   --color-navy-900: #081540;
@@ -17,6 +20,26 @@
   --color-mist-200: #e1e6f2;
   --color-ivory: #f4f6ec;
   --color-ink: #0a1638;
+
+  /* The app's colours by job. These are the light ones; connect.css swaps them in dark mode.
+     App screens use these instead of navy-900 or white wherever the colour has to change. */
+  --color-fg: #081540; /* words and icons; softer words use /75, /65, /60 */
+  --color-link: #132c7a;
+  --color-accent: #0c1f5b; /* small icons, progress, ticks */
+  --color-pick: #0c1f5b; /* behind white words: the chosen one, buttons, your own messages */
+  --color-card: #ffffff;
+  --color-well: #eef1f8; /* the circle behind an icon */
+  --color-well-2: #e1e6f2;
+  --color-sheet: #f4f6ef;
+  --color-rim: #ffffff; /* the ring round faces and number badges */
+  --color-ok: #dff58a;
+  --color-ok-fg: #081540;
+  --color-warn: #fff1cf;
+  --color-warn-fg: #5a3e00;
+  --color-bad: #8f1d22;
+  --color-bad-soft: #fde3e3;
+  --color-danger: #a02026;
+  --color-alarm: #8f1d22;
 
   --font-display: var(--font-display-src), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-text-src), ui-sans-serif, system-ui, sans-serif;

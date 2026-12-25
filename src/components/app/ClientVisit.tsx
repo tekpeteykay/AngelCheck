@@ -30,15 +30,15 @@ export function ClientVisitButtons({ id, date, time, office, name }: { id: strin
   return (
     <div className="grid grid-cols-2 gap-2.5">
       <Btn tone="line" onClick={() => setOpen("move")}>Change time</Btn>
-      <Btn tone="line" className="!text-[#a02026]" onClick={() => setOpen("cancel")}>Cancel visit</Btn>
+      <Btn tone="line" className="!text-danger" onClick={() => setOpen("cancel")}>Cancel visit</Btn>
       <Sheet open={open === "move"} close={() => setOpen("")} title="Pick a new time">
         <DayPicker value={day} onChange={setDay} min={min} />
         <div className="mt-4"><TimePicker value={at} onChange={setAt} /></div>
-        {!office ? <p className="mt-4 text-[14.5px] leading-snug text-navy-900/70">We’ll check your visitor is free and let you know.</p> : null}
+        {!office ? <p className="mt-4 text-[14.5px] leading-snug text-fg/70">We’ll check your visitor is free and let you know.</p> : null}
         <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => moveVisit(id, day, at), () => setOpen(""))}>Save new time</MainButton></div>
       </Sheet>
       <Sheet open={open === "cancel"} close={() => setOpen("")} title="Cancel this visit?">
-        <p className="mb-4 text-[15.5px] leading-relaxed text-navy-900/75">We’ll let everyone know. Would you like to tell us why?</p>
+        <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">We’ll let everyone know. Would you like to tell us why?</p>
         <Chips options={reasons.map((r) => ({ value: r, label: r }))} value={why} onChange={setWhy} />
         <div className="mt-6 grid gap-2.5">
           <Btn tone="red" busy={busy} onClick={() => act(() => cancelVisit(id, why[0] ?? ""), () => setOpen(""))}>Yes, cancel {name}’s visit</Btn>
@@ -57,15 +57,15 @@ export function RateVisit({ id, staff, rating }: { id: string; staff: string; ra
   const [sent, setSent] = useState(!!rating);
   return (
     <section className="glass rounded-[1.9rem] p-5 text-center">
-      <h2 className="text-[18.5px] font-semibold text-navy-900">{sent ? `Thank you. ${staff} will love that.` : `How was the visit with ${staff}?`}</h2>
+      <h2 className="text-[18.5px] font-semibold text-fg">{sent ? `Thank you. ${staff} will love that.` : `How was the visit with ${staff}?`}</h2>
       <div className="mt-3 flex justify-center">
         {[1, 2, 3, 4, 5].map((x) => (
-          <button key={x} type="button" disabled={sent} aria-label={`${x} ${x === 1 ? "star" : "stars"}`} aria-pressed={n === x} onClick={() => setN(x)} className={`tap inline-flex h-13 w-13 items-center justify-center ${x <= n ? "text-lime-600" : "text-navy-900/25"}`}><AppIcon name="star" size={37} fill={x <= n} /></button>
+          <button key={x} type="button" disabled={sent} aria-label={`${x} ${x === 1 ? "star" : "stars"}`} aria-pressed={n === x} onClick={() => setN(x)} className={`tap inline-flex h-13 w-13 items-center justify-center ${x <= n ? "text-lime-600" : "text-fg/25 dark:text-fg/45"}`}><AppIcon name="star" size={37} fill={x <= n} /></button>
         ))}
       </div>
       {n && !sent ? (
         <div className="cx-in">
-          <p className="text-[15px] font-medium text-navy-900/75">{words[n]}</p>
+          <p className="text-[15px] font-medium text-fg/75">{words[n]}</p>
           <textarea aria-label="Anything to add?" placeholder={n < 3 ? "What went wrong? Our team will read this." : "Anything to add? (optional)"} value={note} onChange={(e) => setNote(e.target.value)} className="field mt-3 !min-h-24 text-left" />
           <Btn className="mt-3 w-full" busy={busy} onClick={() => act(() => rateVisit(id, n, note), () => setSent(true))}>Send</Btn>
         </div>

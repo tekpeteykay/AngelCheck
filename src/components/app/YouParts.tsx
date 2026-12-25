@@ -26,8 +26,8 @@ function SwitchRow({ icon, title, sub, on, change }: { icon: AppIconName; title:
   const { act } = useAct();
   return (
     <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mist text-navy-800"><AppIcon name={icon} size={21} /></span>
-      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-navy-900">{title}</span><span className="block text-[14px] leading-snug text-navy-900/65">{sub}</span></span>
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name={icon} size={21} /></span>
+      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">{title}</span><span className="block text-[14px] leading-snug text-fg/65">{sub}</span></span>
       <Switch on={now} label={title} onChange={(v) => { setNow(v); act(async () => { const r = await change(v); if (!r.ok) setNow(!v); return r; }); }} />
     </div>
   );
@@ -42,8 +42,8 @@ export function InstallRow() {
   if (isApp || done) return null;
   return (
     <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mist text-navy-800"><AppIcon name="download" size={21} /></span>
-      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-navy-900">Add to your phone</span><span className="block text-[14px] text-navy-900/65">Open AngelCheck like any other app</span></span>
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="download" size={21} /></span>
+      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">Add to your phone</span><span className="block text-[14px] text-fg/65">Open AngelCheck like any other app</span></span>
       <Btn sm onClick={() => (ready ? void install() : setOpen(true))}>Add</Btn>
       <Sheet open={open} close={() => setOpen(false)} title="Three quick steps"><StepsFor phone={phone} /></Sheet>
     </div>

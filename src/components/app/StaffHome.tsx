@@ -34,7 +34,7 @@ function BeingChecked({ me, v, publicKey }: { me: AppUser; v: Vetting; publicKey
           {state === "lapsed" ? <a href="mailto:hello@angelcheck.org" className="btn btn-white">Email the office</a> : null}
         </section>
         {state === "sent" ? (
-          <section><Heading>How it’s going</Heading><ul className="tray space-y-2">{vetChecks.map((c) => <li key={c.key} className="leaf flex items-center gap-3.5 p-4"><span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${v.checks[c.key] ? "bg-lime-500 text-navy-900" : "bg-mist text-navy-900/50"}`}><AppIcon name={v.checks[c.key] ? "tick" : "clock"} size={17} /></span><span className="flex-1 font-display text-[16px] font-semibold text-navy-900">{c.title}</span><span className="text-[14px] text-navy-900/65">{v.checks[c.key] ? "Done" : "Not yet"}</span></li>)}</ul></section>
+          <section><Heading>How it’s going</Heading><ul className="tray space-y-2">{vetChecks.map((c) => <li key={c.key} className="leaf flex items-center gap-3.5 p-4"><span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${v.checks[c.key] ? "bg-lime-500 text-navy-900" : "bg-well text-fg/50"}`}><AppIcon name={v.checks[c.key] ? "tick" : "clock"} size={17} /></span><span className="flex-1 font-display text-[16px] font-semibold text-fg">{c.title}</span><span className="text-[14px] text-fg/65">{v.checks[c.key] ? "Done" : "Not yet"}</span></li>)}</ul></section>
         ) : null}
         <PushCard publicKey={publicKey} text="Hear straight away when you’re approved." />
       </div>
@@ -77,9 +77,9 @@ export async function StaffHome({ me }: { me: AppUser }) {
           <Empty icon="teacup" title={now.length ? "Lovely work today" : "Nothing on today"} text={later[0] ? `Your next visit is ${friendlyDay(later[0].starts_at).toLowerCase()} at ${clock(later[0].starts_at)}, with ${later[0].person.first}.` : "When the office gives you a visit, it will show here."} />
         )}
         {free.length ? (
-          <Link href="/connect/available" className="mist-lime tap flex items-center gap-3.5 rounded-[1.9rem] p-4 text-navy-900">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/75"><AppIcon name="calendarHeart" size={24} /></span>
-            <span className="min-w-0 flex-1"><span className="block font-display text-[18px] font-semibold leading-tight">{free.length} {free.length === 1 ? "visit needs" : "visits need"} a visitor</span><span className="mt-0.5 block text-[14.5px] leading-snug text-navy-900/75">Have a look and tell us which you can do.</span></span>
+          <Link href="/connect/available" className="mist-lime tap flex items-center gap-3.5 rounded-[1.9rem] p-4 text-fg">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card/75"><AppIcon name="calendarHeart" size={24} /></span>
+            <span className="min-w-0 flex-1"><span className="block font-display text-[18px] font-semibold leading-tight">{free.length} {free.length === 1 ? "visit needs" : "visits need"} a visitor</span><span className="mt-0.5 block text-[14.5px] leading-snug text-fg/75">Have a look and tell us which you can do.</span></span>
             <AppIcon name="chevronRight" size={20} />
           </Link>
         ) : null}

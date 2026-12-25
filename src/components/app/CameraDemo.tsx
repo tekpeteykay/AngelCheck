@@ -53,14 +53,14 @@ export function CameraDemo({ start }: { start: string }) {
     window.scrollTo({ top: 0 });
   };
   const again = () => { taps.current = 0; setS(fresh()); go(0); };
-  const nothing = (text: string) => <p className="glass rounded-[1.9rem] p-5 text-[16px] leading-relaxed text-navy-900">{text}</p>;
+  const nothing = (text: string) => <p className="glass rounded-[1.9rem] p-5 text-[16px] leading-relaxed text-fg">{text}</p>;
   const here = steps[step];
 
   return (
     <CameraActionsCtx.Provider value={actions}>
-      <p className="mb-4 rounded-2xl bg-[#fff1cf] px-4 py-3 text-center text-[14.5px] font-medium text-[#5a3e00]">Demo with made-up people. Nothing is saved.</p>
-      <div role="tablist" aria-label="Parts of the demo" className="mb-5 grid grid-cols-4 rounded-full bg-white/60 p-1">
-        {steps.map((x, i) => <button key={x.tab} type="button" role="tab" aria-selected={i === step} onClick={() => go(i)} className={cx("min-h-12 rounded-full text-[14.5px] font-semibold transition-colors", i === step ? "bg-navy-800 text-white" : "text-navy-900/75")}>{x.tab}</button>)}
+      <p className="mb-4 rounded-2xl bg-warn px-4 py-3 text-center text-[14.5px] font-medium text-warn-fg">Demo with made-up people. Nothing is saved.</p>
+      <div role="tablist" aria-label="Parts of the demo" className="mb-5 grid grid-cols-4 rounded-full bg-card/60 p-1">
+        {steps.map((x, i) => <button key={x.tab} type="button" role="tab" aria-selected={i === step} onClick={() => go(i)} className={cx("min-h-12 rounded-full text-[14.5px] font-semibold transition-colors", i === step ? "bg-pick text-white" : "text-fg/75")}>{x.tab}</button>)}
       </div>
       <div key={step} className="cx-in space-y-4">
         <div className="melt flex min-h-[13rem] flex-col justify-end !rounded-[2rem] p-5" style={{ "--melt": "40%" } as React.CSSProperties}>
@@ -70,7 +70,7 @@ export function CameraDemo({ start }: { start: string }) {
         </div>
         {step === 0 ? (
           <>
-            <h3 className="px-1 text-[22px] font-semibold leading-tight text-navy-900">Would you like the visitor to wear a camera?</h3>
+            <h3 className="px-1 text-[22px] font-semibold leading-tight text-fg">Would you like the visitor to wear a camera?</h3>
             <CameraChoice first="Margaret" me={false} office={false} value={s.choice} onChange={(v) => void actions.chooseCamera("demo", v === "yes")} />
           </>
         ) : null}

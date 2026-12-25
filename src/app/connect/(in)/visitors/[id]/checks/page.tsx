@@ -27,7 +27,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
     <main className="cx-page">
       <Top title={`${first}’s checks`} back={`/connect/visitors/${id}`} />
       <div className="cx-in space-y-7">
-        <section className={`${state === "approved" ? "mist-lime text-navy-900" : state === "lapsed" ? "bg-[#8f1d22] text-white" : "mist-navy"} rounded-[2rem] p-5`}>
+        <section className={`${state === "approved" ? "mist-lime text-fg" : state === "lapsed" ? "bg-alarm text-white" : "mist-navy"} rounded-[2rem] p-5`}>
           <p className="font-display text-[23px] font-semibold leading-tight">{vetLabel[state]}</p>
           <p className="mt-1 text-[15.5px] leading-snug opacity-85">{line}</p>
           <p className="mt-3 text-[14.5px] font-medium">{vetChecks.length - left.length} of {vetChecks.length} checks done</p>
@@ -35,7 +35,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
         {d.legal_name ? (
           <section>
             <Heading>What {first} sent</Heading>
-            <div className="glass divide-y divide-navy-900/8 rounded-[1.9rem] px-5 py-2">
+            <div className="glass divide-y divide-fg/8 rounded-[1.9rem] px-5 py-2">
               <Fact icon="person" label="Name on their ID">{d.legal_name}</Fact>
               {d.birth ? <Fact icon="diary" label="Date of birth">{longDay(d.birth)} {d.birth.slice(0, 4)}</Fact> : null}
               <Fact icon="home" label="Home address">{[d.address, d.postcode].filter(Boolean).join(", ")}</Fact>
@@ -47,7 +47,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
               <a href={photoUrl(d.id_photo)} target="_blank" rel="noreferrer" className="leaf tap mt-2.5 block overflow-hidden p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photoUrl(d.id_photo)} alt={`The ID ${first} sent`} className="max-h-64 w-full rounded-[1.2rem] object-contain" />
-                <span className="flex items-center justify-center gap-1.5 py-2 text-[14px] font-semibold text-navy-900"><AppIcon name="lockHeart" size={16} /> Only the office can see this</span>
+                <span className="flex items-center justify-center gap-1.5 py-2 text-[14px] font-semibold text-fg"><AppIcon name="lockHeart" size={16} /> Only the office can see this</span>
               </a>
             ) : null}
           </section>
@@ -60,7 +60,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
         {v.log.length ? (
           <section>
             <Heading>History</Heading>
-            <ul className="glass space-y-3 rounded-[1.9rem] p-5">{[...v.log].reverse().map((l) => <li key={l.at} className="text-[15px] leading-snug text-navy-900">{l.what}<span className="block text-[13.5px] text-navy-900/60">{l.by}, {friendlyTime(l.at)}</span></li>)}</ul>
+            <ul className="glass space-y-3 rounded-[1.9rem] p-5">{[...v.log].reverse().map((l) => <li key={l.at} className="text-[15px] leading-snug text-fg">{l.what}<span className="block text-[13.5px] text-fg/60">{l.by}, {friendlyTime(l.at)}</span></li>)}</ul>
           </section>
         ) : null}
       </div>

@@ -17,7 +17,7 @@ export default async function Checks() {
   return (
     <main className="cx-page">
       <Top title="Your checks" back="/connect" />
-      {v.ask ? <div role="status" className="mb-5 rounded-[1.6rem] bg-[#fff1cf] p-4 text-[15.5px] leading-snug text-[#5a3e00]"><p className="font-semibold">The office asked</p><p className="mt-1 whitespace-pre-line">{v.ask}</p></div> : null}
+      {v.ask ? <div role="status" className="mb-5 rounded-[1.6rem] bg-warn p-4 text-[15.5px] leading-snug text-warn-fg"><p className="font-semibold">The office asked</p><p className="mt-1 whitespace-pre-line">{v.ask}</p></div> : null}
       <ChecksForm id={me.id} known={known} photo={!!d.id_photo} />
     </main>
   );

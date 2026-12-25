@@ -51,7 +51,7 @@ export function Carousel({ children, label }: { children: ReactNode; label: stri
       </div>
       {cards.length > 1 ? (
         <div aria-hidden className="relative -mt-9 mb-1 flex justify-center gap-1.5">
-          {cards.map((_, i) => <span key={i} className={cx("h-2 rounded-full transition-all duration-300", i === at ? "w-6 bg-navy-800" : "w-2 bg-navy-900/20")} />)}
+          {cards.map((_, i) => <span key={i} className={cx("h-2 rounded-full transition-all duration-300", i === at ? "w-6 bg-accent" : "w-2 bg-fg/20 dark:bg-fg/35")} />)}
         </div>
       ) : null}
     </section>

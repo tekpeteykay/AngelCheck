@@ -13,8 +13,8 @@ import { Avatar } from "./kit";
 export function Offers({ id, choices, title = "They can do this visit" }: { id: string; choices: Choice[]; title?: string }) {
   return (
     <section className="glass rounded-[2rem] p-4">
-      <h2 className="px-1 text-[19px] font-semibold text-navy-900">{title}</h2>
-      <p className="mb-3.5 mt-1 px-1 text-[15px] leading-snug text-navy-900/70">Approve one, and we’ll tell the family who’s coming.</p>
+      <h2 className="px-1 text-[19px] font-semibold text-fg">{title}</h2>
+      <p className="mb-3.5 mt-1 px-1 text-[15px] leading-snug text-fg/70">Approve one, and we’ll tell the family who’s coming.</p>
       <OfferRows id={id} choices={choices} />
     </section>
   );
@@ -25,9 +25,9 @@ export function OfferRows({ id, choices }: { id: string; choices: Choice[] }) {
   return (
     <ul className="space-y-2">
       {choices.map((c) => (
-        <li key={c.id} className="flex items-center gap-3 rounded-[1.5rem] bg-white p-3">
+        <li key={c.id} className="flex items-center gap-3 rounded-[1.5rem] bg-card p-3">
           <Avatar who={c} size={46} />
-          <span className="min-w-0 flex-1"><span className="block truncate font-display text-[16.5px] font-semibold text-navy-900">{c.name}</span><span className={cx("block text-[14px] leading-snug", c.ok ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{c.note}{c.asked ? " · Asked for" : ""}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-display text-[16.5px] font-semibold text-fg">{c.name}</span><span className={cx("block text-[14px] leading-snug", c.ok ? "text-fg/65" : "font-medium text-bad")}>{c.note}{c.asked ? " · Asked for" : ""}</span></span>
           <Btn tone="lime" sm icon="tick" disabled={busy} aria-label={`Approve ${c.name}`} onClick={() => act(() => assign(id, c.id, true))}>Approve</Btn>
         </li>
       ))}
@@ -51,13 +51,13 @@ export function AssignVisitor({ id, choices, current, asked }: { id: string; cho
       <Sheet open={open} close={() => setOpen(false)} title="Choose a visitor">
         <div className="space-y-2">
           {choices.map((c) => (
-            <button key={c.id} type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)} className={cx("tap flex w-full items-center gap-3.5 rounded-[1.5rem] p-3 text-left", pick === c.id ? "bg-navy-800 text-white" : "bg-white text-navy-900")}>
+            <button key={c.id} type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)} className={cx("tap flex w-full items-center gap-3.5 rounded-[1.5rem] p-3 text-left", pick === c.id ? "bg-pick text-white" : "bg-card text-fg")}>
               <Avatar who={c} size={52} />
-              <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold">{c.name}{c.id === current ? " (going now)" : ""}</span><span className={cx("block text-[14.5px]", pick === c.id ? "text-white/80" : c.ok ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{c.note}{c.asked ? " · Asked for" : ""}{c.offered ? " · Offered" : ""}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold">{c.name}{c.id === current ? " (going now)" : ""}</span><span className={cx("block text-[14.5px]", pick === c.id ? "text-white/80" : c.ok ? "text-fg/65" : "font-medium text-bad")}>{c.note}{c.asked ? " · Asked for" : ""}{c.offered ? " · Offered" : ""}</span></span>
               {pick === c.id ? <AppIcon name="tick" size={22} className="text-lime-400" /> : null}
             </button>
           ))}
-          {!choices.length ? <p className="rounded-[1.5rem] bg-white p-4 text-[15.5px]">Add your visitors first, under People.</p> : null}
+          {!choices.length ? <p className="rounded-[1.5rem] bg-card p-4 text-[15.5px]">Add your visitors first, under People.</p> : null}
         </div>
         {choices.length ? <div className="mt-5"><MainButton variant="navy" icon="tick" busy={busy} disabled={!pick || pick === current} onClick={() => act(() => assign(id, pick), () => setOpen(false))}>Confirm and tell everyone</MainButton></div> : null}
       </Sheet>
@@ -71,7 +71,7 @@ export function CheckUpdate({ id, mood, note, shared, family, children }: { id: 
   const { busy, act } = useAct();
   if (shared)
     return (
-      <section className="mist-lime rounded-[2rem] p-5 text-navy-900">
+      <section className="mist-lime rounded-[2rem] p-5 text-fg">
         <h2 className="flex items-center gap-2.5 text-[18.5px] font-semibold"><AppIcon name={mood} size={28} /> {moodLabel(mood)}</h2>
         <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed">{note}</p>
         {children}
@@ -79,8 +79,8 @@ export function CheckUpdate({ id, mood, note, shared, family, children }: { id: 
     );
   return (
     <section className="glass rounded-[2rem] p-5">
-      <h2 className="text-[19px] font-semibold text-navy-900">Check this update</h2>
-      <p className="mb-4 mt-1 text-[15px] leading-snug text-navy-900/70">{family} sees this once you share it. Change any words that need it.</p>
+      <h2 className="text-[19px] font-semibold text-fg">Check this update</h2>
+      <p className="mb-4 mt-1 text-[15px] leading-snug text-fg/70">{family} sees this once you share it. Change any words that need it.</p>
       <Chips options={moods.map((x) => ({ value: x.id, label: x.label }))} value={m} onChange={setM} />
       <textarea aria-label="Update for the family" value={text} onChange={(e) => setText(e.target.value)} className="field mt-4 !min-h-40" />
       {children}

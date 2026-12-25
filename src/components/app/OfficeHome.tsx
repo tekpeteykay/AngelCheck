@@ -88,10 +88,10 @@ export async function OfficeHome({ me }: { me: AppUser }) {
               {live.map((v) => (
                 <Link key={v.id} href={`/connect/visits/${v.id}`} className="glass tap block rounded-[1.9rem] p-4">
                   <span className="flex items-center gap-3.5">
-                    <span className="flex -space-x-3">{v.staff ? <Avatar who={v.staff} size={50} className="ring-2 ring-white" /> : null}<Avatar who={v.person} size={50} className="ring-2 ring-white" /></span>
-                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-navy-900">{v.staff?.first} {v.status === "arrived" ? "is with" : "to"} {v.person.first}</span><span className="block text-[14px] text-navy-900/65">{v.status === "arrived" ? `Since ${clock(v.times.arrived!)}, ${minutesLabel(v.minutes)}` : `Due at ${clock(v.starts_at)}`}</span></span>
+                    <span className="flex -space-x-3">{v.staff ? <Avatar who={v.staff} size={50} className="ring-2 ring-white dark:ring-rim" /> : null}<Avatar who={v.person} size={50} className="ring-2 ring-white dark:ring-rim" /></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{v.staff?.first} {v.status === "arrived" ? "is with" : "to"} {v.person.first}</span><span className="block text-[14px] text-fg/65">{v.status === "arrived" ? `Since ${clock(v.times.arrived!)}, ${minutesLabel(v.minutes)}` : `Due at ${clock(v.starts_at)}`}</span></span>
                   </span>
-                  <span className="mb-3.5 mt-3 flex flex-wrap gap-1.5"><Status status={v.status} />{v.near === false ? <span className="inline-flex h-8 items-center rounded-full bg-[#fde3e3] px-3 text-[13px] font-semibold text-[#8f1d22]">Far from address</span> : v.near ? <span className="inline-flex h-8 items-center gap-1 rounded-full bg-lime-300 px-3 text-[13px] font-semibold text-navy-900"><AppIcon name="pinCheck" size={15} /> At the address</span> : null}</span>
+                  <span className="mb-3.5 mt-3 flex flex-wrap gap-1.5"><Status status={v.status} />{v.near === false ? <span className="inline-flex h-8 items-center rounded-full bg-bad-soft px-3 text-[13px] font-semibold text-bad">Far from address</span> : v.near ? <span className="inline-flex h-8 items-center gap-1 rounded-full bg-ok px-3 text-[13px] font-semibold text-ok-fg"><AppIcon name="pinCheck" size={15} /> At the address</span> : null}</span>
                   <StepBars status={v.status} />
                 </Link>
               ))}
@@ -107,8 +107,8 @@ export async function OfficeHome({ me }: { me: AppUser }) {
                 <div key={v.id} className="glass rounded-[1.9rem] p-3">
                   <Link href={`/connect/visits/${v.id}`} className="tap mb-2.5 flex items-center gap-3 p-1">
                     <Avatar who={v.person} size={46} />
-                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-navy-900">{v.person.name}</span><span className="block text-[14px] text-navy-900/65">{friendlyDay(v.starts_at)}, {clock(v.starts_at)}, {minutesLabel(v.minutes)}</span></span>
-                    <AppIcon name="chevronRight" size={18} className="text-navy-900" />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{v.person.name}</span><span className="block text-[14px] text-fg/65">{friendlyDay(v.starts_at)}, {clock(v.starts_at)}, {minutesLabel(v.minutes)}</span></span>
+                    <AppIcon name="chevronRight" size={18} className="text-fg" />
                   </Link>
                   <OfferRows id={v.id} choices={offersOn(v.id)} />
                 </div>
@@ -121,7 +121,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
         {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
         <section>
           <Heading action={{ href: "/connect/visits", text: "All visits" }}>Today</Heading>
-          <div className="tray space-y-2">{day.length ? day.map((v) => <VisitRow key={v.id} v={v} show="both" />) : <p className="leaf p-4 text-[15px] text-navy-900/70">No visits today.</p>}</div>
+          <div className="tray space-y-2">{day.length ? day.map((v) => <VisitRow key={v.id} v={v} show="both" />) : <p className="leaf p-4 text-[15px] text-fg/70">No visits today.</p>}</div>
         </section>
       </div>
     </main>
@@ -130,7 +130,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
 
 function Alert({ href, title, text, soft }: { href: string; title: string; text: string; soft?: boolean }) {
   return (
-    <Link href={href} className={`tap flex items-center gap-3.5 rounded-[1.6rem] p-4 ${soft ? "bg-[#fff1cf] text-[#5a3e00]" : "bg-[#8f1d22] text-white"}`}>
+    <Link href={href} className={`tap flex items-center gap-3.5 rounded-[1.6rem] p-4 ${soft ? "bg-warn text-warn-fg" : "bg-alarm text-white"}`}>
       <AppIcon name={soft ? "clock" : "alert"} size={26} className="shrink-0" />
       <span className="min-w-0 flex-1"><span className="block font-display text-[16.5px] font-semibold">{title}</span><span className="block text-[14.5px] opacity-85">{text}</span></span>
       <AppIcon name="chevronRight" size={20} />

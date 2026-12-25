@@ -132,15 +132,15 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   return (
     <main className="cx-top min-h-svh px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+8rem)]">
       <header className="flex items-center gap-3">
-        <button type="button" onClick={back} aria-label="Back" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="chevronLeft" size={22} /></button>
+        <button type="button" onClick={back} aria-label="Back" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="chevronLeft" size={22} /></button>
         <div role="img" aria-label={`Step ${steps.indexOf(step) + 1} of ${steps.length}`} className="flex flex-1 gap-1.5">
-          {steps.map((s, i) => <span key={s} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= steps.indexOf(step) ? "bg-navy-800" : "bg-navy-900/12")} />)}
+          {steps.map((s, i) => <span key={s} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= steps.indexOf(step) ? "bg-accent" : "bg-fg/12 dark:bg-fg/25")} />)}
         </div>
-        <Link href="/connect" aria-label="Close" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="close" size={20} /></Link>
+        <Link href="/connect" aria-label="Close" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="close" size={20} /></Link>
       </header>
 
       <div key={step} className="cx-in">
-        <h1 className="mb-5 mt-7 text-[30px] font-semibold leading-[1.12] text-navy-900">{titles[step]}</h1>
+        <h1 className="mb-5 mt-7 text-[30px] font-semibold leading-[1.12] text-fg">{titles[step]}</h1>
 
         {step === "who" ? (
           <div className="space-y-2.5">
@@ -148,17 +148,17 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             {people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => (
               <button key={p.id} type="button" onClick={() => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); setWho(p.id); setStep("what"); }} className="glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-left">
                 <Avatar who={p} size={64} />
-                <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-navy-900">{p.name}</span><span className={cx("block text-[14.5px]", p.cover === "covered" ? "text-navy-900/65" : "font-medium text-[#8f1d22]")}>{p.cover === "covered" ? p.town : p.cover === "invalid" ? "Please add the whole postcode" : "We’re not visiting this area right now"}</span></span>
-                <AppIcon name="chevronRight" size={20} className="mr-2 text-navy-900/50" />
+                <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-fg">{p.name}</span><span className={cx("block text-[14.5px]", p.cover === "covered" ? "text-fg/65" : "font-medium text-bad")}>{p.cover === "covered" ? p.town : p.cover === "invalid" ? "Please add the whole postcode" : "We’re not visiting this area right now"}</span></span>
+                <AppIcon name="chevronRight" size={20} className="mr-2 text-fg/50" />
               </button>
             ))}
-            <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-navy-900/20 text-[16px] font-semibold text-navy-900"><AppIcon name="plus" size={20} /> {office ? "New client" : "Someone new"}</Link>
+            <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? "New client" : "Someone new"}</Link>
           </div>
         ) : null}
 
         {step === "what" && office ? (
           <div className="space-y-5">
-            <p className="text-[15.5px] text-navy-900/70">You’re booking for {person?.first}. Payment is arranged by the team.</p>
+            <p className="text-[15.5px] text-fg/70">You’re booking for {person?.first}. Payment is arranged by the team.</p>
             <Chips options={[30, 60, 90, 120].map((m) => ({ value: String(m), label: minutesLabel(m) }))} value={[String(minutes)]} onChange={(v) => setMinutes(Number(v[0]))} />
           </div>
         ) : null}
@@ -166,15 +166,15 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
         {step === "what" && !office ? (
           <div className="space-y-4">
             {plans.map((p) => (
-              <button key={p.token} type="button" onClick={() => { setToken(p.token); setOfferId(""); setDays([]); setStep("when"); }} className="mist-lime tap flex w-full items-center gap-4 rounded-[1.8rem] p-5 text-left text-navy-900">
-                <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/75"><AppIcon name="heartCheck" size={24} /></span>
-                <span className="flex-1"><span className="block font-display text-[18px] font-semibold">Use your {p.name} plan</span><span className="block text-[15px] text-navy-900/75">{p.left} of {p.total} visits left. Nothing to pay.</span></span>
+              <button key={p.token} type="button" onClick={() => { setToken(p.token); setOfferId(""); setDays([]); setStep("when"); }} className="mist-lime tap flex w-full items-center gap-4 rounded-[1.8rem] p-5 text-left text-fg">
+                <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card/75"><AppIcon name="heartCheck" size={24} /></span>
+                <span className="flex-1"><span className="block font-display text-[18px] font-semibold">Use your {p.name} plan</span><span className="block text-[15px] text-fg/75">{p.left} of {p.total} visits left. Nothing to pay.</span></span>
                 <AppIcon name="chevronRight" size={20} />
               </button>
             ))}
-            <div role="tablist" className="grid grid-cols-2 rounded-full bg-white/60 p-1">
+            <div role="tablist" className="grid grid-cols-2 rounded-full bg-card/60 p-1">
               {[["Just once", false], ["Regular visits", true]].map(([label, r]) => (
-                <button key={String(label)} type="button" role="tab" aria-selected={regular === r} onClick={() => setRegular(r as boolean)} className={cx("min-h-12 rounded-full text-[15.5px] font-semibold transition-colors", regular === r ? "bg-navy-800 text-white" : "text-navy-900/75")}>{label}</button>
+                <button key={String(label)} type="button" role="tab" aria-selected={regular === r} onClick={() => setRegular(r as boolean)} className={cx("min-h-12 rounded-full text-[15.5px] font-semibold transition-colors", regular === r ? "bg-pick text-white" : "text-fg/75")}>{label}</button>
               ))}
             </div>
             {!regular ? (
@@ -184,14 +184,14 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                     <Cover src={shots[i % shots.length]} sizes="240px" />
                     <span className="font-display text-[22px] font-semibold leading-tight">{minutesLabel(o.minutes)}</span>
                     <span className="mt-1 text-[14px] leading-snug text-white/85">{o.summary}</span>
-                    <span className="mt-3 self-start rounded-full bg-white px-3.5 py-1.5 text-[15px] font-bold text-navy-900">{pounds(o.price)}</span>
+                    <span className="mt-3 self-start rounded-full bg-card px-3.5 py-1.5 text-[15px] font-bold text-fg">{pounds(o.price)}</span>
                   </button>
                 ))}
               </div>
             ) : (
               <div className="space-y-3">
                 {offers.filter((o) => o.kind !== "one-off").map((o) => (
-                  <button key={o.id} type="button" onClick={() => pickOffer(o)} className={cx("tap block w-full rounded-[1.8rem] p-5 text-left", o.best && o.kind === "subscription" ? "mist-navy" : "glass text-navy-900")}>
+                  <button key={o.id} type="button" onClick={() => pickOffer(o)} className={cx("tap block w-full rounded-[1.8rem] p-5 text-left", o.best && o.kind === "subscription" ? "mist-navy" : "glass text-fg")}>
                     <span className="flex items-start justify-between gap-3">
                       <span className="font-display text-[20px] font-semibold leading-tight">{o.name}</span>
                       <span className="shrink-0 text-right"><span className="font-display text-[21px] font-semibold">{pounds(o.price)}</span><span className="block text-[13px] opacity-75">every 4 weeks</span></span>
@@ -203,8 +203,8 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                 ))}
               </div>
             )}
-            <div className="rounded-[1.6rem] bg-white/50 p-4 text-[14.5px] leading-snug text-navy-900/75">
-              <strong className="font-semibold text-navy-900">Worried about someone right now?</strong> In an emergency call <a href="tel:999" className="font-semibold underline">999</a>. For a check on their welfare, <Outside href="/welfare-checks#request" className="font-semibold underline">ask on our website</Outside>.
+            <div className="rounded-[1.6rem] bg-card/50 p-4 text-[14.5px] leading-snug text-fg/75">
+              <strong className="font-semibold text-fg">Worried about someone right now?</strong> In an emergency call <a href="tel:999" className="font-semibold underline">999</a>. For a check on their welfare, <Outside href="/welfare-checks#request" className="font-semibold underline">ask on our website</Outside>.
             </div>
           </div>
         ) : null}
@@ -213,16 +213,16 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
           <div className="space-y-6">
             {isPlan ? (
               <div>
-                <p className="mb-3 text-[15.5px] text-navy-900/70">{offer.days === 5 ? "We’ll visit every weekday." : `Pick ${offer.days} ${offer.days === 1 ? "day" : "days"}. We’ll come ${offer.everyWeeks === 1 ? "every week" : `every ${offer.everyWeeks} weeks`}.`}</p>
+                <p className="mb-3 text-[15.5px] text-fg/70">{offer.days === 5 ? "We’ll visit every weekday." : `Pick ${offer.days} ${offer.days === 1 ? "day" : "days"}. We’ll come ${offer.everyWeeks === 1 ? "every week" : `every ${offer.everyWeeks} weeks`}.`}</p>
                 <Chips many options={dayNames.slice(0, offer.weekdays ? 5 : 7).map((d, i) => ({ value: String(i + 1), label: d }))} value={days.map(String)} onChange={(v) => { if (offer.days < 5) toggleDay(Number(v.find((x) => !days.includes(Number(x))) ?? days.find((x) => !v.includes(String(x))))); }} />
               </div>
             ) : null}
             <div>
-              {isPlan ? <p className="mb-2 px-1 text-[15px] font-semibold text-navy-900">Starting from</p> : null}
+              {isPlan ? <p className="mb-2 px-1 text-[15px] font-semibold text-fg">Starting from</p> : null}
               <DayPicker value={date} onChange={setDate} min={office ? dayKey() : tomorrow} />
             </div>
             <TimePicker value={time} onChange={setTime} />
-            <p className="px-1 text-[13.5px] text-navy-900/60">All times are UK time.</p>
+            <p className="px-1 text-[13.5px] text-fg/60">All times are UK time.</p>
           </div>
         ) : null}
 
@@ -231,19 +231,19 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             <Chips many options={taskIdeas.map((t) => ({ value: t, label: t }))} value={tasks} onChange={setTasks} />
             {visitors.length ? (
               <div>
-                <p className="mb-3 px-1 text-[15.5px] font-semibold text-navy-900">Ask for someone you know?</p>
+                <p className="mb-3 px-1 text-[15.5px] font-semibold text-fg">Ask for someone you know?</p>
                 <div className="no-scrollbar -mx-[1.15rem] flex gap-3 overflow-x-auto px-[1.15rem]">
                   {visitors.map((v) => (
-                    <button key={v.id} type="button" aria-pressed={staff === v.id} onClick={() => setStaff(staff === v.id ? "" : v.id)} className={cx("tap flex w-28 shrink-0 flex-col items-center rounded-[1.6rem] p-3", staff === v.id ? "bg-navy-800 text-white" : "glass text-navy-900")}>
+                    <button key={v.id} type="button" aria-pressed={staff === v.id} onClick={() => setStaff(staff === v.id ? "" : v.id)} className={cx("tap flex w-28 shrink-0 flex-col items-center rounded-[1.6rem] p-3", staff === v.id ? "bg-pick text-white" : "glass text-fg")}>
                       <Avatar who={v} size={58} /><span className="mt-2 w-full truncate text-center text-[15px] font-semibold">{v.first}</span>
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 px-1 text-[13.5px] text-navy-900/60">We’ll do our best, and tell you if they’re not free.</p>
+                <p className="mt-2 px-1 text-[13.5px] text-fg/60">We’ll do our best, and tell you if they’re not free.</p>
               </div>
             ) : null}
             <div>
-              <label htmlFor="ask" className="mb-2 block px-1 text-[15.5px] font-semibold text-navy-900">Anything we should know?</label>
+              <label htmlFor="ask" className="mb-2 block px-1 text-[15.5px] font-semibold text-fg">Anything we should know?</label>
               <textarea id="ask" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600} placeholder="For example: she’d love to talk about her garden" className="field" />
             </div>
           </div>
@@ -256,9 +256,9 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             <div className="glass rounded-[2rem] p-5">
               <div className="flex items-center gap-4">
                 <Avatar who={person} size={62} />
-                <div><p className="font-display text-[20px] font-semibold text-navy-900">{person.name}</p><p className="text-[15px] text-navy-900/65">{isPlan ? `${offer.name} plan` : minutesLabel(length)}</p></div>
+                <div><p className="font-display text-[20px] font-semibold text-fg">{person.name}</p><p className="text-[15px] text-fg/65">{isPlan ? `${offer.name} plan` : minutesLabel(length)}</p></div>
               </div>
-              <dl className="mt-4 divide-y divide-navy-900/[0.08] text-[15.5px]">
+              <dl className="mt-4 divide-y divide-fg/[0.08] text-[15.5px]">
                 <Line k="Where" v={person.address} change={() => router.push(`/connect/family/${person.id}?edit=1&next=book`)} />
                 <Line k={isPlan ? "First visit" : "When"} change={() => setStep("when")} v={`${longDay(`${firstDay}T12:00:00Z`)}, ${time}`} />
                 {isPlan ? <Line k="Then" v={`${days.length === 5 ? "Every weekday" : days.map((d) => dayNames[d - 1]).join(" and ")}${offer.everyWeeks > 1 ? `, every ${offer.everyWeeks} weeks` : ""}`} /> : null}
@@ -269,15 +269,15 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                 {offer && !office ? <Line k="Price" v={isPlan ? `${pounds(offer.price)} every 4 weeks` : pounds(offer.price)} strong /> : null}
                 {plan ? <Line k="Price" v="Part of your plan" strong /> : null}
               </dl>
-              {offer?.after ? <p className="mt-2 text-[14px] leading-snug text-navy-900/70">{pounds(offer.after.price)} every 4 weeks after your first {offer.after.months} months.</p> : null}
+              {offer?.after ? <p className="mt-2 text-[14px] leading-snug text-fg/70">{pounds(offer.after.price)} every 4 weeks after your first {offer.after.months} months.</p> : null}
             </div>
             {offer && !office ? (
-              <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-white/60 p-4 text-[15px] leading-snug text-navy-900">
-                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#0c1f5b]" />
+              <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-card/60 p-4 text-[15px] leading-snug text-fg">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-accent" />
                 <span>{person.first} is happy with this, and I agree to the <Outside href="/legal/terms" className="font-semibold underline">terms</Outside>.{isPlan ? " I understand the plan renews every 4 weeks until I cancel it." : ""}</span>
               </label>
             ) : null}
-            {offer && pay === "later" && !office ? <p className="px-2 text-[14.5px] leading-snug text-navy-900/70">Nothing to pay right now. Our team will be in touch about payment.</p> : null}
+            {offer && pay === "later" && !office ? <p className="px-2 text-[14.5px] leading-snug text-fg/70">Nothing to pay right now. Our team will be in touch about payment.</p> : null}
           </div>
         ) : null}
       </div>
@@ -303,8 +303,8 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
 function Line({ k, v, strong, change }: { k: string; v: string; strong?: boolean; change?: () => void }) {
   return (
     <div className="flex items-start justify-between gap-3 py-3">
-      <div className="min-w-0"><dt className="text-[14px] text-navy-900/60">{k}</dt><dd className={cx("break-words text-navy-900", strong ? "font-display text-[19px] font-semibold" : "text-[16px] font-medium")}>{v}</dd></div>
-      {change ? <button type="button" aria-label={`Change ${k.toLowerCase()}`} onClick={change} className="-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold text-navy-800">Change</button> : null}
+      <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd className={cx("break-words text-fg", strong ? "font-display text-[19px] font-semibold" : "text-[16px] font-medium")}>{v}</dd></div>
+      {change ? <button type="button" aria-label={`Change ${k.toLowerCase()}`} onClick={change} className="-mr-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">Change</button> : null}
     </div>
   );
 }

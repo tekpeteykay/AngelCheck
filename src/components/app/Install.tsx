@@ -20,7 +20,7 @@ export function InstallSteps({ steps, icons, dark }: { steps: string[]; icons: A
   return (
     <ol className="space-y-2.5">
       {steps.map((s, i) => (
-        <li key={i} className={`flex items-center gap-3.5 rounded-[1.3rem] p-3 text-[15.5px] leading-snug ${dark ? "bg-white/[0.09] text-white" : "bg-white text-navy-900"}`}>
+        <li key={i} className={`flex items-center gap-3.5 rounded-[1.3rem] p-3 text-[15.5px] leading-snug ${dark ? "bg-white/[0.09] text-white" : "bg-card text-fg"}`}>
           <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime-500 text-navy-900">
             <AppIcon name={icons[i] ?? "tick"} size={21} />
           </span>
@@ -35,7 +35,7 @@ export const androidIcons: AppIconName[] = ["dots", "download", "tick"];
 
 /** The right steps for the phone in someone's hand. */
 export function StepsFor({ phone }: { phone: Phone }) {
-  if (phone === "computer") return <p className="rounded-[1.3rem] bg-white p-4 text-[15.5px]">{installText.computer}</p>;
+  if (phone === "computer") return <p className="rounded-[1.3rem] bg-card p-4 text-[15.5px]">{installText.computer}</p>;
   if (phone === "ios-other") return <InstallSteps steps={["Open this page in **Safari** first. Tap the dots and choose **Open in browser**.", ...installText.iphone]} icons={["outside", ...iphoneIcons]} />;
   return phone === "ios" ? <InstallSteps steps={installText.iphone} icons={iphoneIcons} /> : <InstallSteps steps={installText.android} icons={androidIcons} />;
 }
@@ -72,7 +72,7 @@ export function InstallPopup({ wait = 2500, screens = 1 }: { wait?: number; scre
         <p className="text-[15.5px] leading-snug">Open it with one tap, and hear straight away when a visit starts and finishes.</p>
       </div>
       {ready ? <MainButton onClick={() => void install().then(close)}>Install the app</MainButton> : <StepsFor phone={phone} />}
-      <button type="button" onClick={close} className="mt-4 min-h-11 w-full text-[15px] font-semibold text-navy-900/70">Not now</button>
+      <button type="button" onClick={close} className="mt-4 min-h-11 w-full text-[15px] font-semibold text-fg/70">Not now</button>
     </Sheet>
   );
 }

@@ -25,7 +25,7 @@ export function Toasts({ children }: { children: ReactNode }) {
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[80] flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         {t ? (
-          <p key={t.id} className={cx("cx-shade flex max-w-[26rem] items-center gap-2.5 rounded-[1.4rem] px-4 py-3 text-[15px] font-medium shadow-xl", t.bad ? "bg-[#8f1d22] text-white" : "bg-navy-900 text-white")}>
+          <p key={t.id} className={cx("cx-shade flex max-w-[26rem] items-center gap-2.5 rounded-[1.4rem] px-4 py-3 text-[15px] font-medium shadow-xl", t.bad ? "bg-alarm text-white" : "bg-navy-900 text-white dark:bg-pick")}>
             <AppIcon name={t.bad ? "alert" : "tick"} size={19} className={cx("shrink-0", !t.bad && "text-lime-400")} />
             {t.text}
           </p>
@@ -95,7 +95,7 @@ export function ActionButton({ run, sure, children, ...rest }: { run: () => Prom
       </Btn>
       {sure ? (
         <Sheet open={ask} close={() => setAsk(false)} title={sure.title}>
-          <p className="text-[16px] leading-relaxed text-navy-900/75">{sure.text}</p>
+          <p className="text-[16px] leading-relaxed text-fg/75">{sure.text}</p>
           <div className="mt-6 grid gap-2.5">
             <Btn tone="red" busy={busy} onClick={() => act(run, () => setAsk(false))}>{sure.yes}</Btn>
             <Btn tone="line" onClick={() => setAsk(false)}>Go back</Btn>
@@ -117,13 +117,13 @@ export function Sheet({ open, close, title, children }: { open: boolean; close: 
   }, [open]);
   if (!open) return null;
   return (
-    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === ref.current) close(); }} className="cx-shade fixed inset-0 z-[70] m-0 h-full max-h-none w-full max-w-none bg-transparent backdrop:bg-navy-950/45">
+    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === ref.current) close(); }} className="cx-shade fixed inset-0 z-[70] m-0 h-full max-h-none w-full max-w-none bg-transparent backdrop:bg-navy-950/45 dark:backdrop:bg-black/60">
       <div onClick={(e) => { if (e.target === e.currentTarget) close(); }} className="flex h-full items-end justify-center">
-        <div className="cx-sheet no-scrollbar max-h-[90svh] w-full max-w-[480px] overflow-y-auto rounded-t-[2.2rem] bg-[#f4f6ef] px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3 text-ink">
-          <span className="mx-auto block h-1.5 w-11 rounded-full bg-navy-900/15" />
+        <div className="cx-sheet no-scrollbar max-h-[90svh] w-full max-w-[480px] overflow-y-auto rounded-t-[2.2rem] bg-sheet px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3 text-fg">
+          <span className="mx-auto block h-1.5 w-11 rounded-full bg-fg/15 dark:bg-fg/35" />
           <div className="mb-4 mt-4 flex items-start justify-between gap-4">
-            <h2 className="text-[23px] font-semibold leading-tight text-navy-900">{title}</h2>
-            <button type="button" onClick={close} aria-label="Close" className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-900/[0.07] text-navy-900">
+            <h2 className="text-[23px] font-semibold leading-tight text-fg">{title}</h2>
+            <button type="button" onClick={close} aria-label="Close" className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fg/[0.07] text-fg">
               <AppIcon name="close" size={19} />
             </button>
           </div>
@@ -157,9 +157,9 @@ export function Field({ label, hint, area, ...rest }: { label: string; hint?: st
   const id = `f-${rest.name}`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block px-1 text-[14.5px] font-semibold text-navy-900">{label}</label>
+      <label htmlFor={id} className="mb-1.5 block px-1 text-[14.5px] font-semibold text-fg">{label}</label>
       {area ? <textarea id={id} className="field" {...(rest as React.TextareaHTMLAttributes<HTMLTextAreaElement>)} /> : <input id={id} className="field" {...rest} />}
-      {hint ? <p className="mt-1.5 px-1 text-[13.5px] leading-snug text-navy-900/60">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 px-1 text-[13.5px] leading-snug text-fg/60">{hint}</p> : null}
     </div>
   );
 }
@@ -171,7 +171,7 @@ export function Chips({ name, options, value, onChange, many }: { name?: string;
       {options.map((o) => {
         const on = value.includes(o.value);
         return (
-          <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(many ? (on ? value.filter((x) => x !== o.value) : [...value, o.value]) : [o.value])} className={cx("tap inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-medium transition-colors", on ? "bg-navy-800 text-white" : "bg-white text-navy-900 ring-1 ring-navy-900/10")}>
+          <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(many ? (on ? value.filter((x) => x !== o.value) : [...value, o.value]) : [o.value])} className={cx("tap inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-medium transition-colors", on ? "bg-pick text-white" : "bg-card text-fg ring-1 ring-fg/10 dark:ring-fg/20")}>
             {on && many ? <AppIcon name="tick" size={15} className="text-lime-400" /> : null}
             {o.label}
           </button>
@@ -188,8 +188,8 @@ export function FormChips({ initial, ...rest }: Omit<Parameters<typeof Chips>[0]
 
 export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx("relative h-8 w-[3.4rem] shrink-0 rounded-full transition-colors", on ? "bg-lime-500" : "bg-navy-900/20")}>
-      <span className={cx("absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform", on && "translate-x-[1.4rem]")} />
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx("relative h-8 w-[3.4rem] shrink-0 rounded-full transition-colors", on ? "bg-lime-500" : "bg-fg/20 dark:bg-fg/35")}>
+      <span className={cx("absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform", on && "translate-x-[1.4rem] dark:bg-navy-900")} />
     </button>
   );
 }

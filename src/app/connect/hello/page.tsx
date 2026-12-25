@@ -12,9 +12,9 @@ export default async function Hello() {
   if (!me) redirect("/connect/sign-in");
   return (
     <main className="cx-col cx-page-bare cx-top cx-in">
-      <span className="mist-lime mt-8 inline-flex h-16 w-16 items-center justify-center rounded-full text-navy-900"><AppIcon name="halo" size={30} /></span>
-      <h1 className="mt-6 text-[32px] font-semibold leading-tight text-navy-900">Welcome. What should we call you?</h1>
-      <p className="mt-2 text-[16px] leading-relaxed text-navy-900/70">Your visitor and our team will see your name.</p>
+      <span className="mist-lime mt-8 inline-flex h-16 w-16 items-center justify-center rounded-full text-fg"><AppIcon name="halo" size={30} /></span>
+      <h1 className="mt-6 text-[32px] font-semibold leading-tight text-fg">Welcome. What should we call you?</h1>
+      <p className="mt-2 text-[16px] leading-relaxed text-fg/70">Your visitor and our team will see your name.</p>
       <ActForm action={saveMe} submit="Let’s go" liquid className="mt-7">
         <input type="hidden" name="first" value="1" />
         <div className="space-y-5">

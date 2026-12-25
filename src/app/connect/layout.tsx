@@ -6,6 +6,7 @@ import { catchInstall } from "@/components/app/catch-install";
 import { Toasts } from "@/components/app/client";
 import { StartHelper } from "@/components/app/PushToggle";
 import { Splash } from "@/components/app/Splash";
+import { ThemeSetup } from "@/components/app/Theme";
 import { fontClasses } from "@/lib/fonts";
 
 // iPhones show a blank white screen while an app opens unless there is a picture of exactly their size.
@@ -34,13 +35,14 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#e9eee6",
+  // No themeColor here: Theme.tsx sets it, because it changes with dark mode.
 };
 
 export default function ConnectLayout({ children }: LayoutProps<"/connect">) {
   return (
     <html lang="en-GB" data-scroll-behavior="smooth" className={fontClasses} suppressHydrationWarning>
       <body className="cx">
+        <ThemeSetup />
         <script dangerouslySetInnerHTML={{ __html: catchInstall }} />
         <Splash />
         <GooFilter />

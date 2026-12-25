@@ -23,8 +23,8 @@ export default async function Join({ searchParams }: PageProps<"/connect/join">)
         <JoinSteps token={token} id={user.id} name={user.name} phone={user.phone ?? ""} days={user.profile.days ?? []} about={user.profile.about ?? ""} by={user.prefs.invite!.by} visitor={user.role === "staff"} />
       ) : (
         <div className="cx-in mt-10">
-          <h1 className="text-[31px] font-semibold leading-tight text-navy-900">This invite isn’t working any more</h1>
-          <p className="mt-3 text-[16.5px] leading-relaxed text-navy-900/75">It may have run out or been used already. If you’ve joined before, just sign in with your email. If not, ask the office to send you a new one.</p>
+          <h1 className="text-[31px] font-semibold leading-tight text-fg">This invite isn’t working any more</h1>
+          <p className="mt-3 text-[16.5px] leading-relaxed text-fg/75">It may have run out or been used already. If you’ve joined before, just sign in with your email. If not, ask the office to send you a new one.</p>
           <div className="mt-7"><LiquidButton size="lg" className="liquid-wide" href="/connect/sign-in">Sign in</LiquidButton></div>
         </div>
       )}

@@ -29,8 +29,8 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
   const [note, setNote] = useState("");
   const [finishing, setFinishing] = useState(false);
   if (v.status === "finished" || v.status === "cancelled" || v.status === "requested") return null;
-  if (v.status === "no_answer") return <p className="glass rounded-[1.7rem] p-5 text-[16px] leading-relaxed text-navy-900">You told us there was no answer. The office is dealing with it. Please keep your phone close.</p>;
-  if (!today) return v.status === "confirmed" ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-navy-900">This visit is {friendlyDay(v.starts_at) === "Tomorrow" ? "tomorrow" : `on ${friendlyDay(v.starts_at)}`}. The buttons will show on the day.</p> : null;
+  if (v.status === "no_answer") return <p className="glass rounded-[1.7rem] p-5 text-[16px] leading-relaxed text-fg">You told us there was no answer. The office is dealing with it. Please keep your phone close.</p>;
+  if (!today) return v.status === "confirmed" ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-fg">This visit is {friendlyDay(v.starts_at) === "Tomorrow" ? "tomorrow" : `on ${friendlyDay(v.starts_at)}`}. The buttons will show on the day.</p> : null;
 
   return (
     <>
@@ -68,11 +68,11 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
 
       <Sheet open={sheet === "off"} close={() => setSheet("")} title="How long will it take?">
         <Chips options={[5, 10, 15, 20, 30, 45, 60].map((m) => ({ value: String(m), label: `${m} min` }))} value={[eta]} onChange={(x) => setEta(x[0])} />
-        <p className="mt-4 text-[14.5px] text-navy-900/70">We’ll tell the family you’re on the way.</p>
+        <p className="mt-4 text-[14.5px] text-fg/70">We’ll tell the family you’re on the way.</p>
         <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => setOff(v.id, Number(eta)), () => setSheet(""))}>Set off</MainButton></div>
       </Sheet>
       <Sheet open={sheet === "none"} close={() => setSheet("")} title="No answer at the door?">
-        <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-[16px] leading-snug text-navy-900"><li>Knock and ring again. Give it a few minutes.</li><li>Try calling {v.person.first}.</li><li>If you can see or hear that something is wrong, <a href="tel:999" className="font-semibold text-[#a02026] underline">call 999 first</a>.</li></ol>
+        <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-[16px] leading-snug text-fg"><li>Knock and ring again. Give it a few minutes.</li><li>Try calling {v.person.first}.</li><li>If you can see or hear that something is wrong, <a href="tel:999" className="font-semibold text-danger underline">call 999 first</a>.</li></ol>
         <textarea aria-label="What did you notice?" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you notice? Lights on, car outside, curtains closed…" className="field" />
         <Btn tone="red" className="mt-4 w-full" busy={busy} onClick={() => act(() => noAnswer(v.id, note), () => setSheet(""))}>Tell the office now</Btn>
       </Sheet>
@@ -93,7 +93,7 @@ function Tasks({ v }: { v: VisitView }) {
           <li key={i}>
             <button type="button" role="checkbox" aria-checked={on} onClick={() => { setNow({ ...now, [i]: !on }); act(async () => { const r = await tickTask(v.id, i, !on); if (!r.ok) setNow((x) => ({ ...x, [i]: on })); return r; }); }} className="tap flex min-h-14 w-full items-center gap-3.5 rounded-[1.2rem] bg-white/10 px-4 text-left text-[16px]">
               <span className={cx("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors", on ? "draw-tick bg-lime-500 text-navy-900" : "border-2 border-white/50")}>{on ? <AppIcon name="tick" size={18} /> : null}</span>
-              <span className={on ? "text-white/75" : ""}>{t.label}</span>
+              <span className={on ? "text-white/75 dark:text-white/95" : ""}>{t.label}</span>
             </button>
           </li>
         );
@@ -141,13 +141,13 @@ function Finish({ v, cameraOn, open, close }: { v: VisitView; cameraOn: boolean;
   };
   return (
     <Sheet open={open} close={close} title={`How was ${v.person.first} today?`}>
-      {cameraOn ? <p className="mb-4 flex items-center gap-2.5 rounded-2xl bg-[#fff1cf] p-3.5 text-[15px] font-medium leading-snug text-[#5a3e00]"><AppIcon name="camera" size={20} className="shrink-0" /> Please turn the camera off as you leave. Finishing marks it as off.</p> : null}
+      {cameraOn ? <p className="mb-4 flex items-center gap-2.5 rounded-2xl bg-warn p-3.5 text-[15px] font-medium leading-snug text-warn-fg"><AppIcon name="camera" size={20} className="shrink-0" /> Please turn the camera off as you leave. Finishing marks it as off.</p> : null}
       <div className="grid grid-cols-4 gap-2">
         {moods.map((m) => (
-          <button key={m.id} type="button" aria-pressed={mood === m.id} onClick={() => setMood(m.id)} className={cx("tap flex flex-col items-center gap-2 rounded-[1.4rem] px-1 py-3.5 text-center text-[13px] font-medium leading-tight", mood === m.id ? "bg-navy-800 text-white" : "bg-white text-navy-900")}><AppIcon name={m.id} size={34} className={mood === m.id ? "text-lime-400" : ""} />{m.label}</button>
+          <button key={m.id} type="button" aria-pressed={mood === m.id} onClick={() => setMood(m.id)} className={cx("tap flex flex-col items-center gap-2 rounded-[1.4rem] px-1 py-3.5 text-center text-[13px] font-medium leading-tight", mood === m.id ? "bg-pick text-white" : "bg-card text-fg")}><AppIcon name={m.id} size={34} className={mood === m.id ? "text-lime-400" : ""} />{m.label}</button>
         ))}
       </div>
-      <label htmlFor="note" className="mb-1.5 mt-6 block px-1 text-[15px] font-semibold text-navy-900">A few words for the family</label>
+      <label htmlFor="note" className="mb-1.5 mt-6 block px-1 text-[15px] font-semibold text-fg">A few words for the family</label>
       <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1500} placeholder="What did you do together? What made them smile?" className="field !min-h-32" />
       <div className="mt-4 flex flex-wrap gap-2.5">
         {photos.map((p) => (
@@ -158,18 +158,18 @@ function Finish({ v, cameraOn, open, close }: { v: VisitView; cameraOn: boolean;
           </span>
         ))}
         {photos.length < 4 ? (
-          <label className="tap flex h-20 min-w-20 cursor-pointer items-center justify-center gap-2 rounded-[1.2rem] border-2 border-dashed border-navy-900/25 px-4 text-[15px] font-semibold text-navy-900">
+          <label className="tap flex h-20 min-w-20 cursor-pointer items-center justify-center gap-2 rounded-[1.2rem] border-2 border-dashed border-fg/25 dark:border-fg/40 px-4 text-[15px] font-semibold text-fg">
             {adding ? <Spinner /> : <AppIcon name="camera" size={22} />} {photos.length ? "" : "Add a photo"}
             <input type="file" accept="image/*" className="sr-only" disabled={adding} onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
         ) : null}
       </div>
-      <p className="mt-2 px-1 text-[13.5px] text-navy-900/65">Only take photos if {v.person.first} says it’s okay.</p>
-      <div className="mt-6 rounded-[1.6rem] bg-white p-4">
-        <label htmlFor="secret" className="block text-[15px] font-semibold text-navy-900">For the office only</label>
-        <p className="mb-2.5 text-[14px] text-navy-900/65">The family won’t see this.</p>
+      <p className="mt-2 px-1 text-[13.5px] text-fg/65">Only take photos if {v.person.first} says it’s okay.</p>
+      <div className="mt-6 rounded-[1.6rem] bg-card p-4">
+        <label htmlFor="secret" className="block text-[15px] font-semibold text-fg">For the office only</label>
+        <p className="mb-2.5 text-[14px] text-fg/65">The family won’t see this.</p>
         <textarea id="secret" value={secret} onChange={(e) => setSecret(e.target.value)} maxLength={1500} placeholder="Anything we should know?" className="field !min-h-20" />
-        <label className="mt-3 flex cursor-pointer items-center gap-3 text-[15px] font-medium text-navy-900"><input type="checkbox" checked={concern} onChange={(e) => setConcern(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#a02026]" /> I’m worried about something</label>
+        <label className="mt-3 flex cursor-pointer items-center gap-3 text-[15px] font-medium text-fg"><input type="checkbox" checked={concern} onChange={(e) => setConcern(e.target.checked)} className="h-6 w-6 shrink-0 accent-danger" /> I’m worried about something</label>
       </div>
       <div className="mt-6"><MainButton variant="navy" icon="tick" busy={busy} disabled={adding} onClick={() => act(() => finishVisit(v.id, { mood, note, photos: photos.map((p) => p.name), private_note: secret, concern }), close)}>Finish and send</MainButton></div>
     </Sheet>
@@ -182,10 +182,10 @@ export function HelpButton({ visitId }: { visitId: string | null }) {
   const [note, setNote] = useState("");
   return (
     <>
-      <Btn tone="line" className="w-full !text-[#a02026]" icon="alert" onClick={() => setOpen(true)}>I need help</Btn>
+      <Btn tone="line" className="w-full !text-danger" icon="alert" onClick={() => setOpen(true)}>I need help</Btn>
       <Sheet open={open} close={() => setOpen(false)} title="We’re here">
         <a href="tel:999" className="btn btn-red w-full"><AppIcon name="phone" size={20} /> Call 999</a>
-        <p className="mb-5 mt-2.5 text-center text-[14.5px] text-navy-900/70">If anyone is in danger or badly hurt, do this first.</p>
+        <p className="mb-5 mt-2.5 text-center text-[14.5px] text-fg/70">If anyone is in danger or badly hurt, do this first.</p>
         <textarea aria-label="What’s happening?" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What’s happening? (optional)" className="field" />
         <Btn className="mt-3 w-full" busy={busy} onClick={() => act(() => needHelp(visitId, note), () => setOpen(false))}>Alert the office</Btn>
       </Sheet>

@@ -31,9 +31,9 @@ export default async function ChatPage({ params }: PageProps<"/connect/messages/
     <main className="flex h-svh flex-col">
       <Live every={6} />
       <header className="cx-top flex items-center gap-3 px-[1.15rem] pb-3">
-        <Link href="/connect/messages" aria-label="Back" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy-900"><AppIcon name="chevronLeft" size={22} /></Link>
+        <Link href="/connect/messages" aria-label="Back" className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="chevronLeft" size={22} /></Link>
         <Avatar who={found.person} size={44} />
-        <div className="min-w-0"><h1 className="truncate text-[18px] font-semibold leading-tight text-navy-900">{first}’s chat</h1><p className="truncate text-[13.5px] text-navy-900/65">Family, visitor and the AngelCheck team</p></div>
+        <div className="min-w-0"><h1 className="truncate text-[18px] font-semibold leading-tight text-fg">{first}’s chat</h1><p className="truncate text-[13.5px] text-fg/65">Family, visitor and the AngelCheck team</p></div>
       </header>
       <Chat personId={id} bubbles={bubbles} ideas={ideas} />
     </main>
