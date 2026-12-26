@@ -12,19 +12,19 @@ import { firstName } from "./words";
  */
 
 const MIN = 60_000;
-/** Minutes after the start before a visitor who hasn't arrived counts as late. Matches the label on the visit. */
+/** Minutes after the start, or after the new time they gave us, before a visitor who hasn't arrived raises an alert. */
 const LATE = 15;
 /** Minutes past the planned end before an unfinished visit raises an alert. */
 export const OVER = 20;
 /** Minutes before the office is reminded, once, that nobody has taken a follow-up. */
 const AGAIN = 15;
 
-type About = Pick<Visit, "id" | "person_id" | "staff_id" | "starts_at">;
-const idFor = (kind: FollowUp["kind"], v: About | null) => (kind === "help" || !v ? `help:${newId()}` : kind === "late" ? `${v.id}:late:${Date.parse(v.starts_at)}` : `${v.id}:${kind}`);
+type About = Pick<Visit, "id" | "person_id" | "staff_id" | "starts_at" | "delay">;
+const idFor = (kind: FollowUp["kind"], v: About | null) => (kind === "help" || !v ? `help:${newId()}` : kind === "late" ? `${v.id}:late:${Date.parse(v.starts_at)}${v.delay ? `:${Date.parse(v.delay.due)}` : ""}` : `${v.id}:${kind}`);
 
 /** Adds a follow-up. False if this one was already raised. */
-async function raise(kind: FollowUp["kind"], v: About | null, staffId: string | null, note: string, by: string, what: string): Promise<boolean> {
-  const id = idFor(kind, v);
+async function raise(kind: FollowUp["kind"], v: About | null, staffId: string | null, note: string, by: string, what: string, part = ""): Promise<boolean> {
+  const id = `${idFor(kind, v)}${part && `:${part}`}`;
   if (await followUps.get(id)) return false;
   const row: FollowUp = { id, kind, visit_id: v?.id ?? null, person_id: v?.person_id ?? null, staff_id: staffId, note, status: "open", owner_id: null, outcome: [], log: [{ at: now(), by, what }], again_at: null, closed_at: null, rev: 1, created_at: now() };
   try {
@@ -36,10 +36,10 @@ async function raise(kind: FollowUp["kind"], v: About | null, staffId: string | 
   }
 }
 
-/** From the visitor's buttons. The office is alerted separately, so a problem saving this never stops the visitor. */
-export async function followUp(kind: "concern" | "no_answer" | "help", v: Visit | null, staff: AppUser, note: string) {
+/** From the visitor's buttons. `part` tells apart several worries about one visit. The office is alerted separately, so a problem saving this never stops the visitor. */
+export async function followUp(kind: "concern" | "no_answer" | "help", v: Visit | null, staff: AppUser, note: string, part = "") {
   const what = { concern: "Raised a concern", no_answer: "Got no answer at the door", help: "Asked for help" }[kind];
-  await raise(kind, v, staff.id, note, staff.name, what).catch((e) => console.error("[connect] follow-up not saved", e));
+  await raise(kind, v, staff.id, note, staff.name, what, part).catch((e) => console.error("[connect] follow-up not saved", e));
 }
 
 /** Changes a follow-up and adds a line to its history. Tried again if someone else changed it at the same moment. */
@@ -100,10 +100,12 @@ export async function viewFollowUps(list: FollowUp[], me: AppUser): Promise<Foll
 
 /** When the visit should have finished: its length from when the visitor arrived. */
 export const dueToEnd = (v: Pick<Visit, "times" | "starts_at" | "minutes">) => Date.parse(v.times.arrived ?? v.starts_at) + v.minutes * MIN;
+/** When the visitor should be there: the start, or the later time they gave us. */
+const dueToArrive = (v: Pick<Visit, "starts_at" | "delay">) => Math.max(Date.parse(v.starts_at), v.delay ? Date.parse(v.delay.due) : 0);
 /** What is wrong with a visit right now, if anything. */
 export function behind(v: Visit, at = Date.now()): "late" | "overdue" | null {
   if (v.status === "arrived") return at > dueToEnd(v) + OVER * MIN ? "overdue" : null;
-  return (v.status === "confirmed" || v.status === "on_way") && at > Date.parse(v.starts_at) + LATE * MIN ? "late" : null;
+  return (v.status === "confirmed" || v.status === "on_way") && at > dueToArrive(v) + LATE * MIN ? "late" : null;
 }
 
 /** Run every few minutes: raises each late or unfinished visit once, and reminds the office once if nobody takes a follow-up. */
@@ -116,7 +118,9 @@ export async function watchVisits(): Promise<{ raised: number; reminded: number 
     if (!kind) continue;
     const end = clock(new Date(dueToEnd(v)).toISOString());
     const start = clock(v.starts_at);
-    if (!(await raise(kind, v, v.staff_id, "", "AngelCheck Connect", kind === "late" ? `Due to start at ${start}, and nobody has arrived` : `Due to finish at ${end}, and still open`))) continue;
+    const said = v.delay && Date.parse(v.delay.due) > Date.parse(v.starts_at) ? clock(v.delay.due) : "";
+    const missed = said ? `The visit was due to start at ${start}. The visitor said they’d be there at about ${said}, and nobody has arrived.` : `The visit was due to start at ${start}.`;
+    if (!(await raise(kind, v, v.staff_id, "", "AngelCheck Connect", kind === "late" ? (said ? `Said they’d arrive at about ${said}, and nobody has arrived` : `Due to start at ${start}, and nobody has arrived`) : `Due to finish at ${end}, and still open`))) continue;
     // The visitor may have tapped the button while this was being saved.
     const fresh = await visits.get(v.id);
     if (!fresh || behind(fresh) !== kind) {
@@ -128,7 +132,7 @@ export async function watchVisits(): Promise<{ raised: number; reminded: number 
     const name = person?.name ?? "someone";
     const url = `/connect/visits/${v.id}`;
     const call = staff ? ` Please check ${firstName(staff.name)} is safe.${staff.phone ? ` Call ${staff.phone}.` : ""}` : " Nobody has this visit.";
-    await notifyOffice({ title: followUpTitle(kind, name), body: kind === "late" ? `The visit was due to start at ${start}.${call}` : `The visit was due to finish at ${end}.${call}`, url, icon: "alert", email: "yes", tag: `${v.id}:watch` });
+    await notifyOffice({ title: followUpTitle(kind, name), body: kind === "late" ? `${missed}${call}` : `The visit was due to finish at ${end}.${call}`, url, icon: "alert", email: "yes", tag: `${v.id}:watch` });
     const first = firstName(name);
     await notify([staff?.id], (t) =>
       kind === "late"

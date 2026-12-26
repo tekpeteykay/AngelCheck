@@ -8,16 +8,18 @@ import { Avatar, Cover, Fact, Stars, Status, StepBars, Timeline } from "@/compon
 import { AssignVisitor, CheckUpdate, Offers } from "@/components/app/OfficeVisit";
 import { withParts } from "@/components/app/parts";
 import { PushCard } from "@/components/app/PushToggle";
+import { AddNote, NoteToCheck } from "@/components/app/VisitNotes";
 import { StaffVisit } from "@/components/app/StaffVisit";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { answerBy, cameraCheckOf, cameraJobs, cameraOf, checkState, familyView, isOn } from "@/lib/app/camera";
 import { FollowUpCard } from "@/components/app/FollowUp";
 import { followUpsFor, viewFollowUps } from "@/lib/app/followups";
 import { choicesFor } from "@/lib/app/offers";
-import { appKeys, cameraSettings, users, type AppUser, type Camera, type CameraSettings, type Person, type Visit } from "@/lib/app/store";
+import { appKeys, cameraSettings, users, type AppUser, type Camera, type CameraSettings, type Person, type Visit, type VisitNote } from "@/lib/app/store";
 import { addDays, clock, dayKey, friendlyTime, longDay } from "@/lib/app/time";
+import { canAddNote, notesOn } from "@/lib/app/visit-notes";
 import { viewVisits, visitFor } from "@/lib/app/visits";
-import { firstName, liveStatuses, minutesLabel, moodLabel, photoUrl } from "@/lib/app/words";
+import { delayReason, firstName, liveStatuses, minutesLabel, moodLabel, photoUrl } from "@/lib/app/words";
 import { listed, say } from "@/lib/i18n/translate";
 
 export const generateMetadata = () => titled(say("Visit"));
@@ -35,7 +37,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   const { person } = access;
   const live = liveStatuses.includes(v.status);
   const open = v.status === "requested" || v.status === "confirmed";
-  const [filming, cam, check] = await Promise.all([cameraSettings(), cameraOf(visit), cameraCheckOf(visit.person_id).then(checkState)]);
+  const [filming, cam, check, notes] = await Promise.all([cameraSettings(), cameraOf(visit), cameraCheckOf(visit.person_id).then(checkState), notesOn(visit, me)]);
   const toCheck = me.role === "office" && filming.on && cam.wanted && (open || live) && check !== "ok";
   // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
   const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
@@ -60,6 +62,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           </span>
           <h1 className="text-[29px] font-semibold leading-[1.12]">{v.title}</h1>
           <p className="mt-1.5 text-[16.5px] text-white/90">{t("{day}, {time}", { day: longDay(v.starts_at, t), time: clock(v.starts_at) })}</p>
+          {v.expected ? <p className="mt-1 text-[16.5px] font-semibold text-lime-400">{t("Expected at about {time}", { time: clock(v.expected) })}</p> : null}
           {me.role === "client" ? <span className="text-white"><YourTime at={v.starts_at} /></span> : null}
           <div data-guide="progress" className="mt-5"><StepBars status={v.status} dark /></div>
         </div>
@@ -96,7 +99,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {me.role === "staff" && showCamera && (open || live) ? <StaffCamera id={v.id} first={v.person.first} here={v.status === "arrived"} c={{ wanted: cam.wanted && check === "ok" && (filming.on || isOn(cam)), said: cam.said, on: isOn(cam), spans: cam.spans }} cameras={filming.cameras} /> : null}
         {me.role === "staff" ? <StaffVisit v={v} today={dayKey(v.starts_at) === dayKey()} phone={me.phone} cameraOn={isOn(cam)} /> : null}
         {toCheck ? <Link href={`/connect/cameras/check/${person.id}`} className="tap flex items-center gap-3.5 rounded-[1.6rem] bg-warn p-4 text-warn-fg"><AppIcon name="camera" size={25} className="shrink-0" /><span className="flex-1"><span className="block font-display text-[16.5px] font-semibold">{check === "no" ? "You said no to a camera here" : "Check before a camera is used"}</span><span className="block text-[14.5px]">{check === "no" ? "Tap to read why, or to look at it again." : `Tap to do the risk assessment for ${v.person.first}’s home.`}</span></span><AppIcon name="chevronRight" size={20} /></Link> : null}
-        {me.role === "office" ? <OfficePart visit={visit} person={person} me={me} /> : null}
+        {me.role === "office" ? <OfficePart visit={visit} person={person} me={me} notes={notes} /> : null}
 
         {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-fg/75">{visit.cancel_reason && me.role !== "staff" ? t("This visit was cancelled: “{reason}”.", { reason: t(visit.cancel_reason) }) : t("This visit was cancelled.")}{v.payment === "paid" ? ` ${t("Our team will be in touch about your payment.")}` : ""}</p></Card> : null}
         {v.status === "no_answer" && me.role === "client" ? <Card><p className="text-[16px] leading-relaxed text-fg">{t("There was no answer at the door. Our team is looking into it and will be in touch with you. If you have news of {name}, please send us a message.", { name: v.person.first })}</p></Card> : null}
@@ -112,9 +115,28 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
             </div>
             <p dir="auto" className="mt-4 whitespace-pre-line text-[17px] leading-relaxed">{v.update.note}</p>
             <Photos names={v.update.photos} />
+            {me.role === "client" ? notes.map((n) => (
+              <div key={n.id} className="mt-4 border-t border-fg/15 pt-4">
+                <p className="text-[14px] font-semibold text-fg/75">{t("Added later")}</p>
+                <p dir="auto" className="mt-1 whitespace-pre-line text-[17px] leading-relaxed">{n.text}</p>
+              </div>
+            )) : null}
             {v.staff ? <p className="mt-4 text-[14.5px] font-medium text-fg/75">{t("From {name}", { name: v.staff.first })}</p> : null}
           </section>
         ) : null}
+        {me.role === "staff" && notes.length ? (
+          <Card title={t("Added after the visit")}>
+            <ul className="space-y-4">
+              {notes.map((n) => (
+                <li key={n.id}>
+                  <p dir="auto" className="whitespace-pre-line break-words text-[16px] leading-relaxed text-fg">{n.text}</p>
+                  <p className="mt-1 text-[14px] text-fg/65">{friendlyTime(n.created_at, t)} · {n.private ? t("Only the office sees this") : n.ok_at ? t("The family can read this") : t("The office will read it first")}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        {me.role === "staff" && canAddNote(visit) ? <AddNote id={v.id} /> : null}
         {me.role === "client" && v.status === "finished" && v.update && v.staff ? <RateVisit id={v.id} staff={v.staff.first} rating={v.rating} /> : null}
       </div>
       <div className="cx-in order-4 space-y-4 px-[1.15rem] pt-4">
@@ -204,7 +226,7 @@ async function Recording({ cam, settings, first }: { cam: Camera; settings: Came
   return <OfficeCameraCard id={cam.id} first={first} on={isOn(cam)} o={{ camera: cam.camera, wornBy: name(cam.worn_by), deleteOn: cam.delete_on!, deletedAt: cam.deleted_at, due: (await cameraJobs([cam])).due.length > 0, asks: cam.asks.map((a) => ({ ...a, who: name(a.by), until: answerBy(a.at) })), log: cam.log, hasLink: !!settings.url }} />;
 }
 
-async function OfficePart({ visit, person, me }: { visit: Visit; person: Person; me: AppUser }) {
+async function OfficePart({ visit, person, me, notes }: { visit: Visit; person: Person; me: AppUser; notes: VisitNote[] }) {
   const open = visit.status === "requested" || visit.status === "confirmed";
   const [all, owner, wanted, follow] = await Promise.all([open ? choicesFor([visit]) : null, users.get(person.owner_id), users.get(visit.want_staff_id), followUpsFor([visit.id]).then((list) => viewFollowUps(list, me))]);
   const choices = all?.get(visit.id) ?? [];
@@ -231,6 +253,9 @@ async function OfficePart({ visit, person, me }: { visit: Visit; person: Person;
           {u.private_note && !u.concern ? <p className="mt-4 rounded-2xl bg-warn p-3.5 text-[15px] text-warn-fg"><strong className="font-semibold">For the office only:</strong> {u.private_note}</p> : null}
         </CheckUpdate>
       ) : null}
+      {/* A worry added later is already in its follow-up above. */}
+      {notes.filter((n) => !(n.concern && follow.some((f) => f.kind === "concern" && f.note === n.text))).map((n) => <NoteToCheck key={n.id} id={n.id} text={n.text} when={friendlyTime(n.created_at)} state={n.private ? "office" : n.ok_at ? "shared" : "waiting"} original={n.original} by={n.ok_by} family={owner ? firstName(owner.name) : "The family"} ready={!!visit.update_ok_at} />)}
+      {visit.delay && visit.status !== "requested" && visit.status !== "cancelled" ? <p className="rounded-2xl bg-warn px-4 py-3 text-[14.5px] leading-snug text-warn-fg"><strong className="font-semibold">Said they were running late:</strong> {delayReason(visit.delay.reason)}. Told us at {clock(visit.delay.at)}, expecting to arrive at about {clock(visit.delay.due)}.{visit.delay.note ? ` “${visit.delay.note}”` : ""}</p> : null}
       {visit.place ? <p className={`rounded-2xl px-4 py-3 text-[14.5px] font-medium ${visit.place.near ? "bg-ok/70 text-ok-fg" : "bg-bad-soft text-bad"}`}>{visit.place.near ? "Checked in at the right place." : `Checked in ${(visit.place.metres / 1000).toFixed(1)} km from the postcode.`}</p> : null}
     </>
   );

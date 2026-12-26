@@ -7,8 +7,9 @@ import { waitingReferrals } from "@/lib/app/orgs";
 import { siteUrl } from "@/lib/stripe";
 import { addDays, clock, dayKey, friendlyDay, longDay, ukTime, nowMs } from "@/lib/app/time";
 import { viewVisits } from "@/lib/app/visits";
+import { waitingNotes } from "@/lib/app/visit-notes";
 import { clearedOn, missingChecks, vettingFor } from "@/lib/app/vetting";
-import { firstName, liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
+import { delayReason, firstName, liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
@@ -20,7 +21,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   const today = dayKey();
   const from = ukTime(today, "00:00").toISOString();
   const to = ukTime(addDays(today, 1), "00:00").toISOString();
-  const [dayRows, asked, finished, staff, clients, keys, follow, stopped, referred] = await Promise.all([
+  const [dayRows, asked, finished, staff, clients, keys, follow, stopped, referred, newNotes] = await Promise.all([
     visits.list({ gte: { starts_at: from }, lt: { starts_at: to }, order: ["starts_at", "asc"] }),
     visits.list({ eq: { status: "requested" }, gte: { starts_at: from }, order: ["starts_at", "asc"], limit: 40 }),
     visits.list({ in: { status: ["finished", "no_answer"] }, gte: { starts_at: new Date(nowMs() - 14 * 86400_000).toISOString() }, eq: { update_ok_at: null }, order: ["starts_at", "asc"] }),
@@ -30,6 +31,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
     openFollowUps().then((list) => viewFollowUps(list, me)),
     watchStopped(`${siteUrl()}/api/cron/watch`),
     waitingReferrals(),
+    waitingNotes(),
   ]);
   const day = (await viewVisits(dayRows, me)).filter((v) => v.status !== "cancelled");
   const choices = await choicesFor(asked);
@@ -38,10 +40,13 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   const ready = asking.filter((v) => offersOn(v.id).length);
   const wait = asking.filter((v) => !ready.includes(v));
   const toCheck = await viewVisits(finished.filter((v) => v.status === "finished"), me);
+  const noted = await viewVisits(await visits.list({ in: { id: [...new Set(newNotes.map((n) => n.visit_id))].filter((id) => !toCheck.some((v) => v.id === id)) } }), me);
   // Visits with a follow-up show as that instead. The rest covers ones from before follow-ups, and the minutes before the timer runs.
   const followed = await followUpsFor([...finished, ...dayRows].map((v) => v.id)).then((list) => new Set(list.map((f) => f.visit_id)));
   const urgent = await viewVisits(finished.filter((v) => !followed.has(v.id)).filter((v) => (v.status === "no_answer" && dayKey(v.starts_at) >= addDays(today, -1)) || (v.status === "finished" && v.update?.concern)), me);
-  const late = day.filter((v) => v.late && !followed.has(v.id));
+  const late = day.filter((v) => v.late && !v.delay && !followed.has(v.id));
+  // They told us they're late. Once they miss the new time too, the follow-up shows instead.
+  const told = day.filter((v) => v.expected && v.delay && !follow.some((f) => f.visit_id === v.id && f.kind === "late"));
   const over = day.filter((v) => !followed.has(v.id) && dayRows.some((r) => r.id === v.id && behind(r) === "overdue"));
   const live = day.filter((v) => liveStatuses.includes(v.status));
   const done = day.filter((v) => v.status === "finished").length;
@@ -67,11 +72,12 @@ export async function OfficeHome({ me }: { me: AppUser }) {
       <Live every={15} />
       <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
       <div className="cx-in space-y-7">
-        {stopped || [...follow, ...urgent, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due, ...toAssess].length ? (
+        {stopped || [...follow, ...urgent, ...told, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due, ...toAssess].length ? (
           <section className="cx-many space-y-2">
             {follow.map((f) => <Alert key={f.id} guide="follow" soft={f.status === "handling"} href={f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups"} title={f.title} text={f.owner ? `${f.mine ? "You’re" : `${f.owner} is`} dealing with this.` : "Nobody has this yet. Tap to open."} />)}
             {stopped ? <Alert href="/connect/follow-ups" title="Overdue alerts have stopped" text="We can’t warn you about late visits right now. Please check on visitors yourself and tell whoever looks after the app." /> : null}
             {urgent.map((v) => <Alert key={v.id} href={`/connect/visits/${v.id}`} title={v.status === "no_answer" ? `No answer: ${v.person.name}` : `Concern: ${v.person.name}`} text={`${v.staff?.first ?? "Visitor"}, ${clock(v.starts_at)}. Tap to read.`} />)}
+            {told.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`${v.staff?.first ?? "The visitor"} is running late for ${v.person.first}`} text={`${delayReason(v.delay!.reason)}. Due at ${clock(v.starts_at)}, now expected at about ${clock(v.expected!)}.`} />)}
             {late.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Running late: ${v.person.name}`} text={`Due at ${clock(v.starts_at)}. ${v.staff ? `Check with ${v.staff.first}.` : "Nobody is assigned."}`} />)}
             {over.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Visit not finished: ${v.person.name}`} text={`It should have ended by now. Check with ${v.staff?.first ?? "the visitor"}.`} />)}
             {unchecked.map((p) => <Alert key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} title={`${p.first} has ${p.n} ${p.n === 1 ? "visit" : "visits"} but isn’t approved`} text="Finish their checks, or give the visits to someone else." />)}
@@ -104,7 +110,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
                 <Link key={v.id} href={`/connect/visits/${v.id}`} className="glass tap block rounded-[1.9rem] p-4">
                   <span className="flex items-center gap-3.5">
                     <span className="flex -space-x-3">{v.staff ? <Avatar who={v.staff} size={50} className="ring-2 ring-white dark:ring-rim" /> : null}<Avatar who={v.person} size={50} className="ring-2 ring-white dark:ring-rim" /></span>
-                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{v.staff?.first} {v.status === "arrived" ? "is with" : "to"} {v.person.first}</span><span className="block text-[14px] text-fg/65">{v.status === "arrived" ? `Since ${clock(v.times.arrived!)}, ${minutesLabel(v.minutes)}` : `Due at ${clock(v.starts_at)}`}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{v.staff?.first} {v.status === "arrived" ? "is with" : "to"} {v.person.first}</span><span className="block text-[14px] text-fg/65">{v.status === "arrived" ? `Since ${clock(v.times.arrived!)}, ${minutesLabel(v.minutes)}` : v.expected ? `Expected at about ${clock(v.expected)}` : `Due at ${clock(v.starts_at)}`}</span></span>
                   </span>
                   <span className="mb-3.5 mt-3 flex flex-wrap gap-1.5"><Status status={v.status} />{v.near === false ? <span className="inline-flex h-8 items-center rounded-full bg-bad-soft px-3 text-[13px] font-semibold text-bad">Far from address</span> : v.near ? <span className="inline-flex h-8 items-center gap-1 rounded-full bg-ok px-3 text-[13px] font-semibold text-ok-fg"><AppIcon name="pinCheck" size={15} /> At the address</span> : null}</span>
                   <StepBars status={v.status} />
@@ -135,7 +141,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
         ) : null}
         {toVet.length ? <section><Heading>New visitors</Heading><div className="tray space-y-2">{toVet.slice(0, 6).map((p) => <LinkRow key={p.u.id} guide="vet" href={`/connect/visitors/${p.u.id}/checks`} icon="badge" title={p.u.name || p.u.email} sub={p.v.status === "sent" ? `Ready to check. ${vetChecks.length - missingChecks(p.v).length} of ${vetChecks.length} done.` : "Waiting for their details"} />)}</div></section> : null}
         {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} guide="need" v={v} show="both" />)}</div></section> : null}
-        {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} guide="update" href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
+        {toCheck.length || noted.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} guide="update" href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}{noted.slice(0, 8).map((v) => <LinkRow key={v.id} guide="update" href={`/connect/visits/${v.id}`} title={v.person.name} sub={`${v.staff?.first ?? "The visitor"} added a note. Read it, then share it.`} icon="pencil" />)}</div></section> : null}
         </div>
         <div className="cx-in space-y-7">
         <section>

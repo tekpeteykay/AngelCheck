@@ -131,8 +131,14 @@ export type Visit = {
   /** The organisation that pays for it, and the price in pence when it was booked. Missing on all other visits. */
   org_id?: string | null;
   org_price?: number | null;
+  /** Set when the visitor says they're running late. Missing until migration 0017 has been run. */
+  delay?: Delay | null;
   created_at: string;
 };
+/** `due` is when they now expect to arrive. The reason and note are for the office only. */
+export type Delay = { at: string; due: string; reason: string; note: string };
+/** Something a visitor added after the visit had finished. */
+export type VisitNote = { id: string; visit_id: string; user_id: string | null; text: string; private: boolean; concern: boolean; original: string | null; ok_by: string | null; ok_at: string | null; created_at: string };
 /** A visitor saying they can take a visit that has nobody yet. */
 export type Offer = { id: string; visit_id: string; user_id: string; created_at: string };
 export type Message = { id: string; person_id: string; from_id: string | null; text: string; created_at: string };
@@ -249,6 +255,7 @@ type Tables = {
   app_family: Family;
   app_series: Series;
   app_visits: Visit;
+  app_visit_notes: VisitNote;
   app_offers: Offer;
   app_messages: Message;
   app_reads: Read;
@@ -414,6 +421,7 @@ export const people = table("app_people");
 export const family = table("app_family");
 export const series = table("app_series");
 export const visits = table("app_visits");
+export const visitNotes = table("app_visit_notes");
 export const offers = table("app_offers");
 export const messages = table("app_messages");
 export const reads = table("app_reads");
@@ -576,7 +584,9 @@ export async function appDataFor(email: string) {
     cameras.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
     followUps.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
   ]);
-  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], followUps: followed ?? [], invited };
+  // Notes this person wrote as a visitor, and ones about the people they added.
+  const noted = (await Promise.all([visitNotes.list({ eq: { user_id: user.id } }), visitNotes.list({ in: { visit_id: visitRows.map((v) => v.id) } })]).catch(ignoreMissingApp))?.flat() ?? [];
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], followUps: followed ?? [], visitNotes: noted, invited };
 }
 
 /** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
@@ -605,7 +615,7 @@ export async function eraseAppData(email: string): Promise<boolean> {
     }
     await people.remove({ eq: { owner_id: user.id } });
     await vetting.remove({ eq: { id: user.id } });
-    for (const v of their) await offers.remove({ eq: { visit_id: v.id } });
+    for (const v of their) for (const t of [offers, visitNotes] as const) await (t as typeof offers).remove({ eq: { visit_id: v.id } });
     for (const t of [notices, pushes, reads, offers] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
   }
   await users.remove({ eq: { id: user.id } });
@@ -613,7 +623,7 @@ export async function eraseAppData(email: string): Promise<boolean> {
 }
 
 export async function exportAppData(): Promise<Record<string, unknown[]>> {
-  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps, app_orgs: orgs, app_referrals: referrals };
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_visit_notes: visitNotes, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps, app_orgs: orgs, app_referrals: referrals };
   const out: Record<string, unknown[]> = {};
   const client = sb();
   for (const [name, t] of Object.entries(all)) {

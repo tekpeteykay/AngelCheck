@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addVisitPhoto, arrive, finishVisit, needHelp, noAnswer, setOff, tickTask } from "@/app/connect/actions";
+import { addVisitPhoto, arrive, finishVisit, needHelp, noAnswer, runningLate, setOff, tickTask } from "@/app/connect/actions";
 import type { VisitView } from "@/lib/app/visits";
-import { addDays, dayKey, shortDay } from "@/lib/app/time";
-import { moods, photoUrl } from "@/lib/app/words";
+import { addDays, clock, dayKey, shortDay } from "@/lib/app/time";
+import { delayReasons, moods, photoUrl } from "@/lib/app/words";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, MainButton, Sheet, shrink, Spinner, useAct, useToast } from "./client";
@@ -65,6 +65,7 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
         </section>
       ) : null}
 
+      {v.status === "confirmed" || v.status === "on_way" ? <RunningLate v={v} /> : null}
       <div className="grid grid-cols-2 gap-2.5">
         <Btn data-guide="none" tone="line" onClick={() => setSheet("none")}>{t("No answer")}</Btn>
         <HelpButton visitId={v.id} />
@@ -81,6 +82,45 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
         <Btn tone="red" className="mt-4 w-full" busy={busy} onClick={() => act(() => noAnswer(v.id, note), () => setSheet(""))}>{t("Tell the office now")}</Btn>
       </Sheet>
       <Finish v={v} cameraOn={cameraOn} open={finishing} close={() => setFinishing(false)} />
+    </>
+  );
+}
+
+const MIN = 60_000;
+/** New arrival times to pick from, counted from the start of the visit, or from now if that has passed. */
+const newTimes = (startsAt: string) => {
+  const from = Math.ceil(Math.max(Date.now(), Date.parse(startsAt)) / (5 * MIN)) * 5 * MIN;
+  return [5, 10, 15, 20, 30, 45, 60, 90].map((m) => new Date(from + m * MIN).toISOString());
+};
+
+function RunningLate({ v }: { v: VisitView }) {
+  const t = useT();
+  const { busy, act } = useAct();
+  const [open, setOpen] = useState(false);
+  const [times, setTimes] = useState<string[]>([]);
+  const [due, setDue] = useState("");
+  const [why, setWhy] = useState("");
+  const [note, setNote] = useState("");
+  const start = () => { setTimes(newTimes(v.starts_at)); setDue(""); setWhy(v.delay?.reason ?? ""); setNote(v.delay?.note ?? ""); setOpen(true); };
+  const heading = "mb-2.5 mt-6 px-1 text-[15px] font-semibold text-fg";
+  return (
+    <>
+      {v.expected ? (
+        <div className="flex items-center gap-3 rounded-[1.6rem] bg-warn p-4 text-warn-fg">
+          <AppIcon name="clock" size={24} className="shrink-0" />
+          <p className="min-w-0 flex-1 text-[15.5px] font-medium leading-snug">{t("We’re expecting you at about {time}.", { time: clock(v.expected) })}</p>
+          <button type="button" onClick={start} className="tap -my-2 min-h-11 shrink-0 px-1 text-[15px] font-semibold underline">{t("Change")}</button>
+        </div>
+      ) : <Btn data-guide="late" tone="line" icon="clock" className="w-full" onClick={start}>{t("I’m running late")}</Btn>}
+      <Sheet open={open} close={() => setOpen(false)} title={t("When will you get there?")}>
+        <p className="mb-3.5 px-1 text-[15px] text-fg/70">{t("The visit is at {time}. Pick your new time.", { time: clock(v.starts_at) })}</p>
+        <Chips options={times.map((x) => ({ value: x, label: clock(x) }))} value={[due]} onChange={(x) => setDue(x[0])} />
+        <h3 className={heading}>{t("What’s held you up?")}</h3>
+        <Chips options={delayReasons.map((r) => ({ value: r.id, label: t(r.label) }))} value={[why]} onChange={(x) => setWhy(x[0])} />
+        <textarea aria-label={t("Anything else for the office?")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={why === "other" ? t("What’s happened?") : t("Anything else for the office? (optional)")} className="field mt-4 !min-h-20" />
+        <p className="mt-2.5 px-1 text-[14.5px] leading-snug text-fg/70">{t("The family only sees your new time. The reason goes to the office.")}</p>
+        <div className="mt-5"><MainButton variant="navy" busy={busy} disabled={!due || !why} onClick={() => act(() => runningLate(v.id, due, why, note), () => setOpen(false))}>{t("Send new time")}</MainButton></div>
+      </Sheet>
     </>
   );
 }

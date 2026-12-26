@@ -36,6 +36,17 @@ export const moods = [
   { id: "okay", label: say("Doing okay") },
   { id: "low", label: say("A little low today") },
 ] as const;
+/** Why a visitor is running late. Families never see it. `office` is how the office reads it. */
+export const delayReasons = [
+  { id: "traffic", label: say("Traffic"), office: "Traffic" },
+  { id: "visit", label: say("My last visit ran over"), office: "Their last visit ran over" },
+  { id: "transport", label: say("Bus or train delay"), office: "Bus or train delay" },
+  { id: "car", label: say("Car trouble"), office: "Car trouble" },
+  { id: "address", label: say("I can’t find the address"), office: "They can’t find the address" },
+  { id: "other", label: say("Something else"), office: "Something else" },
+] as const;
+export const delayReason = (id: string) => delayReasons.find((r) => r.id === id)?.office ?? "Something else";
+
 export const moodLabel = (id: string, t: T = inEnglish) => t(moods.find((m) => m.id === id)?.label ?? "Doing okay");
 
 /** What the office must record before a visitor can be approved. `badge` is what families see once it's done. */

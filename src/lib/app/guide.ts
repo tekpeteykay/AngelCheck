@@ -113,10 +113,11 @@ export const guides: Record<string, Tip[]> = {
   ],
   available: [{ at: "offer", title: say("Offer to take it"), text: say("Tap this if you can go. The office will confirm, then you’ll see who and where.") }],
   "staff:visits": [day, visit],
-  "staff:visit": [{ at: "message", title: say("Send a message"), text: say("Tap here to write to the family and our team."), go: true }],
+  "staff:visit": [{ at: "note", title: say("Forgot something?"), text: say("Tap here to add a note after the visit.") }, { at: "message", title: say("Send a message"), text: say("Tap here to write to the family and our team."), go: true }],
   "visit-confirmed": [
     { at: "off", title: say("When you set off"), text: say("Tap this and the family will know you’re coming.") },
     { at: "route", title: say("Getting there"), text: say("Tap Directions to open the way in your map.") },
+    { at: "late", title: say("Running late?"), text: say("Tap here to give a new time. Only the office sees the reason.") },
     { at: "none", title: say("Nobody at the door?"), text: say("Tap No answer and we’ll help you with what to do.") },
     { at: "help", title: say("If something goes wrong"), text: say("Tap here to call 999 or alert the office.") },
   ],

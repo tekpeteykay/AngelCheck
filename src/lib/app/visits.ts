@@ -66,6 +66,10 @@ export type VisitView = {
   times: Visit["times"];
   near: boolean | null;
   late: boolean;
+  /** The new arrival time, once the visitor has said they're running late. */
+  expected: string | null;
+  /** Why they're late. Never filled in for a family. */
+  delay: { reason: string; note: string; at: string } | null;
   update: { mood: string; note: string; photos: string[] } | null;
   /** Finished, but the office is still reading the update. */
   updateWaiting: boolean;
@@ -106,6 +110,7 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
     const link = links.find((l) => l?.token === v.pay_token);
     const plan = plans.find((x) => x.id === link?.plan_id);
     const family = user.role === "client";
+    const coming = v.status === "confirmed" || v.status === "on_way";
     const showUpdate = v.status === "finished" && !!v.update && (!family || !!v.update_ok_at);
     return [
       {
@@ -122,7 +127,9 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
         ask: v.ask,
         times: v.times,
         near: v.place ? v.place.near : null,
-        late: (v.status === "confirmed" || v.status === "on_way") && Date.now() > Date.parse(v.starts_at) + 15 * 60_000,
+        late: coming && (Date.now() > Date.parse(v.starts_at) + 15 * 60_000 || (!!v.delay && v.delay.due > v.starts_at)),
+        expected: coming && v.delay ? v.delay.due : null,
+        delay: v.delay && !family ? { reason: v.delay.reason, note: v.delay.note, at: v.delay.at } : null,
         // Only these three parts ever leave the server for a family: never the private note or the concern flag.
         update: showUpdate ? { mood: v.update!.mood, note: v.update!.note, photos: v.update!.photos } : null,
         updateWaiting: v.status === "finished" && !v.update_ok_at,

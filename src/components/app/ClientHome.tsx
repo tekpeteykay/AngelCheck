@@ -187,7 +187,7 @@ export async function LiveCard({ v, photos }: { v: VisitView; photos: string[] }
         </span>
         <span data-guide="live" className="glass-clear block rounded-[1.8rem] p-5">
           <span className="block font-display text-[25px] font-semibold leading-[1.15]">{here ? (v.person.me ? t("{name} is with you now", { name }) : t("{name} is with {person} now", { name, person: v.person.first })) : v.person.me ? t("{name} is on the way", { name }) : t("{name} is on the way to {person}", { name, person: v.person.first })}</span>
-          <span className="mb-4 mt-1.5 block text-[15.5px] text-white/85">{here ? (last ? t("Just done: {task}", { task: inside(t(last.label), t) }) : t("Arrived at {time}", { time: clock(v.times.arrived!) })) : v.eta ? t("About {n} minutes away", { n: v.eta }) : t("Due at {time}", { time: clock(v.starts_at) })}</span>
+          <span className="mb-4 mt-1.5 block text-[15.5px] text-white/85">{here ? (last ? t("Just done: {task}", { task: inside(t(last.label), t) }) : t("Arrived at {time}", { time: clock(v.times.arrived!) })) : v.expected ? t("Expected at about {time}", { time: clock(v.expected) }) : v.eta ? t("About {n} minutes away", { n: v.eta }) : t("Due at {time}", { time: clock(v.starts_at) })}</span>
           <StepBars status={v.status} dark />
           <span className="mt-4 flex items-center justify-between">
             <span className="text-[15px] font-medium">{here && v.tasks.length ? t("{n} of {total} things done", { n: done, total: v.tasks.length }) : t("Follow the visit")}</span>
@@ -214,6 +214,7 @@ async function SoonCard({ v, photos, small }: { v: VisitView; photos: string[]; 
           </span>
           <span className="font-display text-[27px] font-semibold leading-[1.12]">{v.title}</span>
           <span className="mt-2 text-[16px] text-white/90">{t("{day}, {time}", { day: longDay(v.starts_at, t), time: clock(v.starts_at) })}</span>
+          {v.expected ? <span className="text-[16px] font-semibold text-lime-400">{t("Expected at about {time}", { time: clock(v.expected) })}</span> : null}
           <span className="text-[15px] text-white/75">{v.staff ? t("with {name}", { name: v.staff.name }) : v.person.town}</span>
         </span>
       </Link>
