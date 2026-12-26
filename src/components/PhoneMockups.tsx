@@ -1,7 +1,10 @@
 import Image from "next/image";
 import { Icon, iconNames, type IconName } from "./Icon";
 import type { Content } from "@/lib/cms/defaults";
-import { getT } from "@/lib/i18n/site";
+import { getLang, getT } from "@/lib/i18n/site";
+
+/** Our own app pictures exist in every language (home-en.jpg, home-fr.jpg…). Pictures added in the CMS are left alone. */
+const inLang = (src: string, lang: string) => src.replace(/^(\/connect-app\/screens\/\w+)-en\.jpg$/, `$1-${lang}.jpg`);
 
 function Phone({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
@@ -15,11 +18,11 @@ function Phone({ children, className = "" }: { children: React.ReactNode; classN
 }
 
 export async function PhoneMockups({ t, logo }: { t: Content["technology"]["phones"]; logo?: string }) {
-  const translate = await getT();
+  const [translate, lang] = await Promise.all([getT(), getLang()]);
   return (
     <div className="relative flex items-start justify-center gap-5" aria-label={translate("Illustrative app screens. Fictional sample only.")} role="img">
       <Phone className="z-10 rotate-[-4deg]">
-        {t.familyImage ? <Image src={t.familyImage} alt="" fill sizes="250px" className="z-20 object-cover object-top" /> : null}
+        {t.familyImage ? <Image src={inLang(t.familyImage, lang)} alt="" fill sizes="250px" className="z-20 object-cover object-top" /> : null}
         <div className="bg-navy-800 px-5 pb-6 pt-10 text-white">
           <Image src={logo || "/brand/ac-logo-v2-dark.png"} alt="" width={1531} height={546} className="h-6 w-auto" />
           <p className="mt-1 text-[10px] uppercase tracking-[0.15em] text-white/60">{t.familyApp}</p>
@@ -38,7 +41,7 @@ export async function PhoneMockups({ t, logo }: { t: Content["technology"]["phon
         </div>
       </Phone>
       <Phone className="-ms-16 mt-12 hidden rotate-[5deg] sm:block">
-        {t.staffImage ? <Image src={t.staffImage} alt="" fill sizes="250px" className="z-20 object-cover object-top" /> : null}
+        {t.staffImage ? <Image src={inLang(t.staffImage, lang)} alt="" fill sizes="250px" className="z-20 object-cover object-top" /> : null}
         <div className="bg-lime-500 px-5 pb-6 pt-10 text-navy-900">
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-navy-900/70">{t.staffApp}</p>
           <p className="mt-4 font-display text-[19px]">{t.staffTitle}</p>
