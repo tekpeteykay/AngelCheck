@@ -13,6 +13,7 @@ type Who = { id: string; first: string };
 const SHOWN = 4;
 
 /** "Remove Margaret?", after checking for visits and plans that would be left behind. */
+/** `onRemoved` is used instead of `close` once they are gone. */
 export function RemoveSheet({ person, close, stay, onRemoved }: { person: Who; close: () => void; stay?: boolean; onRemoved?: () => void }) {
   const t = useT();
   const { busy, act } = useAct();
@@ -65,7 +66,7 @@ export function RemoveSheet({ person, close, stay, onRemoved }: { person: Who; c
         </div>
       )}
       <div className="mt-6 grid gap-2.5">
-        {found && !("error" in found) ? <Btn tone="red" busy={busy} onClick={() => act(() => archivePerson(id, stay), () => { close(); onRemoved?.(); })}>{t("Remove {name}", { name: first })}</Btn> : null}
+        {found && !("error" in found) ? <Btn tone="red" busy={busy} onClick={() => act(() => archivePerson(id, stay), onRemoved ?? close)}>{t("Remove {name}", { name: first })}</Btn> : null}
         <Btn tone="line" onClick={close}>{t("Go back")}</Btn>
       </div>
     </Sheet>

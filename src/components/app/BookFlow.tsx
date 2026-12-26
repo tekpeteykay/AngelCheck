@@ -73,6 +73,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   const [slid, setSlid] = useState("");
 
   const person = people.find((p) => p.id === who);
+  const slidNow = people.some((p) => p.id === slid) ? slid : ""; // the row may have been removed
   const leaving = people.find((p) => p.id === removing);
   const offer = offers.find((o) => o.id === offerId);
   const plan = plans.find((p) => p.token === token);
@@ -226,7 +227,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                   <AppIcon name="chevronRight" size={20} className="icon-directional me-2 text-fg/50" />
                 </>
               );
-              return p.mine ? <SwipeRow key={p.id} id={p.id} open={slid} setOpen={setSlid} label={t("Remove {name}", { name: p.first })} onBin={() => setRemoving(p.id)} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" onClick={pick} className={look}>{inside}</button>;
+              return p.mine ? <SwipeRow key={p.id} id={p.id} open={slidNow} setOpen={setSlid} label={t("Remove {name}", { name: p.first })} onBin={() => setRemoving(p.id)} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" onClick={pick} className={look}>{inside}</button>;
             })}
             <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? t("New client") : t("Someone new")}</Link>
             {people.some((p) => p.mine) ? <p className="px-1 pt-2 text-center text-[14px] text-fg/60">{t("To remove someone, swipe their name to the left.")}</p> : null}
@@ -384,7 +385,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
           </div>
         </>
       ) : null}
-      {leaving ? <RemoveSheet key={leaving.id} person={leaving} stay close={() => { setRemoving(""); setSlid(""); }} onRemoved={() => removed(leaving.id)} /> : null}
+      {leaving ? <RemoveSheet key={leaving.id} person={leaving} stay close={() => { setRemoving(""); setSlid(""); }} onRemoved={() => { setRemoving(""); removed(leaving.id); }} /> : null}
     </main>
   );
 }
