@@ -40,7 +40,7 @@ export default async function SignedIn({ children }: LayoutProps<"/connect">) {
         </div>
       ) : <div className="cx-col">{children}</div>}
       <div className={office ? "lg:hidden" : undefined}><BottomNav role={me.role} unread={unread} /></div>
-      <PushPopup publicKey={(await appKeys()).vapidPublic} text={why} mayInstall={!invited} />
+      <PushPopup publicKey={(await appKeys()).vapidPublic} text={why} />
       <InstallPopup wait={12000} screens={invited ? 4 : 1} />
       <Guide key={me.id} role={me.role} who={me.id} seen={me.prefs.guide ?? []} />
     </>
