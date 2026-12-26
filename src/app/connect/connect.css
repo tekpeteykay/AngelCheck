@@ -409,6 +409,53 @@ html:has(.cx-focus[open]) {
   background: linear-gradient(90deg, var(--color-lime-500) 0 35%, rgba(255, 255, 255, 0.95) 50%, var(--color-lime-500) 65% 100%) 0 0 / 200% 100%;
   animation: cx-flow 2.2s linear infinite;
 }
+/* Something left half done: a lime glow that breathes, and light sweeping across the glass every few seconds.
+   Only opacity and transform move, so the phone can run it for as long as the screen is open. */
+.cx-beckon {
+  position: relative;
+  --sweep: rgba(181, 230, 24, 0.5);
+  --sweep-core: rgba(255, 255, 255, 0.95);
+}
+.cx-beckon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 1.5px rgba(163, 209, 18, 0.85),
+    0 0 26px 3px rgba(181, 230, 24, 0.6);
+  pointer-events: none;
+  animation: cx-breathe 6s ease-in-out infinite;
+}
+/* The light passes behind the words, so they stay easy to read. */
+.cx-sweep {
+  isolation: isolate;
+  overflow: hidden;
+}
+.cx-sweep::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 55%;
+  background: linear-gradient(105deg, transparent 12%, var(--sweep) 40%, var(--sweep-core) 50%, var(--sweep) 60%, transparent 88%);
+  pointer-events: none;
+  transform: translateX(-105%);
+  animation: cx-sweep 6s 0.9s ease-in-out infinite;
+}
+@keyframes cx-sweep {
+  60%, 100% { transform: translateX(190%); }
+}
+@keyframes cx-breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-beckon::before,
+  .cx-sweep::before {
+    animation: none;
+  }
+}
 @keyframes cx-tick {
   from { stroke-dashoffset: 24; }
 }
@@ -588,6 +635,10 @@ html:has(.cx-focus[open]) {
   box-shadow:
     inset 0 1px 0 rgba(200, 212, 255, 0.14),
     0 18px 40px -24px rgba(0, 0, 0, 0.8);
+}
+[data-theme="dark"] .cx-beckon {
+  --sweep: rgba(181, 230, 24, 0.16);
+  --sweep-core: rgba(226, 240, 255, 0.42);
 }
 [data-theme="dark"] .tray {
   background: rgba(120, 146, 240, 0.11);
