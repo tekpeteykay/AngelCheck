@@ -1,9 +1,10 @@
 import "server-only";
 import { ignoreMissingApp } from "../db";
+import { withoutUnpaid } from "./offers";
 import { followUpTitle } from "./followup-words";
 import { notify, notifyOffice } from "./notify";
 import { followUps, newId, now, people, users, visits, watchRan, type AppUser, type FollowUp, type Visit } from "./store";
-import { clock } from "./time";
+import { addDays, clock, dayKey, friendlyTime, ukTime } from "./time";
 import { firstName } from "./words";
 
 /**
@@ -19,8 +20,25 @@ export const OVER = 20;
 /** Minutes before the office is reminded, once, that nobody has taken a follow-up. */
 const AGAIN = 15;
 
+/**
+ * Warnings about a visit nobody has yet. Each is given once and leaves its own line in the follow-up's history.
+ * `text` ones also go to the office's phones as text messages.
+ */
+const EMPTY = [
+  { what: "Nobody has this visit yet, and it’s less than a day away", text: false },
+  { what: "Still nobody for this visit, and it’s soon", text: true },
+  { what: "The visit was due to start, and nobody had it", text: true },
+];
+/** The latest of those warnings that is due now, or -1. The second comes 3 hours before, or the evening before an early visit. */
+export function emptyStep(startsAt: string, at = Date.now()): number {
+  const start = Date.parse(startsAt);
+  const three = new Date(start - 180 * MIN);
+  const soon = clock(three) < "07:00" ? ukTime(addDays(dayKey(startsAt), -1), "19:00").getTime() : three.getTime();
+  return at >= start ? 2 : at >= soon ? 1 : at >= start - 24 * 60 * MIN ? 0 : -1;
+}
+
 type About = Pick<Visit, "id" | "person_id" | "staff_id" | "starts_at" | "delay">;
-const idFor = (kind: FollowUp["kind"], v: About | null) => (kind === "help" || !v ? `help:${newId()}` : kind === "late" ? `${v.id}:late:${Date.parse(v.starts_at)}${v.delay ? `:${Date.parse(v.delay.due)}` : ""}` : `${v.id}:${kind}`);
+const idFor = (kind: FollowUp["kind"], v: About | null) => (kind === "help" || !v ? `help:${newId()}` : kind === "late" ? `${v.id}:late:${Date.parse(v.starts_at)}${v.delay ? `:${Date.parse(v.delay.due)}` : ""}` : kind === "unassigned" ? `${v.id}:unassigned:${Date.parse(v.starts_at)}` : `${v.id}:${kind}`);
 
 /** Adds a follow-up. False if this one was already raised. */
 async function raise(kind: FollowUp["kind"], v: About | null, staffId: string | null, note: string, by: string, what: string, part = ""): Promise<boolean> {
@@ -39,7 +57,8 @@ async function raise(kind: FollowUp["kind"], v: About | null, staffId: string | 
 /** From the visitor's buttons. `part` tells apart several worries about one visit. The office is alerted separately, so a problem saving this never stops the visitor. */
 export async function followUp(kind: "concern" | "no_answer" | "help", v: Visit | null, staff: AppUser, note: string, part = "") {
   const what = { concern: "Raised a concern", no_answer: "Got no answer at the door", help: "Asked for help" }[kind];
-  await raise(kind, v, staff.id, note, staff.name, what, part).catch((e) => console.error("[connect] follow-up not saved", e));
+  // The office can say nobody answered the door too, for a visitor who forgot to.
+  await raise(kind, v, staff.role === "office" ? (v?.staff_id ?? null) : staff.id, note, staff.name, what, part).catch((e) => console.error("[connect] follow-up not saved", e));
 }
 
 /** Changes a follow-up and adds a line to its history. Tried again if someone else changed it at the same moment. */
@@ -54,8 +73,8 @@ export async function changeFollowUp(id: string, by: string, change: (f: FollowU
   return "Someone else just changed this. Please try again.";
 }
 
-/** The visitor arrived, finished, or the visit was moved or cancelled, so "late" and "not finished" sort themselves out. */
-export async function settle(visitId: string, by: string, what: string, kinds: ("late" | "overdue")[] = ["late", "overdue"]) {
+/** The visitor arrived, finished, or the visit was moved or cancelled, so "late", "not finished" and "no visitor" sort themselves out. */
+export async function settle(visitId: string, by: string, what: string, kinds: ("late" | "overdue" | "unassigned")[] = ["late", "overdue", "unassigned"]) {
   try {
     for (const f of await followUps.list({ eq: { visit_id: visitId }, in: { kind: kinds, status: ["open", "handling"] } }))
       await changeFollowUp(f.id, by, (x) => (x.status === "closed" ? "Already closed" : { patch: { status: "closed", closed_at: now() }, what }));
@@ -94,7 +113,7 @@ export async function viewFollowUps(list: FollowUp[], me: AppUser): Promise<Foll
       { label: family && p?.relationship !== "Me" ? firstName(family.name) : "", phone: family?.phone ?? "" },
       { label: "emergency contact", phone: p?.emergency_phone ?? "" },
     ].filter((c, i, all) => c.label && c.phone && all.findIndex((x) => x.label && x.phone === c.phone) === i);
-    return { id: f.id, kind: f.kind, note: f.note, status: f.status, outcome: f.outcome, log: f.log, created_at: f.created_at, visit_id: f.visit_id, title: followUpTitle(f.kind, p?.name, staff?.name), owner: f.owner_id ? (user(f.owner_id)?.name ?? "Someone who has left") : "", mine: f.owner_id === me.id, calls };
+    return { id: f.id, kind: f.kind, note: f.note, status: f.status, outcome: f.outcome, log: f.log, created_at: f.created_at, visit_id: f.visit_id, title: followUpTitle(f.kind, p?.name ?? f.about ?? undefined, staff?.name), owner: f.owner_id ? (user(f.owner_id)?.name ?? "Someone who has left") : "", mine: f.owner_id === me.id, calls };
   });
 }
 
@@ -106,6 +125,31 @@ const dueToArrive = (v: Pick<Visit, "starts_at" | "delay">) => Math.max(Date.par
 export function behind(v: Visit, at = Date.now()): "late" | "overdue" | null {
   if (v.status === "arrived") return at > dueToEnd(v) + OVER * MIN ? "overdue" : null;
   return (v.status === "confirmed" || v.status === "on_way") && at > dueToArrive(v) + LATE * MIN ? "late" : null;
+}
+
+/** Warns the office about visits that nobody has. Ones still waiting to be paid for are left out, as visitors can't take those. */
+async function watchEmpty(): Promise<number> {
+  const at = (hours: number) => new Date(Date.now() + hours * 60 * MIN).toISOString();
+  let warned = 0;
+  for (const v of await withoutUnpaid(await visits.list({ eq: { status: "requested", staff_id: null }, gte: { starts_at: at(-24) }, lt: { starts_at: at(24) } }))) {
+    const step = EMPTY[emptyStep(v.starts_at)];
+    if (!step) continue;
+    const by = "AngelCheck Connect";
+    // A later warning is added to the same follow-up, and opens it again if someone had closed it without finding anyone.
+    const fresh = (await raise("unassigned", v, null, "", by, step.what)) || (await changeFollowUp(idFor("unassigned", v), by, (f) => (f.log.some((l) => l.what === step.what) ? "Already said" : { patch: f.status === "closed" ? { status: "open", closed_at: null } : {}, what: step.what }))) === null;
+    if (!fresh) continue;
+    // Someone may have been given the visit while this was being saved.
+    const same = await visits.get(v.id);
+    if (!same || same.status !== "requested" || same.staff_id || same.starts_at !== v.starts_at) {
+      await settle(v.id, by, "Sorted itself out", ["unassigned"]);
+      continue;
+    }
+    warned++;
+    const person = await people.get(v.person_id);
+    const late = step === EMPTY[2];
+    await notifyOffice({ title: followUpTitle("unassigned", person?.name), body: late ? `The visit was due to start at ${clock(v.starts_at)}, and nobody was going. Please call the family now.` : `The visit is ${friendlyTime(v.starts_at)}. Please choose someone to go, or call the family.`, url: `/connect/visits/${v.id}`, icon: "alert", email: "yes", sms: step.text, tag: `${v.id}:watch` });
+  }
+  return warned;
 }
 
 /** Run every few minutes: raises each late or unfinished visit once, and reminds the office once if nobody takes a follow-up. */
@@ -132,7 +176,7 @@ export async function watchVisits(): Promise<{ raised: number; reminded: number 
     const name = person?.name ?? "someone";
     const url = `/connect/visits/${v.id}`;
     const call = staff ? ` Please check ${firstName(staff.name)} is safe.${staff.phone ? ` Call ${staff.phone}.` : ""}` : " Nobody has this visit.";
-    await notifyOffice({ title: followUpTitle(kind, name), body: kind === "late" ? `${missed}${call}` : `The visit was due to finish at ${end}.${call}`, url, icon: "alert", email: "yes", tag: `${v.id}:watch` });
+    await notifyOffice({ title: followUpTitle(kind, name), body: kind === "late" ? `${missed}${call}` : `The visit was due to finish at ${end}.${call}`, url, icon: "alert", email: "yes", sms: true, tag: `${v.id}:watch` });
     const first = firstName(name);
     await notify([staff?.id], (t) =>
       kind === "late"
@@ -140,11 +184,16 @@ export async function watchVisits(): Promise<{ raised: number; reminded: number 
         : { title: t("Is everything okay?"), body: t("Your visit with {name} was due to finish at {time}. Tap “Finish visit” if you’ve left, or “I need help” if you need us.", { name: first, time: end }), url, icon: "clock" },
     );
   }
+  raised += await watchEmpty().catch((e) => {
+    console.error("[connect] visits without a visitor not checked", e); // the other alerts must still go out
+    return 0;
+  });
   for (const f of await followUps.list({ eq: { status: "open", again_at: null }, gte: { created_at: since }, lt: { created_at: new Date(Date.now() - AGAIN * MIN).toISOString() } })) {
+    if (f.kind === "unassigned") continue; // these have warnings of their own
     // Marked first, so two runs at once never remind twice.
     if (!(await followUps.update(f.id, { again_at: now() }, { eq: { status: "open", again_at: null } }))) continue;
     const [person, staff] = await Promise.all([people.get(f.person_id), users.get(f.staff_id)]);
-    await notifyOffice({ title: `Still waiting. ${followUpTitle(f.kind, person?.name, staff?.name)}`, body: "Nobody has said they’re dealing with this yet. Please open it now.", url: f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups", icon: "alert", email: "yes" });
+    await notifyOffice({ title: `Still waiting. ${followUpTitle(f.kind, person?.name, staff?.name)}`, body: "Nobody has said they’re dealing with this yet. Please open it now.", url: f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups", icon: "alert", email: "yes", sms: true });
     reminded++;
   }
   await watchRan();

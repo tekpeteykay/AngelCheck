@@ -111,7 +111,7 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
     const plan = plans.find((x) => x.id === link?.plan_id);
     const family = user.role === "client";
     const coming = v.status === "confirmed" || v.status === "on_way";
-    const showUpdate = v.status === "finished" && !!v.update && (!family || !!v.update_ok_at);
+    const showUpdate = v.status === "finished" && !!v.update && !v.update.closed && (!family || !!v.update_ok_at);
     return [
       {
         id: v.id,

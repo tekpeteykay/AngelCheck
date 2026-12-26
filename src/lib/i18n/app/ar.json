@@ -1222,5 +1222,10 @@
  "My last visit ran over": "استغرقت زيارتي السابقة وقتًا أطول",
  "Bus or train delay": "تأخر الحافلة أو القطار",
  "Car trouble": "عطل في السيارة",
- "I can’t find the address": "لا أجد العنوان"
+ "I can’t find the address": "لا أجد العنوان",
+ "Our visitor couldn’t come": "لم يتمكن زائرنا من الحضور",
+ "Call the office": "اتصل بالمكتب",
+ "Please finish your visit with {name}": "يُرجى إنهاء زيارتك مع {name}",
+ "This visit’s day has passed. The office will close it. If you did go, please send them a message.": "انقضى يوم هذه الزيارة، وسيغلقها المكتب. إذا كنت قد ذهبت، فيُرجى إرسال رسالة إليهم.",
+ "Works without internet, as long as you can make calls.": "يعمل بدون إنترنت ما دام بإمكانك إجراء المكالمات."
 }

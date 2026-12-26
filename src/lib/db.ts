@@ -525,8 +525,8 @@ export function ignoreMissingApp(e: unknown) {
  * Erases a person: their requests and their app account are deleted. Payment records are kept for the accounts
  * (tax law) but their name and email are removed.
  */
-export async function erasePerson(email: string): Promise<{ enquiries: number; payments: number }> {
-  await import("./app/store").then((app) => app.eraseAppData(email.trim().toLowerCase())).catch((e) => ignoreMissingApp(e));
+export async function erasePerson(email: string, worriesToo = false): Promise<{ enquiries: number; payments: number }> {
+  await import("./app/store").then((app) => app.eraseAppData(email.trim().toLowerCase(), worriesToo)).catch((e) => ignoreMissingApp(e));
   const { enquiries, payments } = await findPersonData(email);
   const ids = enquiries.map((x) => x.id);
   const tokens = payments.map((x) => x.token);

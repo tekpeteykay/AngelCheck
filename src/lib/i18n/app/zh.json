@@ -1222,5 +1222,10 @@
  "My last visit ran over": "上一次探访超时了",
  "Bus or train delay": "公交或火车晚点",
  "Car trouble": "车辆故障",
- "I can’t find the address": "找不到地址"
+ "I can’t find the address": "找不到地址",
+ "Our visitor couldn’t come": "我们的探访员未能前来",
+ "Call the office": "致电办公室",
+ "Please finish your visit with {name}": "请完成您对{name}的探访",
+ "This visit’s day has passed. The office will close it. If you did go, please send them a message.": "这次探访的日期已过，办公室会将其关闭。如果您去过，请给他们发消息。",
+ "Works without internet, as long as you can make calls.": "只要能打电话，没有网络也可以使用。"
 }

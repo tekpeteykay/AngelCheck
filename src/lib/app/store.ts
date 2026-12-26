@@ -103,6 +103,8 @@ export type VisitUpdate = {
   /** The visitor's own words, kept when the office changed them before sharing. For the office only. */
   original?: { mood: string; note: string };
   edited?: { by: string; at: string };
+  /** The office closed the visit, because the visitor never did. Then there are no words for the family, and `private_note` is the office's. */
+  closed?: { by: string; at: string };
 };
 export type Visit = {
   id: string;
@@ -229,9 +231,11 @@ export type Referral = { id: string; ref: string; org_id: string; person_id: str
 /** Something the office must follow up. The history only ever grows. */
 export type FollowUp = {
   id: string;
-  kind: "concern" | "no_answer" | "help" | "late" | "overdue";
+  kind: "concern" | "no_answer" | "help" | "late" | "overdue" | "unassigned";
   visit_id: string | null;
   person_id: string | null;
+  /** The person's name, kept only once their own details have been erased. */
+  about?: string | null;
   staff_id: string | null;
   note: string;
   status: "open" | "handling" | "closed";
@@ -491,12 +495,15 @@ export async function appKeys(): Promise<Keys> {
   return (keys = k!);
 }
 
-/** `checkUpdates`: the office reads each visit update before the family sees it. */
-export type AppSettings = { checkUpdates: boolean };
+/**
+ * `checkUpdates`: the office reads each visit update before the family sees it.
+ * `officePhone`: the number behind the visitors' "Call the office" button. `alertPhones`: who gets urgent alerts by text.
+ */
+export type AppSettings = { checkUpdates: boolean; officePhone: string; alertPhones: string[] };
 export async function appSettings(): Promise<AppSettings> {
-  return { checkUpdates: true, ...(await readConfig<Partial<AppSettings>>("settings")) };
+  return { checkUpdates: true, officePhone: "", alertPhones: [], ...(await readConfig<Partial<AppSettings>>("settings")) };
 }
-export const saveAppSettings = (s: AppSettings) => writeConfig("settings", s);
+export const saveAppSettings = async (s: Partial<AppSettings>) => writeConfig("settings", { ...(await appSettings()), ...s });
 
 /** Body cameras. Off until the office switches them on. `url` is the camera supplier's own system. */
 export type CameraSettings = { on: boolean; keepDays: number; url: string; cameras: string[]; ready: { by: string; at: string } | null; /** Shows the office a walk-through with made-up people. It has nothing to do with `on`. */ demo: boolean };
@@ -589,8 +596,14 @@ export async function appDataFor(email: string) {
   return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], followUps: followed ?? [], visitNotes: noted, invited };
 }
 
-/** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
-export async function eraseAppData(email: string): Promise<boolean> {
+/** Kinds of follow-up that are about someone's safety, not about the diary. */
+const worries: FollowUp["kind"][] = ["concern", "no_answer", "help"];
+
+/**
+ * Deletes a person's app account, with everyone they added, those visits, messages and photos.
+ * Worries about the people they added stay on the office's record, with only a name, unless `worriesToo`.
+ */
+export async function eraseAppData(email: string, worriesToo = false): Promise<boolean> {
   await family.remove({ eq: { email } });
   await codes.remove({ eq: { id: email } });
   const user = await users.first({ eq: { email } });
@@ -606,12 +619,17 @@ export async function eraseAppData(email: string): Promise<boolean> {
     await notifyOffice({ title: "Delete these recordings too", body: `Someone’s details were erased. Please delete their recordings in your camera system: ${filmed.map((c) => `${c.camera}, ${friendlyTime(c.spans[0].on)}`).join("; ")}.`, url: "/connect/cameras", icon: "camera", email: "yes" });
   }
   await deletePhotos([user.photo, checks?.details.id_photo, ...own.map((p) => p.photo), ...their.flatMap((v) => v.update?.photos ?? [])]);
+  // Before the people go, because the database then forgets who each follow-up was about.
+  for (const f of (await followUps.list({ in: { person_id: own.map((p) => p.id) } }).catch(ignoreMissingApp)) ?? []) {
+    if (worriesToo || !worries.includes(f.kind)) await followUps.remove({ eq: { id: f.id } });
+    else if (!(await followUps.update(f.id, { about: own.find((p) => p.id === f.person_id)!.name, person_id: null, visit_id: null }))) throw new Error("A worry could not be kept, so nothing was erased.");
+  }
   // A visitor's own calls for help belong to no client, so nothing else would clear them.
-  for (const f of (await followUps.list({ eq: { staff_id: user.id, person_id: null } }).catch(ignoreMissingApp)) ?? []) await followUps.remove({ eq: { id: f.id } });
+  for (const f of (await followUps.list({ eq: { staff_id: user.id, person_id: null, kind: "help" } }).catch(ignoreMissingApp)) ?? []) if (!f.about) await followUps.remove({ eq: { id: f.id } });
   if (!sb()) {
     // Supabase clears the linked rows by itself; the local file needs telling.
     for (const p of own) {
-      for (const t of [visits, series, messages, family, reads, cameras, followUps] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
+      for (const t of [visits, series, messages, family, reads, cameras] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
     }
     await people.remove({ eq: { owner_id: user.id } });
     await vetting.remove({ eq: { id: user.id } });

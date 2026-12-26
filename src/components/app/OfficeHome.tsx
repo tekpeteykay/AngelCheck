@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cameraJobs, peopleToAssess } from "@/lib/app/camera";
-import { behind, followUpsFor, openFollowUps, viewFollowUps } from "@/lib/app/followups";
+import { behind, dueToEnd, followUpsFor, OVER, openFollowUps, viewFollowUps } from "@/lib/app/followups";
 import { choicesFor } from "@/lib/app/offers";
 import { appKeys, people, users, visits, watchStopped, type AppUser } from "@/lib/app/store";
 import { waitingReferrals } from "@/lib/app/orgs";
@@ -21,7 +21,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   const today = dayKey();
   const from = ukTime(today, "00:00").toISOString();
   const to = ukTime(addDays(today, 1), "00:00").toISOString();
-  const [dayRows, asked, finished, staff, clients, keys, follow, stopped, referred, newNotes] = await Promise.all([
+  const [dayRows, asked, finished, staff, clients, keys, follow, stopped, referred, newNotes, past] = await Promise.all([
     visits.list({ gte: { starts_at: from }, lt: { starts_at: to }, order: ["starts_at", "asc"] }),
     visits.list({ eq: { status: "requested" }, gte: { starts_at: from }, order: ["starts_at", "asc"], limit: 40 }),
     visits.list({ in: { status: ["finished", "no_answer"] }, gte: { starts_at: new Date(nowMs() - 14 * 86400_000).toISOString() }, eq: { update_ok_at: null }, order: ["starts_at", "asc"] }),
@@ -32,6 +32,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
     watchStopped(`${siteUrl()}/api/cron/watch`),
     waitingReferrals(),
     waitingNotes(),
+    visits.list({ in: { status: ["confirmed", "on_way", "arrived"] }, gte: { starts_at: new Date(nowMs() - 60 * 86400_000).toISOString() }, lt: { starts_at: new Date().toISOString() }, order: ["starts_at", "asc"] }),
   ]);
   const day = (await viewVisits(dayRows, me)).filter((v) => v.status !== "cancelled");
   const choices = await choicesFor(asked);
@@ -44,10 +45,12 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   // Visits with a follow-up show as that instead. The rest covers ones from before follow-ups, and the minutes before the timer runs.
   const followed = await followUpsFor([...finished, ...dayRows].map((v) => v.id)).then((list) => new Set(list.map((f) => f.visit_id)));
   const urgent = await viewVisits(finished.filter((v) => !followed.has(v.id)).filter((v) => (v.status === "no_answer" && dayKey(v.starts_at) >= addDays(today, -1)) || (v.status === "finished" && v.update?.concern)), me);
-  const late = day.filter((v) => v.late && !v.delay && !followed.has(v.id));
+  // Over, but nobody has said how it ended. An open follow-up about the same visit shows instead.
+  const left = await viewVisits(past.filter((v) => nowMs() > dueToEnd(v) + OVER * 60_000 && !follow.some((f) => f.visit_id === v.id)), me);
+  const late = day.filter((v) => v.late && !v.delay && !followed.has(v.id) && !left.some((x) => x.id === v.id));
   // They told us they're late. Once they miss the new time too, the follow-up shows instead.
   const told = day.filter((v) => v.expected && v.delay && !follow.some((f) => f.visit_id === v.id && f.kind === "late"));
-  const over = day.filter((v) => !followed.has(v.id) && dayRows.some((r) => r.id === v.id && behind(r) === "overdue"));
+  const over = day.filter((v) => !followed.has(v.id) && !left.some((x) => x.id === v.id) && dayRows.some((r) => r.id === v.id && behind(r) === "overdue"));
   const live = day.filter((v) => liveStatuses.includes(v.status));
   const done = day.filter((v) => v.status === "finished").length;
   // Visitors who need the office: waiting to be checked, running out of right to work, or holding visits without approval.
@@ -72,7 +75,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
       <Live every={15} />
       <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
       <div className="cx-in space-y-7">
-        {stopped || [...follow, ...urgent, ...told, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due, ...toAssess].length ? (
+        {stopped || [...follow, ...urgent, ...told, ...late, ...over, ...left, ...unchecked, ...soon, ...filmed.asked, ...filmed.due, ...toAssess].length ? (
           <section className="cx-many space-y-2">
             {follow.map((f) => <Alert key={f.id} guide="follow" soft={f.status === "handling"} href={f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups"} title={f.title} text={f.owner ? `${f.mine ? "You’re" : `${f.owner} is`} dealing with this.` : "Nobody has this yet. Tap to open."} />)}
             {stopped ? <Alert href="/connect/follow-ups" title="Overdue alerts have stopped" text="We can’t warn you about late visits right now. Please check on visitors yourself and tell whoever looks after the app." /> : null}
@@ -80,6 +83,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             {told.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`${v.staff?.first ?? "The visitor"} is running late for ${v.person.first}`} text={`${delayReason(v.delay!.reason)}. Due at ${clock(v.starts_at)}, now expected at about ${clock(v.expected!)}.`} />)}
             {late.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Running late: ${v.person.name}`} text={`Due at ${clock(v.starts_at)}. ${v.staff ? `Check with ${v.staff.first}.` : "Nobody is assigned."}`} />)}
             {over.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Visit not finished: ${v.person.name}`} text={`It should have ended by now. Check with ${v.staff?.first ?? "the visitor"}.`} />)}
+            {left.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Still open: ${v.person.name}`} text={`${friendlyDay(v.starts_at)}, ${clock(v.starts_at)}. Tap to say what happened.`} />)}
             {unchecked.map((p) => <Alert key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} title={`${p.first} has ${p.n} ${p.n === 1 ? "visit" : "visits"} but isn’t approved`} text="Finish their checks, or give the visits to someone else." />)}
             {soon.map((p) => <Alert key={p.u.id} soft href={`/connect/visitors/${p.u.id}/checks`} title={`Check ${p.first}’s right to work again`} text={p.v.work_until! < today ? "It has run out. They can’t take visits." : `It runs out after ${longDay(p.v.work_until!)}.`} />)}
             {toAssess.length ? <Alert soft href={toAssess.length === 1 ? `/connect/cameras/check/${toAssess[0].id}` : "/connect/cameras"} title={toAssess.length === 1 ? `Camera wanted: ${toAssess[0].name}` : `Cameras wanted for ${toAssess.length} people`} text="Do the risk assessment before one is used." /> : null}

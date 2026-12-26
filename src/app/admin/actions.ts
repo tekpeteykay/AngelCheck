@@ -26,6 +26,7 @@ import {
   deleteCmsRow,
   deleteCmsDraft,
   getPlans,
+  ignoreMissingApp,
   listCmsDrafts,
   saveCmsDraft,
   deleteMedia,
@@ -55,6 +56,7 @@ import {
   type MediaItem,
 } from "@/lib/db";
 import { defaults } from "@/lib/cms/defaults";
+import { inApp } from "@/lib/app/team";
 import { getContent } from "@/lib/cms";
 import { mergeValue, templateOf } from "@/lib/cms/merge";
 import { fieldKind, imageOnly } from "@/lib/cms/schema";
@@ -570,10 +572,12 @@ export async function erasePersonAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   if (!/@/.test(email)) redirect("/admin/privacy?error=" + encodeURIComponent("Enter the person’s email."));
   if (formData.get("confirm") !== "on") redirect(`/admin/privacy?email=${encodeURIComponent(email)}&error=${encodeURIComponent("Tick the box to confirm the erasure.")}`);
-  const n = await erasePerson(email);
-  await logActivity(who(me), `Erased a person’s data (${n.enquiries} requests, ${n.payments} payments anonymised)`, "privacy");
+  const app = await inApp(email).catch(ignoreMissingApp);
+  if (app?.stop) redirect(`/admin/privacy?email=${encodeURIComponent(email)}&error=${encodeURIComponent(app.stop)}`);
+  const n = await erasePerson(email, formData.get("worries") === "on");
+  await logActivity(who(me), `Erased a person’s data (${n.enquiries} requests, ${n.payments} payments anonymised${app ? ", and their app details" : ""})`, "privacy");
   revalidatePath("/admin", "layout");
-  redirect("/admin/privacy?saved=" + encodeURIComponent(`Erased: ${n.enquiries} requests deleted, ${n.payments} payment records anonymised.`));
+  redirect("/admin/privacy?saved=" + encodeURIComponent(`Erased: ${n.enquiries} requests deleted, ${n.payments} payment records anonymised${app ? ", and everything of theirs in the app deleted" : ""}.`));
 }
 
 export async function runCleanupNow() {

@@ -12,5 +12,6 @@ export function followUpTitle(kind: FollowUp["kind"], person?: string, staff?: s
     help: `${staff || "A visitor"} asked for help`,
     late: `Not arrived yet: ${who}`,
     overdue: `Visit not finished: ${who}`,
+    unassigned: `No visitor: ${who}`,
   }[kind];
 }

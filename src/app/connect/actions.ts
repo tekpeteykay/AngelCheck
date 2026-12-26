@@ -17,7 +17,7 @@ import { canAddNote, NOTE_DAYS } from "@/lib/app/visit-notes";
 import { delayReason, delayReasons, extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, type Unpaid, type VisitStatus } from "@/lib/app/words";
 import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
 import { isCleared } from "@/lib/app/vetting";
-import { followUp, settle } from "@/lib/app/followups";
+import { dueToEnd, followUp, settle } from "@/lib/app/followups";
 import { billTo, referralOf } from "@/lib/app/orgs";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
@@ -854,7 +854,10 @@ export async function finishVisit(id: string, u: { mood: string; note: string; p
   if (concern && private_note.length < 5) return no("Please tell the office what you’re worried about.");
   const photos = (Array.isArray(u.photos) ? u.photos : []).filter((p) => typeof p === "string" && p.startsWith(`v_${id}_`)).slice(0, 4);
   const check = (await appSettings()).checkUpdates || concern;
-  const saved = await visits.update(id, { ...step(c.v, "finished"), update: { mood: u.mood, note, photos, private_note, concern }, update_ok_at: check ? null : now() }, { eq: { status: "arrived" } });
+  // Finishing it on a later day only means they forgot, so the visit counts as its planned length.
+  const ended = step(c.v, "finished");
+  if (dayKey(c.v.times.arrived ?? c.v.starts_at) !== dayKey()) ended.times.finished = new Date(dueToEnd(c.v)).toISOString();
+  const saved = await visits.update(id, { ...ended, update: { mood: u.mood, note, photos, private_note, concern }, update_ok_at: check ? null : now() }, { eq: { status: "arrived" } });
   if (!saved) return no("This visit has already been finished.");
   await settle(id, c.me.name, "Finished the visit");
   if (concern) await followUp("concern", c.v, c.me, private_note);
@@ -865,7 +868,7 @@ export async function finishVisit(id: string, u: { mood: string; note: string; p
       ? { title: t("{name}’s visit has finished", { name: who }), body: t("We’ll send the full update soon."), url: visitUrl(c.v), icon: "heartCheck", tag: c.v.id }
       : { title: t("{name}’s visit update is ready", { name: who }), body: t("See how the visit with {name} went.", { name: firstName(c.me.name) }), url: visitUrl(c.v), icon: "heartCheck", email: "quiet", tag: c.v.id },
   );
-  if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes" });
+  if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes", sms: true });
   else if (check) await notifyOffice({ title: "A visit update is ready to check", body: `${c.me.name} has finished with ${c.person.name}.`, url: visitUrl(c.v), icon: "heartCheck" });
   refresh();
   return { ok: true };
@@ -887,7 +890,7 @@ export async function addNote(id: string, raw: string, forFamily: boolean, worri
   await visitNotes.insert({ id: noteId, visit_id: id, user_id: c.me.id, text, private: !shown, concern, original: null, ok_by: null, ok_at: share ? now() : null, created_at: now() });
   if (concern) await followUp("concern", c.v, c.me, text, noteId);
   if (share) await tellNote(c.v, c.person);
-  else if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes" });
+  else if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes", sms: true });
   else await notifyOffice({ title: shown ? "A new note is ready to check" : "A new note for the office", body: `${c.me.name} added it after visiting ${c.person.name}.`, url: visitUrl(c.v), icon: "pencil" });
   refresh();
   return { ok: true, message: share ? say("Sent to the family") : say("Sent to the office") };
@@ -904,7 +907,7 @@ export async function noAnswer(id: string, note: string): Promise<Result> {
   await settle(id, c.me.name, "Reported no answer at the door");
   await followUp("no_answer", c.v, c.me, text);
   await cameraIsOff(id, c.me);
-  await notifyOffice({ title: `No answer at ${c.person.name}’s door`, body: `${c.me.name} couldn’t reach them. Please act on this now.${text ? ` “${text}”` : ""}`, url: visitUrl(c.v), icon: "alert", email: "yes" });
+  await notifyOffice({ title: `No answer at ${c.person.name}’s door`, body: `${c.me.name} couldn’t reach them. Please act on this now.${text ? ` “${text}”` : ""}`, url: visitUrl(c.v), icon: "alert", email: "yes", sms: true });
   await notify(await followers(c.person), (t) => ({ title: t("No answer at {name}’s door yet", { name: firstName(c.person.name) }), body: t("Our team is looking into it and will be in touch with you."), url: visitUrl(c.v), icon: "door", email: "yes", tag: c.v.id }));
   refresh();
   return { ok: true };
@@ -915,7 +918,7 @@ export async function needHelp(id: string | null, note: string): Promise<Result>
   const c = id ? await myVisit(id) : null;
   if (await rateLimited(me.id, 10, 60 * 60_000, "app-help")) return no("The office has your messages. In danger? Call 999.");
   await followUp("help", c?.v ?? null, me, cleanMultiline(note, 300));
-  await notifyOffice({ title: `${me.name} needs help now`, body: `${c ? `At ${c.person.name}’s, ${c.person.address_line}, ${c.person.postcode}. ` : ""}${me.phone ? `Call ${me.phone}. ` : ""}${cleanMultiline(note, 300)}`, url: c ? visitUrl(c.v) : "/connect/follow-ups", icon: "alert", email: "yes" });
+  await notifyOffice({ title: `${me.name} needs help now`, body: `${c ? `At ${c.person.name}’s, ${c.person.address_line}, ${c.person.postcode}. ` : ""}${me.phone ? `Call ${me.phone}. ` : ""}${cleanMultiline(note, 300)}`, url: c ? visitUrl(c.v) : "/connect/follow-ups", icon: "alert", email: "yes", sms: true });
   return { ok: true, message: say("The office has been told. Keep your phone close.") };
 }
 
@@ -968,6 +971,7 @@ export async function assign(id: string, staffId: string, offered = false): Prom
       return refuse("This visit or offer has just changed. Please have another look.");
     }
   } else if (!(await visits.update(id, { staff_id: staffId, ...step(v, "confirmed"), ...onTime(v) }, { in: { status: ["requested", "confirmed"] } }))) return refuse("This visit has already started.");
+  await settle(id, me.name, `Gave the visit to ${firstName(staff.name)}`, ["unassigned"]);
   const who = firstName(access.person.name);
   const { town } = access.person;
   const when = (t: T) => friendlyTime(v.starts_at, t);
@@ -977,6 +981,43 @@ export async function assign(id: string, staffId: string, offered = false): Prom
   await notify(await followers(access.person), (t) => ({ title: t("{name} is confirmed for {person}", { name: firstName(staff.name), person: who }), body: t("{when}. Your visit is all set.", { when: when(t) }), url: visitUrl(v), icon: "tick", email: "quiet" }));
   refresh();
   return { ok: true, message: `${firstName(staff.name)} is going` };
+}
+
+/** The office says what happened at a visit that the visitor never finished, so it doesn't stay open for ever. */
+export async function closeVisit(id: string, how: "went" | "no_answer" | "nobody", raw: string): Promise<Result> {
+  const me = await requireUser("office");
+  const found = await visitFor(me, clean(id, 40));
+  if (!found) return refuse("We couldn’t find that visit.");
+  const { visit: v, access } = found;
+  const open: VisitStatus[] = ["confirmed", "on_way", "arrived"];
+  if (!open.includes(v.status)) return refuse("This visit is already closed.");
+  if (Date.now() < dueToEnd(v)) return refuse("You can close a visit once it should have ended.");
+  if (!["went", "no_answer", "nobody"].includes(how)) return refuse("Please say what happened.");
+  if (how === "nobody" && v.status === "arrived") return refuse("The visitor said they arrived. Please choose another answer.");
+  const text = cleanMultiline(raw, 1000);
+  if (text.length < 5) return refuse("Please say how you know, so there’s a record.");
+  const to = ({ went: "finished", no_answer: "no_answer", nobody: "cancelled" } as const)[how];
+  const at = now();
+  const patch: Partial<Visit> = {
+    ...step(v, to),
+    update: { mood: "", note: "", photos: [], private_note: text, concern: how === "no_answer", closed: { by: me.name, at } },
+    ...(how === "went" ? { times: { ...v.times, finished: new Date(dueToEnd(v)).toISOString() }, update_ok_at: at } : {}),
+    ...(how === "nobody" ? { cancel_reason: say("Our visitor couldn’t come") } : {}),
+  };
+  if (!(await visits.update(v.id, patch, { eq: { status: v.status, starts_at: v.starts_at } }))) return refuse("Someone else just changed this visit. Please have another look.");
+  await settle(v.id, me.name, { went: "Closed the visit: it went ahead", no_answer: "Closed the visit: nobody answered the door", nobody: "Closed the visit: nobody went" }[how]);
+  await cameraIsOff(v.id, me);
+  const { person } = access;
+  const name = firstName(person.name);
+  if (how === "no_answer") {
+    await followUp("no_answer", v, me, text);
+    await notify(await followers(person), (t) => ({ title: t("No answer at {name}’s door yet", { name }), body: t("Our team is looking into it and will be in touch with you."), url: visitUrl(v), icon: "door", email: "yes", tag: v.id }));
+  }
+  if (how === "nobody") await notify(await followers(person), (t) => ({ title: t("{name}’s visit is cancelled", { name }), body: `${friendlyTime(v.starts_at, t)}. ${t("Our visitor couldn’t come")}.`, url: visitUrl(v), icon: "close", email: "yes" }));
+  const link = how === "nobody" && v.pay_token && !v.series_id ? await getPaymentLink(v.pay_token) : null;
+  const paid = link?.status === "paid" && (await getPlan(link.plan_id))?.kind === "one-off";
+  refresh();
+  return { ok: true, message: paid ? "Visit closed. It was paid for, so please call the family about the payment." : "Visit closed" };
 }
 
 export async function approveUpdate(id: string, mood: string, note: string): Promise<Result> {
@@ -1089,6 +1130,18 @@ export async function setCheckUpdates(on: boolean): Promise<Result> {
   await saveAppSettings({ checkUpdates: on });
   refresh();
   return { ok: true };
+}
+
+/** The number behind the visitors' "Call the office" button, and the phones that get urgent alerts by text. */
+export async function saveOfficePhones(f: FormData): Promise<Result> {
+  await requireUser("office");
+  const read = (k: string) => (str(f, k, 30) ? readPhone(str(f, k, 30)) : "");
+  const [office, one, two] = ["office", "alert1", "alert2"].map(read);
+  if (office === null) return refuse("The office number doesn’t look right. Please check it, or leave it empty.");
+  if (one === null || two === null) return refuse("A number for text alerts doesn’t look right. Please check it, or leave it empty.");
+  await saveAppSettings({ officePhone: office, alertPhones: [...new Set([one, two].filter(Boolean))] });
+  refresh();
+  return { ok: true, message: "Saved" };
 }
 
 // ---------- messages ----------
