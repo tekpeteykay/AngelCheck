@@ -1032,5 +1032,9 @@
  "This visit hasn’t been paid for, so there’s nothing to pay.": "لم يتم دفع ثمن هذه الزيارة، لذا لا يوجد ما يجب دفعه.",
  "Only this visit will be cancelled. The plan carries on.": "سيتم إلغاء هذه الزيارة فقط. تستمر الباقة كما هي.",
  "Cancelled before paying": "تم الإلغاء قبل الدفع",
- "Our team has already set up these visits. Please message us to cancel them.": "رتّب فريقنا هذه الزيارات بالفعل. يرجى مراسلتنا لإلغائها."
+ "Our team has already set up these visits. Please message us to cancel them.": "رتّب فريقنا هذه الزيارات بالفعل. يرجى مراسلتنا لإلغائها.",
+ "Are you on your way to {name}?": "هل أنت في الطريق إلى {name}؟",
+ "The visit was due to start at {time}. Tap “I’ve arrived” when you’re there, or message the office if something is wrong.": "كان من المقرر أن تبدأ الزيارة في {time}. اضغط على «لقد وصلت» عند وصولك، أو راسل المكتب إذا كانت هناك مشكلة.",
+ "Is everything okay?": "هل كل شيء على ما يرام؟",
+ "Your visit with {name} was due to finish at {time}. Tap “Finish visit” if you’ve left, or “I need help” if you need us.": "كان من المقرر أن تنتهي زيارتك مع {name} في {time}. اضغط على «إنهاء الزيارة» إذا غادرت، أو على «أحتاج إلى مساعدة» إذا كنت بحاجة إلينا."
 }
