@@ -93,7 +93,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
     try { k = JSON.parse(d.values.all); } catch { return giveUp(); }
     if (k.unpaid && !unpaid.includes(k.unpaid.token)) { clearDraft(draft); return giveUp(); } // paid or cancelled since
     if (left && left.token !== k.unpaid?.token) return giveUp();
-    if (k.unpaid && !left && (start.who || start.day || start.staff)) return; // they asked for another visit, so the unpaid one is left alone
+    if (k.unpaid && !left && ((start.who && start.who !== k.who) || start.day || start.staff)) return; // they asked for another visit, so the unpaid one is left alone
     const sold = offers.some((o) => o.id === k.offerId) || plans.some((p) => p.token === k.token) || office;
     if (!canVisit.some((p) => p.id === k.who) || (start.who && start.who !== k.who) || !sold) return giveUp();
     const late = k.date < tomorrow;

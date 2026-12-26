@@ -6,6 +6,7 @@ import type { Result } from "@/app/connect/actions";
 import { LiquidButton } from "../LiquidButton";
 import { cx } from "../ui";
 import { installed, useOnPhone } from "./useInstall";
+import { rememberPlace } from "./ComeBack";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { useLang, useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
@@ -58,7 +59,10 @@ export function useAct() {
         if (!r.ok) return toast(t(r.error, r.vars), true);
         if (r.message) toast(t(r.message, r.vars));
         done?.();
-        if (r.go?.startsWith("http")) window.location.assign(r.go);
+        if (r.go?.startsWith("http")) {
+          rememberPlace();
+          window.location.assign(r.go);
+        } else if (r.go && r.swap) router.replace(r.go);
         else if (r.go) router.push(r.go);
         else router.refresh();
       }),

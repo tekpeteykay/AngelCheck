@@ -4,6 +4,7 @@ import { series } from "@/lib/app/store";
 import { fillSeries } from "@/lib/app/visits";
 import { getPaymentLink, updatePaymentLink } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
+import { ComeBack } from "@/components/app/ComeBack";
 import { Empty } from "@/components/app/kit";
 import { LiquidButton } from "@/components/LiquidButton";
 
@@ -41,6 +42,7 @@ export default async function Paid({ searchParams }: PageProps<"/connect/paid">)
   if (paid) redirect(`${back}?paid=1`);
   return (
     <main className="cx-col flex min-h-svh items-center px-5">
+      <ComeBack forget />
       <Empty icon="clock" title={t("We’re checking your payment")} text={t("This can take a minute. We’ll email you as soon as it’s confirmed. You won’t be charged twice.")}>
         <LiquidButton href={back} variant="navy">{t("See my booking")}</LiquidButton>
       </Empty>

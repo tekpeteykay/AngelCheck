@@ -125,7 +125,7 @@ export function NewPerson({ draft, owner, next: then, known }: { draft: string; 
       // They're already on their own list, so there's nothing to ask and no second copy to make.
       finish();
       toast(t("We already have your details."));
-      return router.push(then === "book" ? `/connect/book?who=${known.id}` : `/connect/family/${known.id}`);
+      return router.replace(then === "book" ? `/connect/book?who=${known.id}` : `/connect/family/${known.id}`);
     }
     if (me && !v.name) fill(known.answers); // "Me" was chosen on an earlier visit
     void next();

@@ -1,4 +1,5 @@
 import { BottomNav } from "@/components/app/BottomNav";
+import { ComeBack } from "@/components/app/ComeBack";
 import { InstallPopup } from "@/components/app/Install";
 import { PushPopup } from "@/components/app/PushToggle";
 import { getAppT, requireUser } from "@/lib/app/auth";
@@ -21,6 +22,7 @@ export default async function SignedIn({ children }: LayoutProps<"/connect">) {
   }[me.role];
   return (
     <>
+      <ComeBack />
       <div className="cx-col">{children}</div>
       <BottomNav role={me.role} unread={unread} />
       <PushPopup publicKey={(await appKeys()).vapidPublic} text={why} mayInstall={!invited} />

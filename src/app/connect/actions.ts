@@ -31,8 +31,9 @@ import { clean, cleanMultiline, EMAIL_RE, normalisePhone, readPhone, samePhone }
 // because an action can be called directly, without the screen it belongs to.
 // The answers are in English. The screen that asked shows them in its own language, with `vars` filled in.
 
-/** `unpaid` comes with the payment page, so the booking screen can pick up the same booking if they come back without paying. */
-export type Result = { ok: true; go?: string; message?: string; vars?: Vars; unpaid?: Unpaid } | { ok: false; error: string; vars?: Vars };
+/** `unpaid` comes with the payment page, so the booking screen can pick up the same booking if they come back without paying.
+ *  `swap` puts the next screen in place of this one, so going back doesn't return to a form that is finished with. */
+export type Result = { ok: true; go?: string; swap?: boolean; message?: string; vars?: Vars; unpaid?: Unpaid } | { ok: false; error: string; vars?: Vars };
 const no = (error: string, vars?: Vars): Result => ({ ok: false, error, vars });
 /** For things only the office does. Its screens are always in English, so these words aren't translated. */
 const refuse = no;
@@ -280,13 +281,13 @@ export async function savePerson(f: FormData): Promise<Result> {
   if (old) {
     await people.update(old.id, row);
     refresh();
-    return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${old.id}` : `/connect/family/${old.id}`, message: say("Saved") };
+    return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${old.id}` : `/connect/family/${old.id}`, swap: true, message: say("Saved") };
   }
   const made = await people.insert(blankPerson({ ...row, owner_id: owner }));
   const photo = await readPhotoField(f);
   if (photo) await people.update(made.id, { photo: await savePhoto("p", made.id, photo) });
   refresh();
-  return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${made.id}` : `/connect/family/${made.id}` };
+  return { ok: true, go: str(f, "next", 20) === "book" ? `/connect/book?who=${made.id}` : `/connect/family/${made.id}`, swap: true };
 }
 
 /** A family outside our areas leaves their details. It reaches the office like the website's "register interest" form. */
