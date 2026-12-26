@@ -6,14 +6,15 @@ import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, everyone, getAppT, getUser, prepare, readJoinToken, requireUser, sendCode, startSession, withLang } from "@/lib/app/auth";
 import { notify, notifyOffice, push, pushId } from "@/lib/app/notify";
-import { appSettings, deletePhotos, family, messages, newId, notices, now, offers, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
+import { appSettings, deletePhotos, family, messages, newId, notices, now, offers, people, pushes, reads, saveAppSettings, savePhoto, series, users, visitNotes, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
 import { langOf, tFor } from "@/lib/app/language";
 import { allTips } from "@/lib/app/guide";
 import { offerId, openVisitFor, takeOffers } from "@/lib/app/offers";
 import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
 import { blankPerson, bringFromWebsite, fillPaid, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
-import { extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, type Unpaid, type VisitStatus } from "@/lib/app/words";
+import { canAddNote, NOTE_DAYS } from "@/lib/app/visit-notes";
+import { delayReason, delayReasons, extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, type Unpaid, type VisitStatus } from "@/lib/app/words";
 import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
 import { isCleared } from "@/lib/app/vetting";
 import { followUp, settle } from "@/lib/app/followups";
@@ -675,6 +676,8 @@ export async function startSeries(id: string): Promise<Result> {
 }
 
 // ---------- changing a visit ----------
+/** A new time or a new visitor makes an old "running late" meaningless. */
+const onTime = (v: Visit) => (v.delay ? { delay: null } : {});
 const step = (v: Visit, to: VisitStatus) => ({ status: to, times: { ...v.times, [to]: now() } });
 
 async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true, forOffice = ""): Promise<boolean> {
@@ -731,7 +734,7 @@ export async function moveVisit(id: string, date: string, time: string): Promise
   if (starts_at === v.starts_at) return no("That’s the same time as before.");
   // The office keeps the visitor; when a family moves a visit, the office finds out who is free.
   const keep = me.role === "office" && !!v.staff_id && (await isCleared(v.staff_id)) && (await isCleared(v.staff_id, date));
-  const moved = await visits.update(id, { starts_at, status: keep ? "confirmed" : "requested", want_staff_id: v.staff_id ?? v.want_staff_id, staff_id: keep ? v.staff_id : null, reminded_at: null }, { in: { status: ["requested", "confirmed"] } });
+  const moved = await visits.update(id, { starts_at, status: keep ? "confirmed" : "requested", want_staff_id: v.staff_id ?? v.want_staff_id, staff_id: keep ? v.staff_id : null, reminded_at: null, ...onTime(v) }, { in: { status: ["requested", "confirmed"] } });
   if (!moved) return no("This visit has already started, so it can’t be moved.");
   await settle(id, me.name, `Moved the visit to ${friendlyTime(starts_at)}`);
   const person = c.access.person;
@@ -770,10 +773,39 @@ export async function setOff(id: string, eta: number): Promise<Result> {
   if (!c) return no("This isn’t one of your visits.");
   if (dayKey(c.v.starts_at) !== dayKey()) return no("You can set off on the day of the visit.");
   const eta_minutes = Math.min(120, Math.max(5, Math.round(Number(eta)) || 15));
-  if (!(await visits.update(id, { ...step(c.v, "on_way"), eta_minutes }, { eq: { status: "confirmed" } }))) return no("This visit has already moved on.");
+  // Setting off gives a better arrival time than the one they gave when they said they were late.
+  const was = c.v.delay;
+  const due = new Date(Date.now() + eta_minutes * 60_000).toISOString();
+  if (!(await visits.update(id, { ...step(c.v, "on_way"), eta_minutes, ...(was ? { delay: { ...was, due } } : {}) }, { eq: { status: "confirmed" } }))) return no("This visit has already moved on.");
+  if (was && Date.parse(due) > Date.parse(was.due) + 5 * 60_000) await notifyOffice({ title: `${firstName(c.me.name)} will be later than they said`, body: `On the way to ${c.person.name}, now expected at about ${clock(due)}.`, url: visitUrl(c.v), icon: "clock" });
   await notify(await followers(c.person), (t) => ({ title: t("{name} is on the way to {person}", { name: firstName(c.me.name), person: firstName(c.person.name) }), body: t("About {n} minutes away.", { n: eta_minutes }), url: visitUrl(c.v), icon: "pinCheck", tag: c.v.id }));
   refresh();
   return { ok: true };
+}
+
+/** The visitor says they'll be late. The office hears why; the family only hears the new time. */
+export async function runningLate(id: string, due: string, reason: string, note: string): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c) return no("This isn’t one of your visits.");
+  const { v, me, person } = c;
+  if (dayKey(v.starts_at) !== dayKey()) return no("You can tell us you’re late on the day of the visit.");
+  const at = Date.parse(due);
+  const from = Math.max(Date.now(), Date.parse(v.starts_at));
+  if (!(at > from && at < from + 3 * 3600_000)) return no("Please choose a new time.");
+  if (!delayReasons.some((r) => r.id === reason)) return no("Please choose a reason.");
+  const text = cleanMultiline(note, 300);
+  if (reason === "other" && text.length < 3) return no("Please tell the office what’s happened.");
+  if (await rateLimited(id, 8, 60 * 60_000, "app-late")) return no("You’ve told us a few times already. Please message the office instead.");
+  const delay = { at: now(), due: new Date(at).toISOString(), reason, note: text };
+  if (!(await visits.update(id, { delay }, { in: { status: ["confirmed", "on_way"] } }))) return no("This visit has already moved on.");
+  const time = clock(delay.due);
+  const why = delayReason(reason);
+  // An alert that nobody had arrived is answered by this. A new one is raised if they miss the new time too.
+  await settle(id, me.name, `Said they’re running late (${why}). Expected at about ${time}`, ["late"]);
+  await notifyOffice({ title: `${firstName(me.name)} is running late for ${firstName(person.name)}`, body: `${why}. Due at ${clock(v.starts_at)}, now expected at about ${time}.${text ? ` “${text}”` : ""}`, url: visitUrl(v), icon: "clock", email: "yes", tag: `${id}:late` });
+  await notify(await followers(person), (t) => ({ title: t("{name} is running a little late", { name: firstName(me.name) }), body: t("{name}’s visit should now start at about {time}.", { name: firstName(person.name), time }), url: visitUrl(v), icon: "clock", email: "quiet", tag: id }));
+  refresh();
+  return { ok: true, message: say("Thank you. We’ve told the office and the family.") };
 }
 
 export async function arrive(id: string, here: { lat: number; lng: number; accuracy: number } | null): Promise<Result> {
@@ -838,6 +870,31 @@ export async function finishVisit(id: string, u: { mood: string; note: string; p
   refresh();
   return { ok: true };
 }
+
+/** Something the visitor remembered after finishing. For the family it goes through the same check as the update. */
+export async function addNote(id: string, raw: string, forFamily: boolean, worried: boolean): Promise<Result> {
+  const c = await myVisit(id);
+  if (!c) return no("This isn’t one of your visits.");
+  if (c.v.status !== "finished") return no("You can add a note once the visit has finished.");
+  if (!canAddNote(c.v)) return no("Notes can be added for {n} days after a visit. Please message the office instead.", { n: NOTE_DAYS });
+  const text = cleanMultiline(raw, 1500);
+  if (text.length < 5) return no("Please write a few words.");
+  if (await rateLimited(id, 10, 86400_000, "app-note")) return no("That’s plenty of notes for one visit. Please message the office instead.");
+  const concern = worried === true;
+  const shown = forFamily === true && !concern;
+  const share = shown && !!c.v.update_ok_at && !(await appSettings()).checkUpdates;
+  const noteId = newId();
+  await visitNotes.insert({ id: noteId, visit_id: id, user_id: c.me.id, text, private: !shown, concern, original: null, ok_by: null, ok_at: share ? now() : null, created_at: now() });
+  if (concern) await followUp("concern", c.v, c.me, text, noteId);
+  if (share) await tellNote(c.v, c.person);
+  else if (concern) await notifyOffice({ title: `Concern raised about ${c.person.name}`, body: `${c.me.name} has a worry to share. Please read it now.`, url: visitUrl(c.v), icon: "alert", email: "yes" });
+  else await notifyOffice({ title: shown ? "A new note is ready to check" : "A new note for the office", body: `${c.me.name} added it after visiting ${c.person.name}.`, url: visitUrl(c.v), icon: "pencil" });
+  refresh();
+  return { ok: true, message: share ? say("Sent to the family") : say("Sent to the office") };
+}
+
+const tellNote = async (v: Visit, person: Person) =>
+  notify(await followers(person), (t) => ({ title: t("A new note about {name}’s visit", { name: firstName(person.name) }), body: t("Your visitor remembered something else to tell you."), url: visitUrl(v), icon: "heartCheck", email: "quiet" }));
 
 export async function noAnswer(id: string, note: string): Promise<Result> {
   const c = await myVisit(id);
@@ -905,12 +962,12 @@ export async function assign(id: string, staffId: string, offered = false): Prom
   if (offered) {
     const offer = await offers.first({ eq: { id: offerId(v.id, staffId) } });
     // Someone else in the office, or the family, may have changed the visit since this screen was opened.
-    const given = !!offer && (await visits.update(id, { staff_id: staffId, ...step(v, "confirmed") }, { eq: { status: "requested", staff_id: null, starts_at: v.starts_at } }));
+    const given = !!offer && (await visits.update(id, { staff_id: staffId, ...step(v, "confirmed"), ...onTime(v) }, { eq: { status: "requested", staff_id: null, starts_at: v.starts_at } }));
     if (!given) {
       refresh();
       return refuse("This visit or offer has just changed. Please have another look.");
     }
-  } else if (!(await visits.update(id, { staff_id: staffId, ...step(v, "confirmed") }, { in: { status: ["requested", "confirmed"] } }))) return refuse("This visit has already started.");
+  } else if (!(await visits.update(id, { staff_id: staffId, ...step(v, "confirmed"), ...onTime(v) }, { in: { status: ["requested", "confirmed"] } }))) return refuse("This visit has already started.");
   const who = firstName(access.person.name);
   const { town } = access.person;
   const when = (t: T) => friendlyTime(v.starts_at, t);
@@ -937,6 +994,23 @@ export async function approveUpdate(id: string, mood: string, note: string): Pro
   await notify(await followers(found.access.person), (t) => ({ title: t("{name}’s visit update is ready", { name: who }), body: t("See how the visit went."), url: visitUrl(found.visit), icon: "heartCheck", email: "quiet" }));
   refresh();
   return { ok: true, message: "Shared with the family" };
+}
+
+/** The office reads a note added after a visit: share it with the family, or keep it for the office. */
+export async function checkNote(noteId: string, raw: string, share: boolean): Promise<Result> {
+  const me = await requireUser("office");
+  const n = await visitNotes.get(clean(noteId, 40));
+  const found = n && (await visitFor(me, n.visit_id));
+  if (!n || !found) return refuse("We couldn’t find that note.");
+  const { visit: v, access } = found;
+  if (share && !v.update_ok_at) return refuse("Please share the visit update first.");
+  const text = cleanMultiline(raw, 1500);
+  if (share && text.length < 5) return refuse("Please keep a few words for the family.");
+  const patch = share ? { text, original: text === n.text ? null : n.text, ok_by: me.name, ok_at: now() } : { private: true, ok_by: me.name };
+  if (!(await visitNotes.update(n.id, patch, { eq: { ok_at: null, private: false } }))) return refuse("Someone has already dealt with this note.");
+  if (share) await tellNote(v, access.person);
+  refresh();
+  return { ok: true, message: share ? "Shared with the family" : "Kept for the office" };
 }
 
 export async function saveVisitor(f: FormData): Promise<Result> {

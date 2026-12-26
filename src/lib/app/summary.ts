@@ -6,6 +6,7 @@ import { openFollowUps } from "./followups";
 import { followUpTitle } from "./followup-words";
 import { choicesFor, stillOpen } from "./offers";
 import { people, users, vetting, visits, type Visit } from "./store";
+import { waitingNotes } from "./visit-notes";
 import { addDays, dayKey, friendlyTime, longDay, ukTime } from "./time";
 
 const DAY = 86400_000;
@@ -26,7 +27,8 @@ export async function teamSummary(): Promise<boolean> {
   const filmed = await cameraJobs();
   const follow = await openFollowUps();
   const need = await stillOpen(ahead);
-  const toCheck = finished.filter((v) => v.update && !v.update_ok_at);
+  const notes = new Set((await waitingNotes()).map((n) => n.visit_id));
+  const toCheck = finished.filter((v) => (v.update && !v.update_ok_at) || notes.has(v.id));
   const fresh = booked.filter((v) => v.status !== "cancelled");
   const doneToday = finished.filter((v) => dayKey(v.starts_at) === today);
   const [names, choices] = await Promise.all([people.list({ in: { id: [...new Set([...need, ...toCheck, ...fresh, ...follow].flatMap((v) => v.person_id ?? []))] } }), choicesFor(need)]);
@@ -39,7 +41,7 @@ export async function teamSummary(): Promise<boolean> {
     { title: "Visitors ready for you to approve", lines: some(offered.map((v) => `${line(v)}: ${offersOn(v).join(", ")}`)) },
     { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map(line)) },
     { title: "New visitors to check", lines: some(waiting.map((u) => u.name)) },
-    { title: "Visit updates to check", lines: some(toCheck.map(line)) },
+    { title: "Visit updates and notes to check", lines: some(toCheck.map(line)) },
     { title: "Body cameras", lines: [filmed.asked.length ? `Questions about recordings to answer: ${filmed.asked.length}` : "", filmed.due.length ? `Recordings to delete: ${filmed.due.length}` : ""].filter(Boolean) },
     { title: "Booked since yesterday", lines: some(fresh.map(line)) },
     { title: "In short", lines: [doneToday.length ? `Visits finished today: ${doneToday.length}` : "", tomorrow.length ? `Visits confirmed for tomorrow: ${tomorrow.length}` : ""].filter(Boolean) },
