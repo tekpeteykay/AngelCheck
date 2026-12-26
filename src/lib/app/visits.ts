@@ -7,6 +7,7 @@ import { inEnglish, type T } from "../i18n/translate";
 import { getAppT } from "./auth";
 import { family, messages, newId, now, people, reads, series, users, visits, type AppUser, type Person, type Series, type Visit } from "./store";
 import { addDays, dayKey, ukTime, weekday } from "./time";
+import { readPhone } from "../validation";
 import { isCleared } from "./vetting";
 import { coverFor, firstName, minutesLabel, type VisitStatus } from "./words";
 
@@ -281,6 +282,30 @@ export async function fillAll() {
 export async function fillFor(user: AppUser) {
   const ids = (await peopleFor(user)).map((a) => a.person.id);
   for (const s of await series.list({ in: { person_id: ids } })) await fillSeries(s);
+}
+
+/** `answers` are for the boxes of the "add someone" form. `id` is set when they're already on their own list. */
+export type Known = { id?: string; answers: Record<string, string> };
+
+/** What we hold about a client, so they aren't asked again when the visits are for them. */
+export async function knownAbout(user: AppUser): Promise<Known> {
+  const own = await people.list({ eq: { owner_id: user.id, relationship: "Me" }, order: ["created_at", "desc"] });
+  const listed = own.find((p) => !p.archived);
+  if (listed) return { id: listed.id, answers: {} };
+  const old = own[0]; // they took themselves off the list, and are coming back
+  const all = {
+    name: old?.name || user.name,
+    phone: readPhone(user.phone ?? "") ?? readPhone(old?.phone ?? "") ?? "",
+    postcode: old?.postcode ?? "",
+    address_line: old?.address_line ?? "",
+    town: old?.town ?? "",
+    likes: old?.likes ?? "",
+    good_to_know: old?.good_to_know ?? "",
+    entry_notes: old?.entry_notes ?? "",
+    emergency_name: old?.emergency_name ?? "",
+    emergency_phone: readPhone(old?.emergency_phone ?? "") ?? "",
+  };
+  return { answers: Object.fromEntries(Object.entries(all).filter(([, x]) => x)) };
 }
 
 /** Someone who already booked on the website finds the person they booked for waiting in the app. */

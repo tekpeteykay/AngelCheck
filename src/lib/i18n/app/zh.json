@@ -707,7 +707,7 @@
  "Are they happy with this?": "对方同意吗？",
  "I’m 18 or over and I’d like these visits.": "我已年满18岁，希望接受这些探访。",
  "They’re 18 or over, and they know about the visits and are happy to have them.": "对方已年满18岁，知道并愿意接受探访。",
- "Yes, pick a day": "好的，选日期",
+ "Yes, continue": "好的，继续",
  "Yes, save it": "好的，保存",
  "Change something": "更改内容",
  "Check my answers": "检查我的答案",
@@ -1006,5 +1006,7 @@
  "Wonderful": "非常棒",
  "You haven’t paid yet. Your booking is just as you left it.": "您尚未付款。您的预约保持原样。",
  "Book a different visit": "预约其他探访",
- "Changed before paying": "付款前已更改"
+ "Changed before paying": "付款前已更改",
+ "We’ve filled in what we already know. Change anything that isn’t right.": "我们已填好已知的信息。如有不对，请修改。",
+ "We already have your details.": "我们已有您的信息。"
 }

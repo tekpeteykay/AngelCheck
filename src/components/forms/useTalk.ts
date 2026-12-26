@@ -65,6 +65,7 @@ export function useTalk<S extends TalkStep>({ id, steps: build, days, prefer, on
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<Values>({});
   const [saved, setSaved] = useState<Values | null>(null);
+  const [resumed, setResumed] = useState(false); // true when `saved` came from an earlier visit
   const [round, setRound] = useState(0);
   const [returnTo, setReturnTo] = useState<number | null>(null); // where they were when they went back to change something
   const [checking, setChecking] = useState(false);
@@ -103,6 +104,7 @@ export function useTalk<S extends TalkStep>({ id, steps: build, days, prefer, on
     onRestore?.(v);
     /* eslint-disable react-hooks/set-state-in-effect */
     setSaved(v);
+    setResumed(true);
     setValues(v);
     setRound(1);
     setAt(bad >= 0 ? bad : was);
@@ -180,6 +182,17 @@ export function useTalk<S extends TalkStep>({ id, steps: build, days, prefer, on
     while (i > 0 && steps[i].skip?.(values)) i--;
     if (i >= 0) move(i);
   };
+  /** Puts answers we already know into the boxes, leaving the others as they are. Pass "" to empty one. */
+  const fill = (known: Values) => {
+    const v = { ...readForm(form.current!), ...known };
+    live.current.closed = true; // as above, until the boxes hold the new answers
+    flushSync(() => {
+      onRestore?.(v);
+      setSaved(v);
+      setValues(v);
+      setRound((r) => r + 1);
+    });
+  };
   const stepOf = (name: string) => steps.findIndex((s) => s.key === name || s.names.includes(name));
   /** Go back to one answer, then straight to the end again. */
   const change = (name: string) => {
@@ -223,5 +236,5 @@ export function useTalk<S extends TalkStep>({ id, steps: build, days, prefer, on
     },
   };
 
-  return { form, at, last, step, steps, values, errors, setErrors, saved, round, checking, events, next, back, change, reject, finish, restart };
+  return { form, at, last, step, steps, values, errors, setErrors, saved, resumed, round, checking, events, next, back, change, fill, reject, finish, restart };
 }

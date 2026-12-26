@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { checkArea, checkPerson, savePerson, tellMeWhenYouVisit, type PersonSummary } from "@/app/connect/actions";
 import type { Person } from "@/lib/app/store";
+import type { Known } from "@/lib/app/visits";
 import { relationships } from "@/lib/app/words";
 import { readPhone } from "@/lib/validation";
 import type { Values } from "../forms/draft";
@@ -22,9 +24,10 @@ const phoneSaid = (p?: string) => (p ? (readPhone(p) ?? p) : "");
 
 type Ask = TalkStep & { ask: string; note?: string; said?: (v: Values) => string; optional?: boolean; body: ReactNode };
 
-/** Adding someone, one small question at a time. Saved on the phone as they go. */
-export function NewPerson({ draft, owner, next: then }: { draft: string; owner?: string; next?: string }) {
+/** Adding someone, one small question at a time. Saved on the phone as they go. `known` is what we hold about the client, for when the visits are for them. */
+export function NewPerson({ draft, owner, next: then, known }: { draft: string; owner?: string; next?: string; known: Known }) {
   const t = useT();
+  const router = useRouter();
   const [rel, setRel] = useState<string[]>([]);
   const [postcode, setPostcode] = useState("");
   const [town, setTown] = useState("");
@@ -39,8 +42,8 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
   const steps = (v: Values): Ask[] => {
     const name = firstWord(v.name);
     return [
-      { key: "who", names: ["relationship"], optional: true, ask: owner ? t("Who are they to the client?") : t("Who would you like us to visit?"), said: (x) => (x.relationship ? t(x.relationship) : ""), body: <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={(x) => { setRel(x); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
-      { key: "name", names: ["name"], ask: me ? t("What’s your full name?") : t("What’s their full name?"), said: (x) => x.name ?? "", check: (x) => need(x, "name", t("Please add their name.")), body: <Field name="name" label={t("Full name")} autoComplete="off" /> },
+      { key: "who", names: ["relationship"], optional: true, ask: owner ? t("Who are they to the client?") : t("Who would you like us to visit?"), said: (x) => (x.relationship ? t(x.relationship) : ""), body: <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={(x) => { pickWho(x[0]); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
+      { key: "name", names: ["name"], ask: me ? t("What’s your full name?") : t("What’s their full name?"), note: me && known.answers.name && v.name === known.answers.name ? t("We’ve filled in what we already know. Change anything that isn’t right.") : undefined, said: (x) => x.name ?? "", check: (x) => need(x, "name", t("Please add their name.")), body: <Field name="name" label={t("Full name")} autoComplete="off" /> },
       {
         key: "postcode", names: ["postcode"], ask: me ? t("What’s your postcode?") : name ? t("What’s {name}’s postcode?", { name }) : t("What’s their postcode?"), note: t("So we can check we visit there."), said: (x) => x.postcode ?? "",
         check: (x) => need(x, "postcode", t("Please type the whole postcode, like DY1 4AB."), 5),
@@ -99,7 +102,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
       }
     });
 
-  const { form, events, at, last, steps: list, values: v, errors, saved, round, checking, next, back, change, finish, restart } = useTalk({
+  const { form, events, at, last, steps: list, values: v, errors, saved, resumed, round, checking, next, back, change, fill, finish, restart } = useTalk({
     id: draft,
     steps,
     onRestore: (x) => {
@@ -109,6 +112,24 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
     },
     onReviewed: check,
   });
+  const pickWho = (who: string) => {
+    const was = rel[0];
+    if (who === was) return;
+    if (who === "Me" && !known.id) fill({ ...known.answers, relationship: who });
+    // Their own details must not be left behind as someone else's.
+    else if (was === "Me") fill({ ...Object.fromEntries(Object.entries(known.answers).filter(([k, x]) => (k.endsWith("phone") ? phoneSaid(v[k]) : v[k]) === x).map(([k]) => [k, ""])), relationship: who });
+    else setRel([who]);
+  };
+  const leaveWho = () => {
+    if (me && known.id) {
+      // They're already on their own list, so there's nothing to ask and no second copy to make.
+      finish();
+      toast(t("We already have your details."));
+      return router.push(then === "book" ? `/connect/book?who=${known.id}` : `/connect/family/${known.id}`);
+    }
+    if (me && !v.name) fill(known.answers); // "Me" was chosen on an earlier visit
+    void next();
+  };
   const edit = (field = "name") => {
     setRead(null);
     requestAnimationFrame(() => change(field));
@@ -130,6 +151,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
         if (waiting || busy) return;
         if (read) act(() => savePerson(new FormData(form.current!)), finish);
         else if (at === last) check();
+        else if (now.key === "who") leaveWho();
         else void next();
       }}
     >
@@ -141,7 +163,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
         <div role="img" aria-label={t("Question {n} of {total}", { n: at + 1, total: list.length })} className="mb-5 flex gap-1.5">
           {list.map((s, i) => <span key={s.key} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-500", i <= at ? "bg-accent" : "bg-fg/12 dark:bg-fg/25")} />)}
         </div>
-        {saved ? (
+        {resumed ? (
           <div role="status" className="mist-lime mb-5 flex items-center gap-3 rounded-[1.5rem] py-1.5 ps-4 pe-2 text-[15px] leading-snug text-fg">
             <span className="flex-1 py-2">{t("Welcome back. We kept your answers.")}</span>
             <button type="button" onClick={restart} className="min-h-11 shrink-0 px-2 font-semibold underline">{t("Start again")}</button>
@@ -173,7 +195,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
       <div className="mt-6 space-y-2.5">
         {read ? (
           <>
-            <MainButton key="save" type="submit" icon="tick" busy={busy}>{then === "book" ? t("Yes, pick a day") : t("Yes, save it")}</MainButton>
+            <MainButton key="save" type="submit" icon="tick" busy={busy}>{then === "book" ? t("Yes, continue") : t("Yes, save it")}</MainButton>
             <Btn tone="line" className="w-full" disabled={busy} onClick={() => edit("name")}>{t("Change something")}</Btn>
           </>
         ) : (
@@ -261,7 +283,7 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
       <div className="mt-6 space-y-2.5">
         {read ? (
           <>
-            <MainButton key="save" type="submit" icon="tick" busy={busy}>{next === "book" ? t("Yes, pick a day") : t("Yes, save it")}</MainButton>
+            <MainButton key="save" type="submit" icon="tick" busy={busy}>{next === "book" ? t("Yes, continue") : t("Yes, save it")}</MainButton>
             <Btn tone="line" className="w-full" disabled={busy} onClick={() => change()}>{t("Change something")}</Btn>
           </>
         ) : (

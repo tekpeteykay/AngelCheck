@@ -707,7 +707,7 @@
  "Are they happy with this?": "¿Esa persona está de acuerdo con esto?",
  "I’m 18 or over and I’d like these visits.": "Tengo 18 años o más y quiero recibir estas visitas.",
  "They’re 18 or over, and they know about the visits and are happy to have them.": "Tiene 18 años o más, sabe lo de las visitas y le parece bien recibirlas.",
- "Yes, pick a day": "Sí, elegir un día",
+ "Yes, continue": "Sí, continuar",
  "Yes, save it": "Sí, guardar",
  "Change something": "Cambiar algo",
  "Check my answers": "Revisar mis respuestas",
@@ -1006,5 +1006,7 @@
  "Wonderful": "Maravillosa",
  "You haven’t paid yet. Your booking is just as you left it.": "Aún no has pagado. Tu reserva está tal como la dejaste.",
  "Book a different visit": "Reservar otra visita",
- "Changed before paying": "Cambiada antes de pagar"
+ "Changed before paying": "Cambiada antes de pagar",
+ "We’ve filled in what we already know. Change anything that isn’t right.": "Hemos rellenado lo que ya sabemos. Cambia lo que no sea correcto.",
+ "We already have your details.": "Ya tenemos tus datos."
 }
