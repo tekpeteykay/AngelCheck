@@ -1008,5 +1008,16 @@
  "Book a different visit": "حجز زيارة أخرى",
  "Changed before paying": "تم التغيير قبل الدفع",
  "We’ve filled in what we already know. Change anything that isn’t right.": "ملأنا ما نعرفه بالفعل. غيّر أي شيء غير صحيح.",
- "We already have your details.": "لدينا بياناتك بالفعل."
+ "We already have your details.": "لدينا بياناتك بالفعل.",
+ "Cancel this booking": "إلغاء هذا الحجز",
+ "Cancel this booking?": "إلغاء هذا الحجز؟",
+ "Yes, cancel the booking": "نعم، إلغاء الحجز",
+ "You haven’t paid, so there’s nothing to pay. We’ll let our team know.": "لم تدفع بعد، لذا لا يوجد ما يجب دفعه. سنخبر فريقنا.",
+ "Booking cancelled": "تم إلغاء الحجز",
+ "We couldn’t cancel this just now. Please try again in a moment.": "لم نتمكن من الإلغاء الآن. يرجى المحاولة بعد قليل.",
+ "This visit is already paid for. Our team will be in touch about the payment.": "هذه الزيارة مدفوعة بالفعل. سيتواصل معك فريقنا بشأن الدفع.",
+ "This visit hasn’t been paid for, so there’s nothing to pay.": "لم يتم دفع ثمن هذه الزيارة، لذا لا يوجد ما يجب دفعه.",
+ "Only this visit will be cancelled. The plan carries on.": "سيتم إلغاء هذه الزيارة فقط. تستمر الباقة كما هي.",
+ "Cancelled before paying": "تم الإلغاء قبل الدفع",
+ "Our team has already set up these visits. Please message us to cancel them.": "رتّب فريقنا هذه الزيارات بالفعل. يرجى مراسلتنا لإلغائها."
 }

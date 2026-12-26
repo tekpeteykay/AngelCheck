@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { cancelVisit, moveVisit, payNow, rateVisit } from "@/app/connect/actions";
+import { cancelBooking, cancelVisit, moveVisit, payNow, rateVisit } from "@/app/connect/actions";
 import { addDays, dayKey } from "@/lib/app/time";
 import { AppIcon } from "./AppIcon";
-import { Btn, Chips, MainButton, Sheet, useAct } from "./client";
+import { ActionButton, Btn, Chips, MainButton, Sheet, useAct } from "./client";
 import { TimePicker } from "./TimePicker";
 import { DayPicker } from "./WeekStrip";
 import { useT } from "../Language";
+import type { Result } from "@/app/connect/actions";
+import type { VisitView } from "@/lib/app/visits";
 import { say } from "@/lib/i18n/translate";
 
 export function PayButton({ token, back }: { token: string; back: string }) {
@@ -22,7 +24,15 @@ export function PayButton({ token, back }: { token: string; back: string }) {
   );
 }
 
-export function ClientVisitButtons({ id, date, time, office, name }: { id: string; date: string; time: string; office: boolean; name: string }) {
+/** For a booking that hasn't been paid for yet. `done` can add where to go next. */
+export function CancelBooking({ token, sm, done = (r) => r }: { token: string; sm?: boolean; done?: (r: Result) => Result }) {
+  const t = useT();
+  return (
+    <ActionButton tone="line" sm={sm} className={sm ? "!text-danger" : "w-full !text-danger"} run={async () => done(await cancelBooking(token))} sure={{ title: t("Cancel this booking?"), text: t("You haven’t paid, so there’s nothing to pay. We’ll let our team know."), yes: t("Yes, cancel the booking") }}>{t("Cancel this booking")}</ActionButton>
+  );
+}
+
+export function ClientVisitButtons({ id, date, time, office, name, payment }: { id: string; date: string; time: string; office: boolean; name: string; payment: VisitView["payment"] }) {
   const t = useT();
   const { busy, act } = useAct();
   const [open, setOpen] = useState<"" | "move" | "cancel">("");
@@ -31,6 +41,7 @@ export function ClientVisitButtons({ id, date, time, office, name }: { id: strin
   const [why, setWhy] = useState<string[]>([]);
   const min = office ? dayKey() : addDays(dayKey(), 1);
   const reasons = [say("Plans have changed"), say("Not feeling well"), say("In hospital"), say("Family is visiting"), say("Something else")];
+  const money = office ? "" : { paid: t("This visit is already paid for. Our team will be in touch about the payment."), due: t("This visit hasn’t been paid for, so there’s nothing to pay."), plan: t("Only this visit will be cancelled. The plan carries on."), none: "" }[payment];
   return (
     <div className="grid grid-cols-2 gap-2.5">
       <Btn tone="line" onClick={() => setOpen("move")}>{t("Change time")}</Btn>
@@ -42,6 +53,7 @@ export function ClientVisitButtons({ id, date, time, office, name }: { id: strin
         <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => moveVisit(id, day, at), () => setOpen(""))}>{t("Save new time")}</MainButton></div>
       </Sheet>
       <Sheet open={open === "cancel"} close={() => setOpen("")} title={t("Cancel this visit?")}>
+        {money ? <p className="mb-3 text-[15.5px] font-medium leading-relaxed text-fg">{money}</p> : null}
         <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">{t("We’ll let everyone know. Would you like to tell us why?")}</p>
         <Chips options={reasons.map((r) => ({ value: r, label: t(r) }))} value={why} onChange={setWhy} />
         <div className="mt-6 grid gap-2.5">

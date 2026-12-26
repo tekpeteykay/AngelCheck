@@ -18,7 +18,7 @@ import { isCleared } from "@/lib/app/vetting";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
 import { checkVisitPostcode, fullPostcode } from "@/lib/coverage";
-import { countFoundingCustomers, createPaymentLink, getAdminUserByEmail, getPaymentLink, getPlan, insertEnquiry, updateEnquiryStatus, updatePaymentLink } from "@/lib/db";
+import { countFoundingCustomers, createPaymentLink, getAdminUserByEmail, getPaymentLink, getPlan, insertEnquiry, updateEnquiryStatus, updatePaymentLink, type PaymentLink } from "@/lib/db";
 import { sendSubmissionEmails } from "@/lib/email";
 import { FOUNDING_CUSTOMER_LIMIT } from "@/lib/pricing";
 import { rateLimited } from "@/lib/spam";
@@ -478,6 +478,7 @@ export async function book(b: Booking): Promise<Result> {
 
 const paidUrl = (session: string, back: string) => `/connect/paid?session_id=${session}&back=${encodeURIComponent(back)}`;
 const payUrls = (back: string, cancel = back) => ({ success: paidUrl("{CHECKOUT_SESSION_ID}", back), cancel });
+const notCancelled = () => no("We couldn’t cancel this just now. Please try again in a moment.");
 const notNow = () => no("We couldn’t open the payment page. Please try again in a moment.");
 
 /** Only for something this person booked, or that was booked for someone they can book for. */
@@ -486,38 +487,68 @@ async function payable(me: AppUser, token: string) {
   return link && link.customer_email.toLowerCase() === me.email ? link : null;
 }
 
-/** They came back from the payment page and changed the booking, so the unpaid one makes way. Null when it's gone; otherwise the answer to give instead. */
-async function takeBack(me: AppUser, token: string): Promise<Result | null> {
+/** Closes a booking's open payment page, so nobody can pay for something that no longer exists. "paid" means they got there first. */
+async function closePayPage(link: PaymentLink): Promise<"closed" | "paid" | "stuck"> {
+  const s = stripe();
+  const page = link.stripe_session_id;
+  if (!s || !page) return "closed";
+  try {
+    const session = await s.checkout.sessions.retrieve(page);
+    if (session.status === "complete") return "paid";
+    if (session.status === "open") {
+      await updatePaymentLink(link.token, { stripe_session_id: null }); // tells the webhook that this wasn't the customer giving up
+      try {
+        await s.checkout.sessions.expire(page);
+      } catch (e) {
+        await updatePaymentLink(link.token, { stripe_session_id: page });
+        throw e;
+      }
+    }
+    return "closed";
+  } catch (e) {
+    console.error("[connect] old payment page", e);
+    return "stuck";
+  }
+}
+
+/** An unpaid booking that is over: it stops being something for the office to chase, and frees any founding place. */
+async function dropUnpaid(link: PaymentLink) {
+  await updatePaymentLink(link.token, { status: "cancelled", founding_reserved_until: null });
+  if (link.enquiry_id) await updateEnquiryStatus(link.enquiry_id, "closed");
+}
+
+/** An unpaid booking is changed or cancelled, so it makes way. Null when it's gone; otherwise the answer to give instead. */
+async function takeBack(me: AppUser, token: string, reason = say("Changed before paying"), tell = false): Promise<Result | null> {
   const link = await payable(me, token);
   if (!link || link.status === "cancelled") return null;
   if (link.status !== "pending") return { ok: true, go: "/connect/visits", message: say("This has already been paid. Thank you.") };
   const booked = await visits.list({ eq: { pay_token: token } });
   if (booked.some((v) => !["requested", "confirmed", "cancelled"].includes(v.status))) return no("This visit has already started, so it can’t be cancelled here. Please message us.");
-  const s = stripe();
-  const page = link.stripe_session_id;
-  if (s && page) {
-    // The old payment page must be closed first, so nobody can pay for a booking that no longer exists.
-    try {
-      const session = await s.checkout.sessions.retrieve(page);
-      if (session.status === "complete") return { ok: true, go: paidUrl(page, "/connect/visits") };
-      if (session.status === "open") {
-        await updatePaymentLink(token, { stripe_session_id: null }); // tells the webhook that this wasn't the customer giving up
-        try {
-          await s.checkout.sessions.expire(page);
-        } catch (e) {
-          await updatePaymentLink(token, { stripe_session_id: page });
-          throw e;
-        }
-      }
-    } catch (e) {
-      console.error("[connect] old payment page", e);
-      return notNow();
-    }
-  }
-  await updatePaymentLink(token, { status: "cancelled", founding_reserved_until: null });
-  if (link.enquiry_id) await updateEnquiryStatus(link.enquiry_id, "closed");
-  for (const v of booked) await stopVisit(v, me, say("Changed before paying"), false);
+  const page = await closePayPage(link);
+  if (page === "paid") return { ok: true, go: paidUrl(link.stripe_session_id!, "/connect/visits") };
+  if (page === "stuck") return tell ? notCancelled() : notNow();
+  await dropUnpaid(link);
+  for (const v of booked) await stopVisit(v, me, reason, tell);
   return null;
+}
+
+/** They change their mind about a visit or plan they booked but haven't paid for. */
+export async function cancelBooking(token: string): Promise<Result> {
+  const me = await requireUser("client");
+  const link = await payable(me, token);
+  if (!link) return no("You can’t cancel this visit.");
+  if (link.status !== "cancelled") {
+    const s = await series.first({ eq: { pay_token: link.token } });
+    // The office starts a plan's visits early only when payment was arranged another way, so it isn't simply unpaid.
+    if (link.status === "pending" && s?.filled_to) return no("Our team has already set up these visits. Please message us to cancel them.");
+    const stop = await takeBack(me, link.token, say("Cancelled before paying"), true);
+    if (stop) return stop;
+    // A plan has no visits in the diary until it's paid, so there was no visit to tell the office about.
+    const person = s && (await people.get(s.person_id));
+    if (person) await notifyOffice({ title: "Plan cancelled before paying", body: person.name, url: `/connect/family/${person.id}`, icon: "close", email: "yes" });
+  }
+  refresh();
+  return { ok: true, message: say("Booking cancelled") };
 }
 
 /** `booking` when the booking screen asks: leaving the payment page then leads back there, instead of to `back`. */
@@ -597,7 +628,7 @@ export async function startSeries(id: string): Promise<Result> {
 // ---------- changing a visit ----------
 const step = (v: Visit, to: VisitStatus) => ({ status: to, times: { ...v.times, [to]: now() } });
 
-async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true): Promise<boolean> {
+async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true, forOffice = ""): Promise<boolean> {
   const done = await visits.update(v.id, { ...step(v, "cancelled"), cancel_reason: reason }, { in: { status: ["requested", "confirmed"] } });
   if (!done) return false;
   const person = (await people.get(v.person_id))!;
@@ -608,7 +639,7 @@ async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true): Pr
   if (tell) {
     const others = (await followers(person)).filter((id) => id !== by.id);
     await notify(others, (t) => ({ title: t("{name}’s visit is cancelled", { name }), body: when(t), url: visitUrl(v), icon: "close", email: "yes" }));
-    if (by.role !== "office") await notifyOffice({ title: "Visit cancelled", body: `${person.name}, ${when(inEnglish)}.${reason ? ` “${reason}”` : ""}`, url: visitUrl(v), icon: "close", email: "yes" });
+    if (by.role !== "office") await notifyOffice({ title: "Visit cancelled", body: `${person.name}, ${when(inEnglish)}.${reason ? ` “${reason}”` : ""}${forOffice}`, url: visitUrl(v), icon: "close", email: "yes" });
   }
   return true;
 }
@@ -628,13 +659,14 @@ async function changeable(id: string) {
 export async function cancelVisit(id: string, reason: string): Promise<Result> {
   const c = await changeable(id);
   if (!c) return no("You can’t cancel this visit.");
-  if (!(await stopVisit(c.visit, c.me, clean(reason, 200)))) return no("This visit has already started, so it can’t be cancelled here. Please message us.");
-  // A one-off booking that was never paid shouldn't stay in the office's list as something to chase.
+  const started = () => no("This visit has already started, so it can’t be cancelled here. Please message us.");
+  if (!["requested", "confirmed"].includes(c.visit.status)) return started();
   const link = c.visit.pay_token && !c.visit.series_id ? await getPaymentLink(c.visit.pay_token) : null;
-  if (link?.status === "pending") {
-    await updatePaymentLink(link.token, { status: "cancelled" });
-    if (link.enquiry_id) await updateEnquiryStatus(link.enquiry_id, "closed");
-  }
+  const page = link?.status === "pending" ? await closePayPage(link) : null;
+  if (page === "stuck") return notCancelled();
+  const paid = page === "paid" || (link?.status === "paid" && (await getPlan(link.plan_id))?.kind === "one-off");
+  if (!(await stopVisit(c.visit, c.me, clean(reason, 200), true, paid ? " It has been paid for, so please contact the family about the payment." : ""))) return started();
+  if (link && page === "closed") await dropUnpaid(link);
   refresh();
   return { ok: true, message: say("Visit cancelled") };
 }
