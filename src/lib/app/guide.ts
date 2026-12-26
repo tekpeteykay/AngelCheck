@@ -127,21 +127,29 @@ export const guides: Record<string, Tip[]> = {
 
   // ---------- the office ----------
   "office:home": [
+    { at: "follow", title: "Someone needs you", text: "Tap this to see what happened and who to call.", go: true },
     { at: "stats", title: "Today at a glance", text: "Tap any number to see the list behind it." },
     { at: "ready", title: "Visitors who can go", text: "Approve gives them the visit and tells the family." },
     { at: "vet", title: "New visitors", text: "Tap a name to do their checks and approve them.", go: true },
     { at: "need", title: "Visits with nobody yet", text: "Tap one to choose who should go.", go: true },
     { at: "update", title: "Updates to check", text: "Tap one to read it, then share it with the family.", go: true },
     { at: "team", title: "Visitors and clients", text: "Everyone is in here. Tap to find or add someone.", go: true },
+    { at: "follow-ups", title: "Follow-ups", text: "Every worry and missed visit is kept here, with what was done about it.", go: true },
     bell,
   ],
   "office:visits": [{ at: "new", title: "Book for a client", text: "Tap here to add a visit yourself.", go: true }, day, visit],
   "office:visit": [
+    { at: "take", title: "Deal with it", text: "Tap this so the team knows you’re on it. Then call, and add a note of what you did." },
+    { at: "done", title: "When it’s sorted", text: "Tap here to say what was done. It stays on record." },
     { at: "offers", title: "They can do this visit", text: "Approve one, and we’ll tell the family who’s coming." },
     { at: "assign", title: "Choose who goes", text: "Tap here to pick a visitor yourself.", go: true },
     { at: "update", title: "Share the update", text: "Change any words that need it, then tap here. The family sees it straight away." },
     { at: "change", title: "Change of plan?", text: "Use these to move the visit or cancel it." },
     { at: "message", title: "Send a message", text: "Tap here to write to the family and the visitor.", go: true },
+  ],
+  "follow-ups": [
+    { at: "take", title: "Deal with it", text: "Tap this so the team knows you’re on it. Then call, and add a note of what you did." },
+    { at: "done", title: "When it’s sorted", text: "Tap here to say what was done. It stays on record." },
   ],
   "office:team": [
     { at: "tabs", title: "Two lists", text: "Tap to switch between visitors and clients." },
@@ -179,6 +187,7 @@ const paths: [RegExp, string][] = [
   [/^\/connect\/checks$/, "checks"],
   [/^\/connect\/team$/, "team"],
   [/^\/connect\/cameras$/, "cameras"],
+  [/^\/connect\/follow-ups$/, "follow-ups"],
   [/^\/connect\/visitors\/new$/, "new-visitor"],
   [/^\/connect\/clients\/new$/, "new-client"],
   [/^\/connect\/visitors\/[^/]+$/, "visitor"],

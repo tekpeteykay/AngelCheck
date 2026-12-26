@@ -11,9 +11,11 @@ import { PushCard } from "@/components/app/PushToggle";
 import { StaffVisit } from "@/components/app/StaffVisit";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { answerBy, cameraJobs, cameraOf, familyView, isOn } from "@/lib/app/camera";
+import { FollowUpCard } from "@/components/app/FollowUp";
+import { followUpsFor, viewFollowUps } from "@/lib/app/followups";
 import { choicesFor } from "@/lib/app/offers";
-import { appKeys, cameraSettings, users, type Camera, type CameraSettings, type Person, type Visit } from "@/lib/app/store";
-import { addDays, clock, dayKey, longDay } from "@/lib/app/time";
+import { appKeys, cameraSettings, users, type AppUser, type Camera, type CameraSettings, type Person, type Visit } from "@/lib/app/store";
+import { addDays, clock, dayKey, friendlyTime, longDay } from "@/lib/app/time";
 import { viewVisits, visitFor } from "@/lib/app/visits";
 import { firstName, liveStatuses, minutesLabel, moodLabel, photoUrl } from "@/lib/app/words";
 import { listed, say } from "@/lib/i18n/translate";
@@ -70,7 +72,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
 
         {me.role === "staff" && showCamera && (open || live) ? <StaffCamera id={v.id} first={v.person.first} here={v.status === "arrived"} c={{ wanted: cam.wanted && (filming.on || isOn(cam)), said: cam.said, on: isOn(cam), spans: cam.spans }} cameras={filming.cameras} /> : null}
         {me.role === "staff" ? <StaffVisit v={v} today={dayKey(v.starts_at) === dayKey()} phone={me.phone} cameraOn={isOn(cam)} /> : null}
-        {me.role === "office" ? <OfficePart visit={visit} person={person} /> : null}
+        {me.role === "office" ? <OfficePart visit={visit} person={person} me={me} /> : null}
 
         {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-fg/75">{visit.cancel_reason && me.role !== "staff" ? t("This visit was cancelled: “{reason}”.", { reason: t(visit.cancel_reason) }) : t("This visit was cancelled.")}{v.payment === "paid" ? ` ${t("Our team will be in touch about your payment.")}` : ""}</p></Card> : null}
         {v.status === "no_answer" && me.role === "client" ? <Card><p className="text-[16px] leading-relaxed text-fg">{t("There was no answer at the door. Our team is looking into it and will be in touch with you. If you have news of {name}, please send us a message.", { name: v.person.first })}</p></Card> : null}
@@ -191,14 +193,15 @@ async function Recording({ cam, settings, first }: { cam: Camera; settings: Came
   return <OfficeCameraCard id={cam.id} first={first} on={isOn(cam)} o={{ camera: cam.camera, wornBy: name(cam.worn_by), deleteOn: cam.delete_on!, deletedAt: cam.deleted_at, due: (await cameraJobs([cam])).due.length > 0, asks: cam.asks.map((a) => ({ ...a, who: name(a.by), until: answerBy(a.at) })), log: cam.log, hasLink: !!settings.url }} />;
 }
 
-async function OfficePart({ visit, person }: { visit: Visit; person: Person }) {
+async function OfficePart({ visit, person, me }: { visit: Visit; person: Person; me: AppUser }) {
   const open = visit.status === "requested" || visit.status === "confirmed";
-  const [all, owner, wanted] = await Promise.all([open ? choicesFor([visit]) : null, users.get(person.owner_id), users.get(visit.want_staff_id)]);
+  const [all, owner, wanted, follow] = await Promise.all([open ? choicesFor([visit]) : null, users.get(person.owner_id), users.get(visit.want_staff_id), followUpsFor([visit.id]).then((list) => viewFollowUps(list, me))]);
   const choices = all?.get(visit.id) ?? [];
   const u = visit.update;
   return (
     <>
-      {visit.status === "no_answer" || u?.concern ? (
+      {follow.map((f) => <FollowUpCard key={f.id} f={f} />)}
+      {(visit.status === "no_answer" || u?.concern) && !follow.some((f) => f.kind === "no_answer" || f.kind === "concern") ? (
         <section className="rounded-[1.9rem] bg-alarm p-5 text-white">
           <h2 className="flex items-center gap-2 text-[18.5px] font-semibold"><AppIcon name="alert" size={22} /> {visit.status === "no_answer" ? "No answer at the door" : "Concern raised"}</h2>
           <p className="mt-2 whitespace-pre-line text-[16px] leading-relaxed">{u?.private_note || "No note was left."}</p>
@@ -212,7 +215,7 @@ async function OfficePart({ visit, person }: { visit: Visit; person: Person }) {
       {visit.status === "requested" && choices.some((c) => c.offered) ? <Offers id={visit.id} choices={choices.filter((c) => c.offered)} /> : null}
       {open ? <AssignVisitor id={visit.id} choices={choices} current={visit.staff_id} asked={wanted ? firstName(wanted.name) : null} /> : null}
       {visit.status === "finished" && u ? (
-        <CheckUpdate id={visit.id} mood={u.mood} note={u.note} shared={!!visit.update_ok_at} family={owner ? firstName(owner.name) : "the family"}>
+        <CheckUpdate id={visit.id} mood={u.mood} note={u.note} shared={!!visit.update_ok_at} family={owner ? firstName(owner.name) : "the family"} original={u.original} edited={u.edited ? `Changed by ${u.edited.by}, ${friendlyTime(u.edited.at)}.` : undefined}>
           <Photos names={u.photos} />
           {u.private_note && !u.concern ? <p className="mt-4 rounded-2xl bg-warn p-3.5 text-[15px] text-warn-fg"><strong className="font-semibold">For the office only:</strong> {u.private_note}</p> : null}
         </CheckUpdate>

@@ -2,6 +2,8 @@ import "server-only";
 import { sendAppSummary } from "../email";
 import { siteUrl } from "../stripe";
 import { cameraJobs } from "./camera";
+import { openFollowUps } from "./followups";
+import { followUpTitle } from "./followup-words";
 import { choicesFor, stillOpen } from "./offers";
 import { people, users, vetting, visits, type Visit } from "./store";
 import { addDays, dayKey, friendlyTime, longDay, ukTime } from "./time";
@@ -22,16 +24,18 @@ export async function teamSummary(): Promise<boolean> {
   ]);
   const waiting = await users.list({ in: { id: (await vetting.list({ eq: { status: "sent" } })).map((v) => v.id) }, eq: { role: "staff", active: true }, order: ["name", "asc"] });
   const filmed = await cameraJobs();
+  const follow = await openFollowUps();
   const need = await stillOpen(ahead);
   const toCheck = finished.filter((v) => v.update && !v.update_ok_at);
   const fresh = booked.filter((v) => v.status !== "cancelled");
   const doneToday = finished.filter((v) => dayKey(v.starts_at) === today);
-  const [names, choices] = await Promise.all([people.list({ in: { id: [...new Set([...need, ...toCheck, ...fresh].map((v) => v.person_id))] } }), choicesFor(need)]);
+  const [names, choices] = await Promise.all([people.list({ in: { id: [...new Set([...need, ...toCheck, ...fresh, ...follow].flatMap((v) => v.person_id ?? []))] } }), choicesFor(need)]);
   const line = (v: Visit) => `${names.find((p) => p.id === v.person_id)?.name ?? "Someone"}, ${friendlyTime(v.starts_at)}`;
   const offersOn = (v: Visit) => choices.get(v.id)?.filter((c) => c.offered).map((c) => c.first) ?? [];
   const some = (lines: string[]) => (lines.length > MOST ? [...lines.slice(0, MOST), `And ${lines.length - MOST} more in the app`] : lines);
   const offered = need.filter((v) => offersOn(v).length);
   const parts = [
+    { title: "Still to follow up", lines: some(follow.map((f) => `${followUpTitle(f.kind, names.find((p) => p.id === f.person_id)?.name)}, ${friendlyTime(f.created_at)}${f.owner_id ? "" : ". Nobody has this yet"}`)) },
     { title: "Visitors ready for you to approve", lines: some(offered.map((v) => `${line(v)}: ${offersOn(v).join(", ")}`)) },
     { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map(line)) },
     { title: "New visitors to check", lines: some(waiting.map((u) => u.name)) },

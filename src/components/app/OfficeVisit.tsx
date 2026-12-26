@@ -65,7 +65,7 @@ export function AssignVisitor({ id, choices, current, asked }: { id: string; cho
   );
 }
 
-export function CheckUpdate({ id, mood, note, shared, family, children }: { id: string; mood: string; note: string; shared: boolean; family: string; children?: ReactNode }) {
+export function CheckUpdate({ id, mood, note, shared, family, original, edited, children }: { id: string; mood: string; note: string; shared: boolean; family: string; original?: { mood: string; note: string }; edited?: string; children?: ReactNode }) {
   const [m, setM] = useState([mood]);
   const [text, setText] = useState(note);
   const { busy, act } = useAct();
@@ -75,12 +75,20 @@ export function CheckUpdate({ id, mood, note, shared, family, children }: { id: 
         <h2 className="flex items-center gap-2.5 text-[18.5px] font-semibold"><AppIcon name={mood} size={28} /> {moodLabel(mood)}</h2>
         <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed">{note}</p>
         {children}
+        {original ? (
+          <details className="mt-4 rounded-2xl bg-card/75 p-4">
+            <summary className="cursor-pointer text-[15px] font-semibold">What the visitor first wrote</summary>
+            <p className="mt-3 text-[15px] font-medium">{moodLabel(original.mood)}</p>
+            <p className="mt-1 whitespace-pre-line text-[15.5px] leading-relaxed">{original.note}</p>
+            {edited ? <p className="mt-3 text-[14px] text-fg/65">{edited} Only the office sees this.</p> : null}
+          </details>
+        ) : null}
       </section>
     );
   return (
     <section className="glass rounded-[2rem] p-5">
       <h2 className="text-[19px] font-semibold text-fg">Check this update</h2>
-      <p className="mb-4 mt-1 text-[15px] leading-snug text-fg/70">{family} sees this once you share it. Change any words that need it.</p>
+      <p className="mb-4 mt-1 text-[15px] leading-snug text-fg/70">{family} sees this once you share it. Change any words that need it. We keep the visitor’s own words too.</p>
       <Chips options={moods.map((x) => ({ value: x.id, label: x.label }))} value={m} onChange={setM} />
       <textarea aria-label="Update for the family" value={text} onChange={(e) => setText(e.target.value)} className="field mt-4 !min-h-40" />
       {children}
