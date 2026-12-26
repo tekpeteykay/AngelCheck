@@ -12,7 +12,17 @@ import { cx } from "../ui";
 const API = "https://api.postcodes.io/postcodes";
 const FULL = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
 
-export type PostcodeInfo = { postcode: string; town: string; county: string };
+export type PostcodeInfo = { postcode: string; town: string; county: string; postTown: string };
+
+/** The website's own look. The app passes its colours and sizes instead (see PostcodeBox). */
+const site = {
+  input: "field uppercase",
+  list: "absolute inset-x-0 z-30 mt-1.5 max-h-72 overflow-auto rounded-2xl border border-navy-900/10 bg-white p-1.5 shadow-[0_20px_50px_-20px_rgba(8,21,64,0.45)]",
+  option: "cursor-pointer rounded-xl px-3 py-2.5 text-[15px] font-medium text-navy-900",
+  active: "bg-lime-500/20",
+  idle: "hover:bg-mist",
+  missing: "mt-1.5 text-[13px] font-medium text-[#d2373c]",
+};
 
 export function PostcodeLookup({
   value,
@@ -23,17 +33,30 @@ export function PostcodeLookup({
   invalid,
   label,
   below,
+  inputId,
+  autoComplete = "postal-code",
+  limit = 8,
+  look = site,
+  raise,
 }: {
   value: string;
   onChange: (v: string) => void;
   onFound: (info: PostcodeInfo) => void;
-  hint: string;
+  hint?: string;
   notFound: string;
   invalid?: boolean;
   label: ReactNode;
   below?: ReactNode;
+  inputId?: string;
+  autoComplete?: string;
+  /** How many postcodes to offer. The service allows up to 100. */
+  limit?: number;
+  look?: typeof site;
+  /** Bring the box to the top of the screen when the list opens, so a phone's keyboard doesn't hide it. */
+  raise?: boolean;
 }) {
   const id = useId();
+  const boxId = inputId ?? `${id}-pc`;
   const [hits, setHits] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -49,7 +72,7 @@ export function PostcodeLookup({
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`${API}/${encodeURIComponent(q)}/autocomplete?limit=8`, { signal: ctrl.signal });
+        const r = await fetch(`${API}/${encodeURIComponent(q)}/autocomplete?limit=${limit}`, { signal: ctrl.signal });
         const j = await r.json();
         setHits(Array.isArray(j.result) ? j.result : []);
         setActive(-1);
@@ -62,7 +85,7 @@ export function PostcodeLookup({
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [value]);
+  }, [value, limit]);
 
   // Once a full postcode is there, look up its town and county.
   useEffect(() => {
@@ -86,6 +109,7 @@ export function PostcodeLookup({
           postcode: p.postcode,
           town: p.admin_district || p.parish || "",
           county: p.admin_county || (p.country === "England" ? p.region : p.country) || "",
+          postTown: p.post_town || "",
         });
       } catch {
         /* lookup unavailable: nothing to fill, the customer types it */
@@ -102,21 +126,29 @@ export function PostcodeLookup({
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
+  const highlight = (n: number) => {
+    setActive(n);
+    document.getElementById(`${id}-opt-${n}`)?.scrollIntoView({ block: "nearest" });
+  };
   const choose = (pc: string) => {
     typed.current = false;
     setOpen(false);
     onChange(pc);
   };
   const listId = `${id}-list`;
-  const showList = open && hits.length > 0 && !FULL.test(value.trim());
+  const showList = open && hits.length > 0 && value.trim().length >= 2 && !FULL.test(value.trim());
+
+  useEffect(() => {
+    if (raise && showList) box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [raise, showList]);
 
   return (
-    <div ref={box} className="relative">
-      <label htmlFor={`${id}-pc`} className="block">
+    <div ref={box} className={cx("relative", raise && "scroll-mt-6")}>
+      <label htmlFor={boxId} className="block">
         {label}
       </label>
       <input
-        id={`${id}-pc`}
+        id={boxId}
         name="postcode"
         role="combobox"
         aria-expanded={showList}
@@ -124,7 +156,7 @@ export function PostcodeLookup({
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
         aria-invalid={invalid}
-        autoComplete="postal-code"
+        autoComplete={autoComplete}
         autoCapitalize="characters"
         enterKeyHint="next"
         value={value}
@@ -137,19 +169,19 @@ export function PostcodeLookup({
           if (!showList) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            setActive((a) => Math.min(hits.length - 1, a + 1));
+            highlight(Math.min(hits.length - 1, active + 1));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            setActive((a) => Math.max(0, a - 1));
+            highlight(Math.max(0, active - 1));
           } else if (e.key === "Enter" && active >= 0) {
             e.preventDefault();
             choose(hits[active]);
           } else if (e.key === "Escape") setOpen(false);
         }}
-        className="field uppercase"
+        className={look.input}
       />
       {showList ? (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 z-30 mt-1.5 max-h-72 overflow-auto rounded-2xl border border-navy-900/10 bg-white p-1.5 shadow-[0_20px_50px_-20px_rgba(8,21,64,0.45)]">
+        <ul id={listId} role="listbox" className={look.list}>
           {hits.map((h, n) => (
             <li
               key={h}
@@ -159,14 +191,14 @@ export function PostcodeLookup({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(h)}
               onMouseEnter={() => setActive(n)}
-              className={cx("cursor-pointer rounded-xl px-3 py-2.5 text-[15px] font-medium text-navy-900", n === active ? "bg-lime-500/20" : "hover:bg-mist")}
+              className={cx(look.option, n === active ? look.active : look.idle)}
             >
               {h}
             </li>
           ))}
         </ul>
       ) : null}
-      {missing ? <p className="mt-1.5 text-[13px] font-medium text-[#d2373c]">{notFound}</p> : below ?? <p className="mt-1.5 text-[12.5px] text-navy-900/65">{hint}</p>}
+      {missing ? <p className={look.missing}>{notFound}</p> : below ?? (hint ? <p className="mt-1.5 text-[12.5px] text-navy-900/65">{hint}</p> : null)}
     </div>
   );
 }

@@ -139,7 +139,7 @@ The app lives at `/connect`: an installable web app (PWA) for families, visitors
 - **Team signature:** automatic form confirmations end with a team signature showing the address that form sends from. Turn it off or change its wording in /admin → Site settings → Emails.
 - **Form alerts** hold only the customer's own message, because replying quotes the email back to them. Their phone, area and other answers are in the attached "Customer details" file, which replies leave out, and in /admin → Requests.
 - **Error alerts:** server errors on the live site email the team (Settings → Emails → error alerts address; needs Resend).
-- **Postcode lookup (free, on by default):** the booking form suggests postcodes as you type and fills the town and county, using the free postcodes.io service (no key). The customer types the house number and street.
+- **Postcode lookup (free, on by default):** the booking form suggests postcodes as you type and fills the town and county, using the free postcodes.io service (no key). The customer types the house number and street. The app's postcode boxes do the same (`PostcodeBox.tsx`).
 - **Full address search (optional, paid):** set `IDEAL_POSTCODES_API_KEY` (ideal-postcodes.co.uk) to search whole addresses instead. Off unless the key is set.
 - **Uptime:** point a monitor such as UptimeRobot at `https://YOUR-DOMAIN/api/health`.
 - **Security headers** (CSP, HSTS, no framing) are set in `next.config.ts`. Add any new outside service there.
