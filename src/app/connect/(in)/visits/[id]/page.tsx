@@ -43,10 +43,12 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   const change = me.role !== "staff" && open && access.canBook ? <ClientVisitButtons id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={me.role === "office"} name={v.person.first} payment={v.payment} /> : null;
 
   return (
-    <main className="cx-page !px-0">
+    <main className="cx-page cx-page-wide !px-0 lg:!px-9">
       {me.role !== "staff" ? <Live every={live ? 8 : 30} /> : v.status === "arrived" && showCamera ? <Live every={10} /> : null}
-      <div className="melt flex min-h-[23rem] flex-col justify-between !rounded-t-none rounded-b-[2.4rem] px-[1.15rem] pb-6" style={{ "--melt": "36%" } as React.CSSProperties}>
-        <Cover src={v.cover} priority />
+      <div className="cx-duo">
+      <div>
+      <div className={`melt order-1 flex min-h-[23rem] flex-col justify-between !rounded-t-none rounded-b-[2.4rem] ${me.role === "office" ? "lg:!rounded-[2.4rem] lg:!px-7" : ""} px-[1.15rem] pb-6`} style={{ "--melt": "36%" } as React.CSSProperties}>
+        <Cover src={v.cover} priority sizes={me.role === "office" ? "(min-width: 1024px) 700px, 480px" : undefined} />
         <div className="cx-top flex items-center justify-between">
           <Link href={me.role === "client" ? "/connect" : "/connect/visits"} aria-label={t("Back")} className="glass-chip tap inline-flex h-11 w-11 items-center justify-center rounded-full"><AppIcon name="chevronLeft" size={22} className="icon-directional" /></Link>
           <Status status={v.status} late={v.late} glass />
@@ -63,7 +65,27 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         </div>
       </div>
 
-      <div className="cx-in space-y-4 px-[1.15rem] pt-5">
+      <div className="cx-in order-3 space-y-4 px-[1.15rem] pt-4 empty:hidden">
+        {me.role !== "staff" && v.status !== "cancelled" && v.status !== "no_answer" ? <Card title={t("How it’s going")}><Timeline v={v} /></Card> : null}
+
+        {v.tasks.length && !(me.role === "staff" && v.status === "arrived") ? (
+          <Card title={live || v.status === "finished" ? t("{n} of {total} things done", { n: doneTasks, total: v.tasks.length }) : t("The plan")}>
+            <ul className="space-y-1">
+              {v.tasks.map((x, i) => (
+                <li key={i} className="flex min-h-11 items-center gap-3 text-[16px] text-fg">
+                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${x.done_at ? "bg-lime-500" : "border-2 border-fg/20 dark:border-fg/40"}`}>{x.done_at ? <AppIcon name="tick" size={15} /> : null}</span>
+                  <span className="flex-1">{t(x.label)}</span>
+                  {x.done_at && live ? <span className="text-[13.5px] tabular-nums text-fg/55">{clock(x.done_at)}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+      </div>
+      </div>
+
+      <div>
+      <div className="cx-in order-2 space-y-4 px-[1.15rem] pt-5 empty:hidden">
         {sp.new || sp.paid ? (
           <div className="mist-lime flex items-center gap-3.5 rounded-[1.7rem] p-4 text-fg">
             <span className="draw-tick inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card/75"><AppIcon name="tick" size={26} /></span>
@@ -94,23 +116,8 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           </section>
         ) : null}
         {me.role === "client" && v.status === "finished" && v.update && v.staff ? <RateVisit id={v.id} staff={v.staff.first} rating={v.rating} /> : null}
-
-        {me.role !== "staff" && v.status !== "cancelled" && v.status !== "no_answer" ? <Card title={t("How it’s going")}><Timeline v={v} /></Card> : null}
-
-        {v.tasks.length && !(me.role === "staff" && v.status === "arrived") ? (
-          <Card title={live || v.status === "finished" ? t("{n} of {total} things done", { n: doneTasks, total: v.tasks.length }) : t("The plan")}>
-            <ul className="space-y-1">
-              {v.tasks.map((x, i) => (
-                <li key={i} className="flex min-h-11 items-center gap-3 text-[16px] text-fg">
-                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${x.done_at ? "bg-lime-500" : "border-2 border-fg/20 dark:border-fg/40"}`}>{x.done_at ? <AppIcon name="tick" size={15} /> : null}</span>
-                  <span className="flex-1">{t(x.label)}</span>
-                  {x.done_at && live ? <span className="text-[13.5px] tabular-nums text-fg/55">{clock(x.done_at)}</span> : null}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : null}
-
+      </div>
+      <div className="cx-in order-4 space-y-4 px-[1.15rem] pt-4">
         {me.role !== "staff" && showCamera ? (
           <FamilyCameraCard id={v.id} first={v.person.first} me={v.person.me} repeats={v.repeats} live={v.status === "arrived"} canChange={access.canBook && (open || live) && (filming.on || cam.wanted)} over={!open && !live} office={me.role === "office"} c={familyView(cam, me, check)} />
         ) : null}
@@ -141,6 +148,8 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {me.role === "office" ? change : null}
         <Link href={`/connect/messages/${person.id}`} data-guide="message" className="btn btn-white w-full"><AppIcon name="chat" size={20} /> {t("Send a message")}</Link>
         {me.role === "client" ? <p className="px-3 text-center text-[13.5px] leading-snug text-fg/65">{withParts(t("AngelCheck isn’t an emergency service. If someone is in danger, [call 999]."), (words) => <a href="tel:999" className="font-semibold underline">{words}</a>)}</p> : null}
+      </div>
+      </div>
       </div>
     </main>
   );

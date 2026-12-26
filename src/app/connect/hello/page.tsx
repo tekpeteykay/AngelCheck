@@ -3,6 +3,8 @@ import { ActForm, Field } from "@/components/app/client";
 import { PhoneBox } from "@/components/app/PhoneBox";
 import { AppIcon } from "@/components/app/AppIcon";
 import { getAppT, getUser, titled } from "@/lib/app/auth";
+import { PhonesOnly } from "@/components/app/PhonesOnly";
+import { needsPhone } from "@/lib/app/device";
 import { saveMe } from "../actions";
 import { say } from "@/lib/i18n/translate";
 
@@ -12,6 +14,7 @@ export default async function Hello() {
   const t = await getAppT();
   const me = await getUser();
   if (!me) redirect("/connect/sign-in");
+  if (await needsPhone(me.role)) return <PhonesOnly email={me.email} />;
   return (
     <main className="cx-col cx-page-bare cx-top cx-in">
       <span className="mist-lime mt-8 inline-flex h-16 w-16 items-center justify-center rounded-full text-fg"><AppIcon name="halo" size={30} /></span>

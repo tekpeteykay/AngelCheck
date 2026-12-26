@@ -16,12 +16,12 @@ export default async function FollowUps() {
   const now = all.filter((f) => f.status !== "closed").sort((a, b) => Number(b.status === "open") - Number(a.status === "open"));
   const past = all.filter((f) => f.status === "closed");
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Live every={20} />
       <Top title="Follow-ups" back="/connect" />
       <div className="cx-in space-y-7">
-        {now.length ? <div className="space-y-3">{now.map((f) => <FollowUpCard key={f.id} f={f} link />)}</div> : <Empty icon="heartCheck" title="Nothing to follow up" text="Worries, unanswered doors, calls for help and overdue visits show here until someone deals with them." />}
-        {past.length ? <section><Heading>Dealt with</Heading><div className="space-y-3">{past.map((f) => <FollowUpCard key={f.id} f={f} link />)}</div></section> : null}
+        {now.length ? <div className="cx-many items-start space-y-3">{now.map((f) => <FollowUpCard key={f.id} f={f} link />)}</div> : <Empty icon="heartCheck" title="Nothing to follow up" text="Worries, unanswered doors, calls for help and overdue visits show here until someone deals with them." />}
+        {past.length ? <section><Heading>Dealt with</Heading><div className="cx-many items-start space-y-3">{past.map((f) => <FollowUpCard key={f.id} f={f} link />)}</div></section> : null}
       </div>
     </main>
   );

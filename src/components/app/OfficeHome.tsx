@@ -63,12 +63,12 @@ export async function OfficeHome({ me }: { me: AppUser }) {
     ["People we visit", clients.length, "/connect/team?show=clients", "home"],
   ];
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Live every={15} />
       <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
       <div className="cx-in space-y-7">
         {stopped || [...follow, ...urgent, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due, ...toAssess].length ? (
-          <section className="space-y-2">
+          <section className="cx-many space-y-2">
             {follow.map((f) => <Alert key={f.id} guide="follow" soft={f.status === "handling"} href={f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups"} title={f.title} text={f.owner ? `${f.mine ? "You’re" : `${f.owner} is`} dealing with this.` : "Nobody has this yet. Tap to open."} />)}
             {stopped ? <Alert href="/connect/follow-ups" title="Overdue alerts have stopped" text="We can’t warn you about late visits right now. Please check on visitors yourself and tell whoever looks after the app." /> : null}
             {urgent.map((v) => <Alert key={v.id} href={`/connect/visits/${v.id}`} title={v.status === "no_answer" ? `No answer: ${v.person.name}` : `Concern: ${v.person.name}`} text={`${v.staff?.first ?? "Visitor"}, ${clock(v.starts_at)}. Tap to read.`} />)}
@@ -83,7 +83,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
         ) : null}
 
         <section data-guide="stats" className="mist-navy rounded-[2.1rem] p-2.5">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {stats.map(([label, n, href, icon]) => (
               <Link key={label} href={href} className="glass-clear tap flex items-center gap-3 rounded-[1.6rem] p-3.5">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-500 text-navy-900"><AppIcon name={icon} size={20} /></span>
@@ -94,6 +94,8 @@ export async function OfficeHome({ me }: { me: AppUser }) {
         </section>
         <PushCard publicKey={keys.vapidPublic} text="Hear straight away about bookings and concerns." />
 
+        <div className="cx-split space-y-7">
+        <div className="cx-in space-y-7 empty:hidden">
         {live.length ? (
           <section>
             <Heading>Happening now</Heading>
@@ -134,11 +136,15 @@ export async function OfficeHome({ me }: { me: AppUser }) {
         {toVet.length ? <section><Heading>New visitors</Heading><div className="tray space-y-2">{toVet.slice(0, 6).map((p) => <LinkRow key={p.u.id} guide="vet" href={`/connect/visitors/${p.u.id}/checks`} icon="badge" title={p.u.name || p.u.email} sub={p.v.status === "sent" ? `Ready to check. ${vetChecks.length - missingChecks(p.v).length} of ${vetChecks.length} done.` : "Waiting for their details"} />)}</div></section> : null}
         {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} guide="need" v={v} show="both" />)}</div></section> : null}
         {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} guide="update" href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
+        </div>
+        <div className="cx-in space-y-7">
         <section>
           <Heading action={{ href: "/connect/visits", text: "All visits" }}>Today</Heading>
           <div className="tray space-y-2">{day.length ? day.map((v) => <VisitRow key={v.id} v={v} show="both" />) : <p className="leaf p-4 text-[15px] text-fg/70">No visits today.</p>}</div>
         </section>
         <div className="tray"><LinkRow guide="follow-ups" href="/connect/follow-ups" icon="shieldLeaf" title="Follow-ups" sub={follow.length ? `${follow.length} still to deal with` : "Worries and what was done about them"} /></div>
+        </div>
+        </div>
       </div>
     </main>
   );

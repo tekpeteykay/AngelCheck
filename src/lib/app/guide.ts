@@ -9,12 +9,14 @@ export type Tip = {
   at: string;
   title: string;
   text: string;
+  /** Said instead to the office on a computer, where there is a mouse and nothing to swipe. In English only. */
+  mouse?: { title: string; text: string };
   /** Tapping the lit part opens it. Left out where a tap would do something real, such as telling a family: there it only moves the guide on. */
   go?: true;
 };
 
 const day: Tip = { at: "day", title: say("Look at any day"), text: say("Tap a day to see its visits. A dot means there’s one that day.") };
-const swipeVisit: Tip = { at: "swipe", title: say("Swipe to change it"), text: say("Slide a visit to the left to move it or cancel it.") };
+const swipeVisit: Tip = { at: "swipe", title: say("Swipe to change it"), text: say("Slide a visit to the left to move it or cancel it."), mouse: { title: "Change it from here", text: "Point at a visit and click the three dots to move it or cancel it." } };
 const visit: Tip = { at: "visit", title: say("Open a visit"), text: say("Tap a visit to see everything about it."), go: true };
 const bell: Tip = { at: "bell", title: say("Your news"), text: say("Tap the bell to see what’s happened. A number means there’s something new."), go: true };
 const start = say("Start here");
@@ -94,12 +96,12 @@ export const guides: Record<string, Tip[]> = {
   checks: [steady],
 
   // ---------- everyone ----------
-  messages: [{ at: "chat", title: say("Open a chat"), text: say("Tap a name to read and write messages."), go: true }, { at: "swipe", title: say("Swipe a chat"), text: say("Slide a chat to the left to mark it as read or unread.") }],
+  messages: [{ at: "chat", title: say("Open a chat"), text: say("Tap a name to read and write messages."), go: true }, { at: "swipe", title: say("Swipe a chat"), text: say("Slide a chat to the left to mark it as read or unread."), mouse: { title: "Keep one for later", text: "Point at a chat and click the three dots to mark it as read or unread." } }],
   chat: [
     { at: "ideas", title: say("Not sure what to say?"), text: say("Tap one of these to put it in the box. You can change it before you send it.") },
     { at: "write", title: say("Write your message"), text: say("Type here, then tap the green button to send it.") },
   ],
-  notices: [{ at: "notice", title: say("What’s new"), text: say("Tap one to go straight to it."), go: true }, { at: "swipe", title: say("Swipe to tidy up"), text: say("Slide a notification to the left to archive it or delete it.") }],
+  notices: [{ at: "notice", title: say("What’s new"), text: say("Tap one to go straight to it."), go: true }, { at: "swipe", title: say("Swipe to tidy up"), text: say("Slide a notification to the left to archive it or delete it."), mouse: { title: "Tidy up", text: "Point at a notification and click the three dots to archive it or delete it." } }],
   you: settings,
 
   // ---------- visitors ----------

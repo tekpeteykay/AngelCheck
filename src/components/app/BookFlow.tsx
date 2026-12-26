@@ -201,7 +201,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   const chosen = visitors.find((v) => v.id === staff);
 
   return (
-    <main className="cx-top min-h-svh px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+8rem)]">
+    <main className="cx-booking cx-top min-h-svh px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+8rem)]">
       <GuidePart name={`book-${step}`} />
       <header className="flex items-center gap-3">
         <button type="button" onClick={back} aria-label={t("Back")} className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="chevronLeft" size={22} className="icon-directional" /></button>
@@ -230,7 +230,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
               return p.mine ? <SwipeRow key={p.id} guide="person" actions={[{ label: t("Remove {name}", { name: p.first }), icon: "bin", tone: "red", run: (close) => setRemoving({ id: p.id, close }) }]} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" data-guide="person" onClick={pick} className={look}>{inside}</button>;
             })}</SwipeGroup>
             <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} data-guide="new" className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? t("New client") : t("Someone new")}</Link>
-            {people.some((p) => p.mine) ? <p className="px-1 pt-2 text-center text-[14px] text-fg/60">{t("To remove someone, swipe their name to the left.")}</p> : null}
+            {people.some((p) => p.mine) ? <p className={cx("px-1 pt-2 text-center text-[14px] text-fg/60", office && "lg:hidden")}>{t("To remove someone, swipe their name to the left.")}</p> : null}
           </div>
         ) : null}
 
@@ -374,7 +374,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
       {step !== "who" && !(step === "what" && !office) ? (
         <>
           <div className="cx-nav-fade !h-32" />
-          <div data-floor className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+1.1rem)]">
+          <div data-floor className="cx-foot fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+1.1rem)]">
             {step === "check" ? (
               <MainButton data-guide="send" busy={busy} disabled={!!offer && !office && !agreed} onClick={send}>{offer && !office && pay === "now" ? t("Book and pay {price}", { price: pounds(offer.price) }) : t("Book it")}</MainButton>
             ) : (

@@ -15,11 +15,11 @@ export default async function Orgs() {
   const [list, waiting] = await Promise.all([allOrgs(), waitingReferrals()]);
   const running = list.length ? await referrals.list({ eq: { status: "accepted" } }) : [];
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title="Organisations" back="/connect/team" right={<Link href="/connect/orgs/new" data-guide="add" className="btn btn-sm btn-lime"><AppIcon name="plus" size={18} /> Add</Link>} />
       <div className="cx-in space-y-4">
         {list.length ? (
-          <div className="tray space-y-2">
+          <div className="tray cx-many space-y-2">
             {list.map((o) => {
               const n = waiting.filter((r) => r.org_id === o.id).length;
               return (

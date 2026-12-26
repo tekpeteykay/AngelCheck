@@ -45,28 +45,28 @@ export default async function Team({ searchParams }: PageProps<"/connect/team">)
   const shownStaff = staff.filter((u) => hit(u.name, u.email));
   const shownClients = clients.filter((c) => hit(c.name, c.email, ...folk.filter((p) => p.owner_id === c.id).map((p) => p.name)));
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Live every={20} />
       <Top title="People" right={<Link href={clientsTab ? "/connect/clients/new" : "/connect/visitors/new"} data-guide="add" className="btn btn-sm btn-lime"><AppIcon name="plus" size={18} /> {clientsTab ? "Client" : "Visitor"}</Link>} />
       <div className="cx-in space-y-4">
         <nav aria-label="Visitors or clients" data-guide="tabs" className="grid grid-cols-2 rounded-full bg-card/60 p-1"><Link href="/connect/team" aria-current={!clientsTab ? "page" : undefined} className={tab(!clientsTab)}>Visitors</Link><Link href="/connect/team?show=clients" aria-current={clientsTab ? "page" : undefined} className={tab(clientsTab)}>Clients</Link></nav>
         <form data-guide="search" className="relative">{clientsTab ? <input type="hidden" name="show" value="clients" /> : null}<input type="search" name="q" aria-label="Search by name" placeholder="Search by name" defaultValue={q} className="field !pl-12" /><AppIcon name="search" size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg/50" /></form>
         {!clientsTab ? (
-          shownStaff.length ? <div className="tray space-y-2">{shownStaff.map((u) => { const d = doing(u.id); return (
+          shownStaff.length ? <div className="tray cx-many space-y-2">{shownStaff.map((u) => { const d = doing(u.id); return (
             <Link key={u.id} href={`/connect/visitors/${u.id}`} className={`leaf tap flex items-center gap-3.5 p-3.5 ${u.active ? "" : "opacity-60"}`}>
               <Avatar who={u} size={54} />
               <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{u.name}</span><span className="mt-0.5 flex items-center gap-2 text-[14.5px] text-fg/70">{d.live ? <span className="live-dot" /> : null}{u.active ? d.text : "Switched off"}</span></span>
               <AppIcon name="chevronRight" size={19} className="text-fg/50" />
             </Link>
           ); })}</div> : <Empty icon="people" title={q ? "Nobody found" : "Add your first visitor"} text={q ? "Try a different name." : "They’ll get an email with a link to join."} />
-        ) : shownClients.length ? <div className="tray space-y-2">{shownClients.map((c) => { const own = folk.filter((p) => p.owner_id === c.id); return (
+        ) : shownClients.length ? <div className="tray cx-many space-y-2">{shownClients.map((c) => { const own = folk.filter((p) => p.owner_id === c.id); return (
           <Link key={c.id} href={`/connect/clients/${c.id}`} className={`leaf tap flex items-center gap-3.5 p-3.5 ${c.active ? "" : "opacity-60"}`}>
             <Avatar who={c} size={54} />
             <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{c.name || c.email}</span><span className="mt-0.5 block truncate text-[14.5px] text-fg/70">{own.length ? `Looks after ${own.map((p) => firstName(p.name)).join(", ")}` : "Hasn’t added anyone yet"}</span></span>
             <AppIcon name="chevronRight" size={19} className="text-fg/50" />
           </Link>
         ); })}</div> : <Empty icon="people" title={q ? "Nobody found" : "No clients yet"} text={q ? "Try a different name." : "Families show here when they sign in, or you can add one."} />}
-        <div className="tray"><LinkRow guide="orgs" href="/connect/orgs" icon="shieldLeaf" title="Organisations" sub={bodies.length ? `${bodies.length} that ${bodies.length === 1 ? "refers" : "refer"} people to us` : "Councils, charities and others that refer people to us"} /></div>
+        <div className="tray lg:hidden"><LinkRow guide="orgs" href="/connect/orgs" icon="shieldLeaf" title="Organisations" sub={bodies.length ? `${bodies.length} that ${bodies.length === 1 ? "refers" : "refer"} people to us` : "Councils, charities and others that refer people to us"} /></div>
       </div>
     </main>
   );

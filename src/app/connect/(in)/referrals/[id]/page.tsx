@@ -29,9 +29,10 @@ export default async function ReferralPage({ params }: PageProps<"/connect/refer
   const same = twins.find((p) => firstName(p.name).toLowerCase() === first.toLowerCase());
   const quiet = a.share ? "" : { yes: `${first} keeps their visits private, and that’s fine for this organisation.`, no: `${first} won’t share their visits, and this organisation’s rule is that people must.`, each: `${first} won’t share their visits with ${org.name}. Please decide if they can still have them. The organisation would only see totals.` }[org.settings.without_sharing];
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title={d.name} sub={`${r.ref}, ${org.name}`} back={`/connect/orgs/${org.id}`} />
-      <div className="cx-in space-y-5">
+      <div className="cx-split space-y-5">
+        <div className="cx-in space-y-5">
         <ReferralStatus status={r.status} />
         {same ? <p className="rounded-[1.6rem] bg-warn p-4 text-[15.5px] leading-snug text-warn-fg">We may already visit them: <Link href={`/connect/family/${same.id}`} className="font-semibold underline">{same.name}</Link> has the same first name and postcode.</p> : null}
         {r.status === "new" ? <AnswerReferral id={r.id} first={first} quiet={quiet} /> : null}
@@ -43,6 +44,8 @@ export default async function ReferralPage({ params }: PageProps<"/connect/refer
             {ahead.length ? <section><Heading>Coming up</Heading><div className="tray space-y-2">{ahead.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} />)}</div>{ahead.length > 8 ? <p className="mt-2 px-2 text-[14.5px] text-fg/70">And {ahead.length - 8} more in the diary.</p> : null}</section> : null}
           </>
         ) : null}
+        </div>
+        <div className="cx-in space-y-5 empty:hidden">
         {d.name !== "Deleted" ? (
           <>
             <section className="glass divide-y divide-fg/[0.07] rounded-[1.9rem] px-5 py-2">
@@ -62,6 +65,7 @@ export default async function ReferralPage({ params }: PageProps<"/connect/refer
         <details className="glass rounded-[1.9rem] px-5 py-2 text-[14.5px] text-fg/75"><summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-fg">History</summary><ul className="space-y-2 pb-3">{[...r.log].reverse().map((l, i) => <li key={i}><span className="block text-fg">{l.what}</span>{l.by}, {friendlyTime(l.at)}</li>)}</ul></details>
         {r.status === "accepted" ? <div className="grid"><EndReferral id={r.id} first={first} /></div> : null}
         {(r.status === "declined" || r.status === "ended") && d.name !== "Deleted" ? <EraseReferral id={r.id} /> : null}
+        </div>
       </div>
     </main>
   );

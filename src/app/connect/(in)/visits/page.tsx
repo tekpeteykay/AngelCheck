@@ -1,5 +1,6 @@
 import { nowMs } from "@/lib/app/time";
 import { Empty, Heading, Top, VisitRow } from "@/components/app/kit";
+import { WeekBoard } from "@/components/app/WeekBoard";
 import { WeekStrip } from "@/components/app/WeekStrip";
 import { LiquidButton } from "@/components/LiquidButton";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
@@ -19,14 +20,17 @@ export default async function Visits() {
   const ahead = all.filter((v) => Date.parse(v.starts_at) >= today && !["cancelled", "finished", "no_answer"].includes(v.status));
   const past = all.filter((v) => !ahead.includes(v)).reverse();
   const inWeek = all.filter((v) => v.status !== "cancelled");
+  const office = me.role === "office";
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title={me.role === "staff" ? t("Your diary") : t("Visits")} right={me.role === "client" || me.role === "office" ? <LiquidButton data-guide="new" href="/connect/book" size="sm" variant="navy" icon="plus">{t("Book")}</LiquidButton> : null} />
       {all.length ? (
         <div className="cx-in space-y-7">
-          <WeekStrip visits={inWeek.map((v) => ({ id: v.id, at: v.starts_at }))} empty={t("Nothing on this day.")} bookLink={me.role === "client"}>
+          {office ? <div className="hidden lg:block"><WeekBoard visits={inWeek} /></div> : null}
+          <div className={office ? "lg:hidden" : undefined}><WeekStrip visits={inWeek.map((v) => ({ id: v.id, at: v.starts_at }))} empty={t("Nothing on this day.")} bookLink={me.role === "client"}>
             {inWeek.map((v) => <VisitRow key={v.id} v={v} show={show} />)}
-          </WeekStrip>
+          </WeekStrip></div>
+          <div className="cx-split space-y-7">
           {ahead.length ? (
             <section>
               <Heading>{t("Coming up")}</Heading>
@@ -39,6 +43,7 @@ export default async function Visits() {
               <div className="tray space-y-2">{past.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
             </section>
           ) : null}
+          </div>
         </div>
       ) : (
         <Empty icon="diary" title={t("No visits yet")} text={me.role === "staff" ? t("Visits that are yours will show here. You can also offer to take one.") : t("Book the first one. It takes about a minute.")}>

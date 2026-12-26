@@ -4,6 +4,8 @@ import { AnimatedLogo } from "@/components/AnimatedLogo";
 import { JoinSteps } from "@/components/app/JoinSteps";
 import { LiquidButton } from "@/components/LiquidButton";
 import { getAppT, getUser, readJoinToken, titled } from "@/lib/app/auth";
+import { PhonesOnly } from "@/components/app/PhonesOnly";
+import { needsPhone } from "@/lib/app/device";
 import { appReady } from "@/lib/app/store";
 import { say } from "@/lib/i18n/translate";
 import { LanguagePill } from "@/components/app/Language";
@@ -19,6 +21,8 @@ export default async function Join({ searchParams }: PageProps<"/connect/join">)
   const user = (await appReady()) ? await readJoinToken(token) : null;
   // Used by the person holding this phone: either just now, as joining refreshes this page, or on an earlier day.
   if (!user && token && (await getUser())?.id === token.split(".")[0]) redirect("/connect?install=1");
+  // The code carries their invite, so they carry on where they are on their phone.
+  if (user && (await needsPhone(user.role))) return <PhonesOnly to={`/connect/join?t=${encodeURIComponent(token)}`} />;
   return (
     <main className="cx-col cx-page-bare cx-top">
       <div className="mt-6 flex items-center justify-between gap-3">

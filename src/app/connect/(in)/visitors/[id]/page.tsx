@@ -37,9 +37,10 @@ export default async function VisitorPage({ params }: PageProps<"/connect/visito
   const { about, interests = [], languages = [], checks = [], days = [] } = u.profile;
   const face = <Avatar who={u} size={124} className="ring-4 ring-white/80 dark:ring-rim" />;
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title="" back={office ? "/connect/team" : me.id === id ? "/connect/you" : "/connect"} right={edit ? <EditVisitor user={{ id, name: u.name, phone: u.phone ?? "", profile: u.profile }} office={office} /> : null} />
-      <div className="cx-in space-y-5">
+      <div className="cx-split space-y-5">
+        <div className="cx-in space-y-5">
         <section className="mist-navy flex flex-col items-center rounded-[2.2rem] px-5 pb-6 pt-8 text-center">
           {edit ? <PhotoButton save={setPhoto.bind(null, "u", id)}>{face}</PhotoButton> : face}
           <h1 className="mt-4 text-[29px] font-semibold leading-tight">{u.name}</h1>
@@ -64,9 +65,12 @@ export default async function VisitorPage({ params }: PageProps<"/connect/visito
             {edit ? <Words title={t("Usually works")} list={days.map((d) => dayName(d, t))} /> : null}
           </section>
         ) : null}
+        </div>
+        <div className="cx-in space-y-5 empty:hidden">
         <p className="text-center text-[15px] text-fg/70">{stats.visits === 1 ? t("1 visit with AngelCheck") : t("{n} visits with AngelCheck", { n: stats.visits })}</p>
         {theirs.length ? <section><Heading>{office ? "Visits" : t("Your visits with {name}", { name: first })}</Heading><div className="tray space-y-2">{(office ? theirs : [...theirs].reverse().slice(0, 8)).map((v) => <VisitRow key={v.id} v={v} show={office ? "both" : "person"} />)}</div></section> : null}
         {office ? (u.active ? <ActionButton tone="line" className="w-full !text-danger" run={setActive.bind(null, id, false)} sure={{ title: `Switch off ${first}’s access?`, text: `${first} will be signed out straight away and can’t be given visits.`, yes: "Switch off" }}>Switch off access</ActionButton> : <ActionButton className="w-full" run={setActive.bind(null, id, true)}>Switch access back on</ActionButton>) : null}
+        </div>
       </div>
     </main>
   );

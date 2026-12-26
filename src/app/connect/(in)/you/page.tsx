@@ -21,9 +21,10 @@ export default async function You() {
   const me = await requireUser();
   const [keys, plans, settings, filming] = await Promise.all([appKeys(), me.role === "client" ? plansOf(me) : [], appSettings(), cameraSettings()]);
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title={t("You")} />
-      <div className="cx-in space-y-7">
+      <div className="cx-split space-y-7">
+        <div className="cx-in space-y-7">
         <section className="mist-navy flex items-center gap-4 rounded-[2rem] p-5">
           <PhotoButton save={setPhoto.bind(null, "u", me.id)}><Avatar who={me} size={78} className="ring-[3px] ring-white/40" /></PhotoButton>
           <div className="min-w-0 flex-1">
@@ -66,6 +67,8 @@ export default async function You() {
           </div>
         </section>
 
+        </div>
+        <div className="cx-in space-y-7 empty:hidden">
         <section>
           <Heading>{t("Help")}</Heading>
           <div className="tray space-y-2">
@@ -84,6 +87,7 @@ export default async function You() {
             {me.role !== "office" ? <ActionButton sm tone="line" className="!border-0 !text-danger" run={askToDelete} sure={{ title: t("Delete your account?"), text: t("We’ll ask our team to remove your account, the people you’ve added and your messages. We’ll email you when it’s done."), yes: t("Ask to delete") }}>{t("Delete account")}</ActionButton> : null}
           </div>
         </section>
+        </div>
       </div>
     </main>
   );
