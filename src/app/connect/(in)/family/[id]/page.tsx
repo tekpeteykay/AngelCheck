@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { archivePerson, pauseSeries, setPhoto, startSeries } from "../../../actions";
 import { AppIcon } from "@/components/app/AppIcon";
-import { PayButton } from "@/components/app/ClientVisit";
+import { CancelBooking, PayButton } from "@/components/app/ClientVisit";
 import { ActionButton, PhotoButton } from "@/components/app/client";
 import { EditPerson, Sharing } from "@/components/app/FamilyParts";
 import { Avatar, Fact, Heading, Top, VisitRow } from "@/components/app/kit";
@@ -94,6 +94,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
                 ) : null}
               </div>
               {due && link.customer_email === me.email ? <PayButton token={link.token} back={`/connect/family/${id}`} /> : null}
+              {due && !s.filled_to && link.customer_email === me.email ? <CancelBooking token={link.token} /> : null}
             </section>
           );
         })}

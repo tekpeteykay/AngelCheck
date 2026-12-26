@@ -1008,5 +1008,16 @@
  "Book a different visit": "Réserver une autre visite",
  "Changed before paying": "Modifiée avant le paiement",
  "We’ve filled in what we already know. Change anything that isn’t right.": "Nous avons rempli ce que nous savons déjà. Modifiez ce qui n’est pas correct.",
- "We already have your details.": "Nous avons déjà vos informations."
+ "We already have your details.": "Nous avons déjà vos informations.",
+ "Cancel this booking": "Annuler cette réservation",
+ "Cancel this booking?": "Annuler cette réservation ?",
+ "Yes, cancel the booking": "Oui, annuler la réservation",
+ "You haven’t paid, so there’s nothing to pay. We’ll let our team know.": "Vous n’avez pas payé, il n’y a donc rien à régler. Nous préviendrons notre équipe.",
+ "Booking cancelled": "Réservation annulée",
+ "We couldn’t cancel this just now. Please try again in a moment.": "Nous n’avons pas pu annuler pour le moment. Réessayez dans un instant.",
+ "This visit is already paid for. Our team will be in touch about the payment.": "Cette visite est déjà payée. Notre équipe vous contactera au sujet du paiement.",
+ "This visit hasn’t been paid for, so there’s nothing to pay.": "Cette visite n’a pas été payée, il n’y a donc rien à régler.",
+ "Only this visit will be cancelled. The plan carries on.": "Seule cette visite sera annulée. La formule continue.",
+ "Cancelled before paying": "Annulée avant le paiement",
+ "Our team has already set up these visits. Please message us to cancel them.": "Notre équipe a déjà organisé ces visites. Écrivez-nous pour les annuler."
 }

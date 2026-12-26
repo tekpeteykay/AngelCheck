@@ -12,6 +12,7 @@ import { clearDraft, readDraft, writeDraft } from "../forms/draft";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { CameraChoice } from "./Camera";
+import { CancelBooking } from "./ClientVisit";
 import { Btn, Chips, MainButton, Outside, useAct, useToast } from "./client";
 import { Avatar, Cover } from "./kit";
 import { TimePicker } from "./TimePicker";
@@ -315,7 +316,10 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             {booked ? (
               <div className="mist-lime rounded-[1.7rem] p-4 text-[15.5px] leading-snug text-fg">
                 <p>{t("You haven’t paid yet. Your booking is just as you left it.")}</p>
-                <button type="button" onClick={startAgain} className="mt-1 min-h-11 font-semibold underline">{t("Book a different visit")}</button>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <button type="button" onClick={startAgain} className="min-h-11 font-semibold underline">{t("Book a different visit")}</button>
+                  <CancelBooking sm token={booked.token} done={(r) => { if (!r.ok) return r; clearDraft(draft); return r.go ? r : { ...r, go: "/connect", swap: true }; }} />
+                </div>
               </div>
             ) : null}
             <div className="glass rounded-[2rem] p-5">

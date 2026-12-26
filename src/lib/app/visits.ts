@@ -123,7 +123,8 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
         update: showUpdate ? { mood: v.update!.mood, note: v.update!.note, photos: v.update!.photos } : null,
         updateWaiting: v.status === "finished" && !v.update_ok_at,
         rating: v.rating,
-        payment: !link || user.role === "staff" ? "none" : plan && plan.kind !== "one-off" ? "plan" : link.status === "pending" ? "due" : "paid",
+        // A booking cancelled before anyone paid has no payment to talk about.
+        payment: !link || user.role === "staff" || (link.status === "cancelled" && !link.paid_at) ? "none" : plan && plan.kind !== "one-off" ? "plan" : link.status === "pending" ? "due" : "paid",
         payToken: user.role === "staff" ? null : v.pay_token,
         cover: p.photo ? `/connect/photo/${p.photo}` : coverFor(parseInt(p.id.slice(0, 4), 16)),
         repeats: !!v.series_id,

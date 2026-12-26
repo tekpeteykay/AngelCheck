@@ -1008,5 +1008,16 @@
  "Book a different visit": "预约其他探访",
  "Changed before paying": "付款前已更改",
  "We’ve filled in what we already know. Change anything that isn’t right.": "我们已填好已知的信息。如有不对，请修改。",
- "We already have your details.": "我们已有您的信息。"
+ "We already have your details.": "我们已有您的信息。",
+ "Cancel this booking": "取消此预订",
+ "Cancel this booking?": "取消此预订？",
+ "Yes, cancel the booking": "是的，取消预订",
+ "You haven’t paid, so there’s nothing to pay. We’ll let our team know.": "您尚未付款，因此无需支付任何费用。我们会告知我们的团队。",
+ "Booking cancelled": "预订已取消",
+ "We couldn’t cancel this just now. Please try again in a moment.": "暂时无法取消。请稍等片刻再试。",
+ "This visit is already paid for. Our team will be in touch about the payment.": "此次探访已付款。我们的团队会就付款与您联系。",
+ "This visit hasn’t been paid for, so there’s nothing to pay.": "此次探访尚未付款，因此无需支付任何费用。",
+ "Only this visit will be cancelled. The plan carries on.": "只会取消此次探访。计划照常继续。",
+ "Cancelled before paying": "付款前已取消",
+ "Our team has already set up these visits. Please message us to cancel them.": "我们的团队已安排好这些探访。如需取消，请给我们发消息。"
 }

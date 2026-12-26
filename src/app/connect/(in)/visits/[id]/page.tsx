@@ -37,6 +37,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
   const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
   const doneTasks = v.tasks.filter((x) => x.done_at).length;
+  const change = me.role !== "staff" && open && access.canBook ? <ClientVisitButtons id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={me.role === "office"} name={v.person.first} payment={v.payment} /> : null;
 
   return (
     <main className="cx-page !px-0">
@@ -74,6 +75,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-fg/75">{visit.cancel_reason && me.role !== "staff" ? t("This visit was cancelled: “{reason}”.", { reason: t(visit.cancel_reason) }) : t("This visit was cancelled.")}{v.payment === "paid" ? ` ${t("Our team will be in touch about your payment.")}` : ""}</p></Card> : null}
         {v.status === "no_answer" && me.role === "client" ? <Card><p className="text-[16px] leading-relaxed text-fg">{t("There was no answer at the door. Our team is looking into it and will be in touch with you. If you have news of {name}, please send us a message.", { name: v.person.first })}</p></Card> : null}
         {me.role === "client" && v.payment === "due" && v.status !== "cancelled" ? <PayButton token={v.payToken!} back={`/connect/visits/${v.id}`} /> : null}
+        {me.role === "client" ? change : null}
         {me.role === "client" && (sp.new || sp.paid) ? <PushCard publicKey={(await appKeys()).vapidPublic} title={t("Get updates on your phone")} text={t("Know the moment a visit starts and finishes, with fewer emails.")} /> : null}
 
         {v.update && me.role !== "office" ? (
@@ -132,7 +134,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           </div>
         </Card>
 
-        {me.role !== "staff" && open && access.canBook ? <ClientVisitButtons id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={me.role === "office"} name={v.person.first} /> : null}
+        {me.role === "office" ? change : null}
         <Link href={`/connect/messages/${person.id}`} className="btn btn-white w-full"><AppIcon name="chat" size={20} /> {t("Send a message")}</Link>
         {me.role === "client" ? <p className="px-3 text-center text-[13.5px] leading-snug text-fg/65">{withParts(t("AngelCheck isn’t an emergency service. If someone is in danger, [call 999]."), (words) => <a href="tel:999" className="font-semibold underline">{words}</a>)}</p> : null}
       </div>
