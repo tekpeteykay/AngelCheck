@@ -126,3 +126,8 @@ export const cameraReady = [
 /** How many days a recording can be kept. */
 export const cameraKeep = [7, 14, 30, 60, 90];
 export const cameraWhy = ["A family asked about it", "A worry or complaint", "An accident or injury", "The police or council asked", "To delete it"];
+
+/** A booking that is saved but not paid: its payment link, and the screen in the app that shows it. */
+export type Unpaid = { token: string; back: string };
+/** Where someone lands who leaves the payment page: the booking screen, just as they left it. */
+export const unpaidUrl = (u: Unpaid) => `/connect/book?unpaid=${encodeURIComponent(u.token)}&back=${encodeURIComponent(u.back)}`;

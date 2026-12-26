@@ -11,8 +11,8 @@ import { langOf, tFor } from "@/lib/app/language";
 import { offerId, openVisitFor, takeOffers } from "@/lib/app/offers";
 import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
-import { blankPerson, bringFromWebsite, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
-import { extraChecks, firstName, minutesLabel, moods, openStatuses, type VisitStatus } from "@/lib/app/words";
+import { blankPerson, bringFromWebsite, fillPaid, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
+import { extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, type Unpaid, type VisitStatus } from "@/lib/app/words";
 import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
 import { isCleared } from "@/lib/app/vetting";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
@@ -31,7 +31,8 @@ import { clean, cleanMultiline, EMAIL_RE, normalisePhone, readPhone, samePhone }
 // because an action can be called directly, without the screen it belongs to.
 // The answers are in English. The screen that asked shows them in its own language, with `vars` filled in.
 
-export type Result = { ok: true; go?: string; message?: string; vars?: Vars } | { ok: false; error: string; vars?: Vars };
+/** `unpaid` comes with the payment page, so the booking screen can pick up the same booking if they come back without paying. */
+export type Result = { ok: true; go?: string; message?: string; vars?: Vars; unpaid?: Unpaid } | { ok: false; error: string; vars?: Vars };
 const no = (error: string, vars?: Vars): Result => ({ ok: false, error, vars });
 /** For things only the office does. Its screens are always in English, so these words aren't translated. */
 const refuse = no;
@@ -364,7 +365,7 @@ export async function uninvite(id: string): Promise<Result> {
 }
 
 // ---------- booking ----------
-export type Booking = { personId: string; planId?: string; planToken?: string; date: string; time: string; days: number[]; tasks: string[]; ask: string; staffId?: string; agreed: boolean; minutes?: number; camera?: boolean };
+export type Booking = { personId: string; planId?: string; planToken?: string; date: string; time: string; days: number[]; tasks: string[]; ask: string; staffId?: string; agreed: boolean; minutes?: number; camera?: boolean; replaces?: string };
 
 export async function book(b: Booking): Promise<Result> {
   const me = await requireUser("client", "office");
@@ -402,6 +403,8 @@ export async function book(b: Booking): Promise<Result> {
     const plan = (await plansOf(me, Date.parse(starts_at))).find((p) => p.token === b.planToken);
     if (!plan || plan.status !== "paid") return no("We couldn’t use your plan. Please check your payment under You.");
     if (plan.left < 1) return no("You’ve used all {n} visits in your plan for that 4-week period. You can book a one-off visit instead.", { n: plan.total });
+    const stop = b.replaces ? await takeBack(me, b.replaces) : null;
+    if (stop) return stop;
     const v = await visits.insert(newVisit({ ...base, minutes: plan.minutes, pay_token: plan.token }));
     const filmed = await wishAtBooking(b.camera, v, me);
     await notifyOffice({ title: "New visit to arrange", body: `${person.name}, ${friendlyTime(starts_at)}. Part of a plan.${filmed ? " Body camera wanted." : ""}`, url: visitUrl(v), icon: "calendarHeart", email: "daily", visitAt: starts_at });
@@ -419,6 +422,9 @@ export async function book(b: Booking): Promise<Result> {
   const rhythm = spec ? planRhythm(spec) : null;
   const days = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number))].filter((d) => d >= 1 && d <= (spec?.weekdays ? 5 : 7)).sort();
   if (rhythm && days.length !== rhythm.days) return rhythm.days === 1 ? no("Please choose one day of the week.") : no("Please choose {n} days of the week.", { n: rhythm.days });
+
+  const stop = b.replaces ? await takeBack(me, b.replaces) : null;
+  if (stop) return stop;
 
   const founding = !!plan.introPence && (await countFoundingCustomers()) < FOUNDING_CUSTOMER_LIMIT;
   const record = {
@@ -457,11 +463,11 @@ export async function book(b: Booking): Promise<Result> {
     filmed = await wishAtBooking(b.camera, v, me);
     back = visitUrl(v);
   }
-  await notifyOffice({ title: isPlan ? "New plan booked" : "New visit booked", body: `${person.name}: ${plan.name}, from ${friendlyTime(starts_at)}.${filmed ? " Body camera wanted." : ""}`, url: back, icon: "calendarHeart" });
+  await notifyOffice({ title: b.replaces ? "Booking changed before paying" : isPlan ? "New plan booked" : "New visit booked", body: `${person.name}: ${plan.name}, from ${friendlyTime(starts_at)}.${filmed ? " Body camera wanted." : ""}`, url: back, icon: "calendarHeart" });
   refresh();
   if (stripe()) {
     try {
-      return { ok: true, go: await createCheckoutSession(link, plan, t.lang, payUrls(back)) };
+      return { ok: true, go: await createCheckoutSession(link, plan, t.lang, payUrls(back, unpaidUrl({ token: link.token, back }))), unpaid: { token: link.token, back } };
     } catch (e) {
       console.error("[connect] checkout", e); // the booking is saved, with a Pay now button
     }
@@ -469,7 +475,9 @@ export async function book(b: Booking): Promise<Result> {
   return { ok: true, go: `${back}?new=1` };
 }
 
-const payUrls = (back: string) => ({ success: `/connect/paid?session_id={CHECKOUT_SESSION_ID}&back=${encodeURIComponent(back)}`, cancel: back });
+const paidUrl = (session: string, back: string) => `/connect/paid?session_id=${session}&back=${encodeURIComponent(back)}`;
+const payUrls = (back: string, cancel = back) => ({ success: paidUrl("{CHECKOUT_SESSION_ID}", back), cancel });
+const notNow = () => no("We couldn’t open the payment page. Please try again in a moment.");
 
 /** Only for something this person booked, or that was booked for someone they can book for. */
 async function payable(me: AppUser, token: string) {
@@ -477,25 +485,67 @@ async function payable(me: AppUser, token: string) {
   return link && link.customer_email.toLowerCase() === me.email ? link : null;
 }
 
-export async function payNow(token: string, back: string): Promise<Result> {
+/** They came back from the payment page and changed the booking, so the unpaid one makes way. Null when it's gone; otherwise the answer to give instead. */
+async function takeBack(me: AppUser, token: string): Promise<Result | null> {
+  const link = await payable(me, token);
+  if (!link || link.status === "cancelled") return null;
+  if (link.status !== "pending") return { ok: true, go: "/connect/visits", message: say("This has already been paid. Thank you.") };
+  const booked = await visits.list({ eq: { pay_token: token } });
+  if (booked.some((v) => !["requested", "confirmed", "cancelled"].includes(v.status))) return no("This visit has already started, so it can’t be cancelled here. Please message us.");
+  const s = stripe();
+  const page = link.stripe_session_id;
+  if (s && page) {
+    // The old payment page must be closed first, so nobody can pay for a booking that no longer exists.
+    try {
+      const session = await s.checkout.sessions.retrieve(page);
+      if (session.status === "complete") return { ok: true, go: paidUrl(page, "/connect/visits") };
+      if (session.status === "open") {
+        await updatePaymentLink(token, { stripe_session_id: null }); // tells the webhook that this wasn't the customer giving up
+        try {
+          await s.checkout.sessions.expire(page);
+        } catch (e) {
+          await updatePaymentLink(token, { stripe_session_id: page });
+          throw e;
+        }
+      }
+    } catch (e) {
+      console.error("[connect] old payment page", e);
+      return notNow();
+    }
+  }
+  await updatePaymentLink(token, { status: "cancelled", founding_reserved_until: null });
+  if (link.enquiry_id) await updateEnquiryStatus(link.enquiry_id, "closed");
+  for (const v of booked) await stopVisit(v, me, say("Changed before paying"), false);
+  return null;
+}
+
+/** `booking` when the booking screen asks: leaving the payment page then leads back there, instead of to `back`. */
+export async function payNow(token: string, back: string, booking = false): Promise<Result> {
   const me = await requireUser("client");
   const link = await payable(me, token);
   const plan = link && (await getPlan(link.plan_id));
   if (!link || !plan) return no("Only the person who booked can pay for this.");
-  if (link.status !== "pending") return no("This has already been paid. Thank you.");
   const to = /^\/connect\/[\w/-]*$/.test(back) ? back : "/connect";
-  if (stripe()) {
+  if (link.status !== "pending") return booking ? { ok: true, go: to } : no("This has already been paid. Thank you.");
+  const s = stripe();
+  if (s) {
     if (await rateLimited(me.id, 15, 10 * 60_000, "checkout")) return no("Please wait a few minutes and try again.");
     try {
-      return { ok: true, go: await createCheckoutSession(link, plan, (await getAppT()).lang, payUrls(to)) };
+      // Someone can pay, then go back before the app has heard about it. They must not be able to pay twice.
+      const old = link.stripe_session_id ? await s.checkout.sessions.retrieve(link.stripe_session_id) : null;
+      if (old?.status === "complete") return { ok: true, go: paidUrl(old.id, to) };
+      const unpaid = { token: link.token, back: to };
+      const go = await createCheckoutSession(link, plan, (await getAppT()).lang, payUrls(to, booking ? unpaidUrl(unpaid) : to));
+      if (old?.status === "open") await s.checkout.sessions.expire(old.id).catch((e) => console.error("[connect] old payment page", e));
+      return { ok: true, go, ...(booking ? { unpaid } : {}) };
     } catch (e) {
       console.error("[connect] checkout", e);
-      return no("We couldn’t open the payment page. Please try again in a moment.");
+      return notNow();
     }
   }
   if (simulationAllowed()) {
     await updatePaymentLink(link.token, { status: "paid", paid_at: now(), stripe_session_id: "simulated" });
-    for (const s of await series.list({ eq: { pay_token: link.token } })) await fillSeries(s);
+    await fillPaid(link.token);
     refresh();
     return { ok: true, message: say("Test payment done") };
   }

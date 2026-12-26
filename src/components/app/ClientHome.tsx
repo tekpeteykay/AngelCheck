@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LiquidButton } from "@/components/LiquidButton";
-import { bringFromWebsite, fillFor, peopleFor, plansOf, viewVisits, visitsFor, type VisitView } from "@/lib/app/visits";
+import { bringFromWebsite, fillFor, peopleFor, plansOf, unpaidTokens, viewVisits, visitsFor, type VisitView } from "@/lib/app/visits";
 import { appKeys, series, type AppUser } from "@/lib/app/store";
 import { clock, friendlyDay, friendlyTime, longDay, nowMs } from "@/lib/app/time";
 import { coversFor, dealCovers, firstName, liveStatuses, moodLabel, photoUrl } from "@/lib/app/words";
@@ -22,7 +22,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
   await bringFromWebsite(me);
   await fillFor(me);
   const day = 86400_000;
-  const [list, rows, keys, plans] = await Promise.all([peopleFor(me), visitsFor(me, { from: nowMs() - 45 * day, to: nowMs() + 60 * day }), appKeys(), plansOf(me)]);
+  const [list, rows, keys, plans, unpaid] = await Promise.all([peopleFor(me), visitsFor(me, { from: nowMs() - 45 * day, to: nowMs() + 60 * day }), appKeys(), plansOf(me), unpaidTokens(me)]);
   const all = await viewVisits(rows, me);
   const live = all.filter((v) => liveStatuses.includes(v.status));
   const soon = all.filter((v) => (v.status === "requested" || v.status === "confirmed") && Date.parse(v.starts_at) > nowMs() - 3 * 3600_000);
@@ -35,7 +35,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
       <main className="cx-page">
         <HomeTop me={me} line={t("Let’s get you started")} />
         <div className="cx-in space-y-5">
-          <CarryOn userId={me.id} />
+          <CarryOn userId={me.id} unpaid={unpaid} />
           <div className="glow">
             <GlowSlides photos={coversFor([], 1)} />
             <div className="melt flex min-h-[27rem] flex-col justify-end p-6" style={{ "--melt": "34%" } as React.CSSProperties}>
@@ -66,7 +66,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
       <Live every={live.length ? 10 : 45} />
       <HomeTop me={me} line={line} />
       <div className="cx-in space-y-7">
-        <CarryOn userId={me.id} />
+        <CarryOn userId={me.id} unpaid={unpaid} />
         {live.map((v, i) => <LiveCard key={v.id} v={v} photos={photos[i]} />)}
 
         {problem ? (

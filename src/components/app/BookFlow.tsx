@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { book } from "@/app/connect/actions";
+import { book, payNow } from "@/app/connect/actions";
 import type { PlanKind } from "@/lib/pricing";
 import type { Mini } from "@/lib/app/visits";
 import { addDays, dayKey, dayName, listOf, longDay, weekday } from "@/lib/app/time";
-import { minutesLabel, taskIdeas } from "@/lib/app/words";
+import { minutesLabel, taskIdeas, unpaidUrl, type Unpaid } from "@/lib/app/words";
 import { clearDraft, readDraft, writeDraft } from "../forms/draft";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
@@ -22,7 +22,7 @@ import { withParts } from "./parts";
 
 export type Offer = { id: string; kind: PlanKind; name: string; summary: string; allowance: string; minutes: number; price: number; after: { price: number; months: number } | null; days: number; everyWeeks: number; weekdays: boolean; best: boolean };
 type Plan = { token: string; name: string; minutes: number; left: number; total: number };
-type Props = { draft: string; office: boolean; camera: boolean; people: (Mini & { me: boolean; town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; pay: "now" | "test" | "later" };
+type Props = { draft: string; office: boolean; camera: boolean; people: (Mini & { me: boolean; town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; /** Bookings still waiting to be paid. */ unpaid: string[]; /** Set when they have just left the payment page. */ left: Unpaid | null; pay: "now" | "test" | "later" };
 
 /** Prices are in pounds and written the British way everywhere, as on the website. The invisible marks keep the £ in front in Arabic. */
 const pounds = (p: number) => `\u2066${new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: p % 100 ? 2 : 0 }).format(p / 100)}\u2069`;
@@ -31,6 +31,8 @@ const allSteps = ["who", "what", "when", "extras", "camera", "check"] as const;
 type Step = (typeof allSteps)[number];
 
 type Kept = { who: string; regular: boolean; offerId: string; token: string; minutes: number; date: string; time: string; days: number[]; tasks: string[]; ask: string; staff: string; camera?: "" | "yes" | "no" };
+/** Booked but not paid. `sent` is what was booked, to tell whether anything has changed since. */
+type Booked = Unpaid & { sent: string };
 
 /** "2 visits a week", "1 visit every 2 weeks" */
 function rhythm(o: Offer, t: T) {
@@ -38,7 +40,7 @@ function rhythm(o: Offer, t: T) {
   return o.days === 1 ? t("1 visit every {weeks} weeks", { weeks: o.everyWeeks }) : t("{n} visits every {weeks} weeks", { n: o.days, weeks: o.everyWeeks });
 }
 
-export function BookFlow({ draft, office, camera: filming, people, offers, plans, visitors, start, pay }: Props) {
+export function BookFlow({ draft, office, camera: filming, people, offers, plans, visitors, start, unpaid, left, pay }: Props) {
   const t = useT();
   const router = useRouter();
   // The camera question is there only while the office has cameras switched on.
@@ -63,6 +65,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   const [camera, setCamera] = useState<"" | "yes" | "no">("");
   const [agreed, setAgreed] = useState(false);
   const [find, setFind] = useState("");
+  const [booked, setBooked] = useState<Booked | null>(null);
 
   const person = people.find((p) => p.id === who);
   const offer = offers.find((o) => o.id === offerId);
@@ -75,15 +78,24 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
 
-  // Choices are kept on the phone, so a booking can be finished later. The agreement tick never is.
+  const choices = JSON.stringify({ who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff, camera } satisfies Kept);
+  const pack = (b: Booked | null) => ({ all: JSON.stringify({ ...JSON.parse(choices), unpaid: b ?? undefined }) });
+
+  // Choices are kept on the phone, so a booking can be finished later. The agreement tick is kept only for
+  // a booking that was already made and agreed to, when they come back from the payment page.
   const ready2save = useRef(false);
   useEffect(() => {
+    // Without the saved choices, the booking's own page is the next best place: it has a Pay now button.
+    const giveUp = () => { if (left) router.replace(left.back); };
     const d = readDraft(draft);
-    if (!d) return;
-    let k: Kept;
-    try { k = JSON.parse(d.values.all); } catch { return; }
+    if (!d) return giveUp();
+    let k: Kept & { unpaid?: Booked };
+    try { k = JSON.parse(d.values.all); } catch { return giveUp(); }
+    if (k.unpaid && !unpaid.includes(k.unpaid.token)) { clearDraft(draft); return giveUp(); } // paid or cancelled since
+    if (left && left.token !== k.unpaid?.token) return giveUp();
+    if (k.unpaid && !left && (start.who || start.day || start.staff)) return; // they asked for another visit, so the unpaid one is left alone
     const sold = offers.some((o) => o.id === k.offerId) || plans.some((p) => p.token === k.token) || office;
-    if (!canVisit.some((p) => p.id === k.who) || (start.who && start.who !== k.who) || !sold) return;
+    if (!canVisit.some((p) => p.id === k.who) || (start.who && start.who !== k.who) || !sold) return giveUp();
     const late = k.date < tomorrow;
     /* eslint-disable react-hooks/set-state-in-effect */
     setWho(k.who);
@@ -98,25 +110,31 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
     setAsk(k.ask);
     setStaff(start.staff || (visitors.some((v) => v.id === k.staff) ? k.staff : ""));
     setCamera(k.camera ?? "");
+    if (k.unpaid) {
+      setBooked(k.unpaid);
+      setAgreed(JSON.stringify({ ...k, unpaid: undefined }) === k.unpaid.sent);
+    }
     const at = filming && d.step === "check" && !k.camera ? "camera" : !filming && d.step === "camera" ? "extras" : (d.step as Step);
     setStep(late || start.day ? "when" : at);
     /* eslint-enable react-hooks/set-state-in-effect */
-    toast(t("Welcome back. We kept your choices."));
+    if (!k.unpaid) toast(t("Welcome back. We kept your choices."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     // The first run is the empty page, which must not replace what was kept.
     if (!ready2save.current) { ready2save.current = true; return; }
     if (step === "who" || (step === "what" && !office)) return;
-    writeDraft(draft, step, { all: JSON.stringify({ who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff, camera } satisfies Kept) });
-  }, [draft, office, step, who, regular, offerId, token, minutes, date, time, days, tasks, ask, staff, camera]);
+    writeDraft(draft, step, pack(booked));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, office, step, choices, booked]);
 
   const back = () => {
     const i = steps.indexOf(step);
-    if (i === 0 || (step === "what" && first)) return router.back();
+    if (i === 0 || (step === "what" && first)) return booked ? router.push("/connect") : router.back(); // one step back could be the payment page
     setStep(steps[i - 1]);
   };
   const pickOffer = (o: Offer) => {
+    if (o.id !== offerId) setAgreed(false);
     setOfferId(o.id);
     setToken("");
     setDays(o.kind === "one-off" ? [] : o.days === 5 ? [1, 2, 3, 4, 5] : []);
@@ -127,7 +145,35 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
     if (offer.days === 1) return setDays([d]);
     setDays(days.includes(d) ? days.filter((x) => x !== d) : days.length < offer.days ? [...days, d].sort() : days);
   };
-  const send = () => act(() => book({ personId: who, planId: offerId || undefined, planToken: token || undefined, date: firstDay, time, days, tasks, ask, staffId: staff || undefined, agreed, minutes, camera: filming && camera ? camera === "yes" : undefined }), () => clearDraft(draft));
+  /** Another visit altogether. The unpaid one stays in their diary, with its own Pay now button. */
+  const startAgain = () => {
+    clearDraft(draft);
+    setBooked(null);
+    setAgreed(false);
+    setOfferId("");
+    setToken("");
+    setDate(tomorrow);
+    setTime("");
+    setDays([]);
+    setTasks([]);
+    setAsk("");
+    setStaff("");
+    setCamera("");
+    setStep(people.length > 1 ? "who" : "what");
+    router.replace("/connect/book");
+  };
+  const send = () => act(async () => {
+    // Nothing changed since they left the payment page: pay for the same booking, don't make a second one.
+    const r = booked && booked.sent === choices ? await payNow(booked.token, booked.back, true) : await book({ replaces: booked?.token, personId: who, planId: offerId || undefined, planToken: token || undefined, date: firstDay, time, days, tasks, ask, staffId: staff || undefined, agreed, minutes, camera: filming && camera ? camera === "yes" : undefined });
+    if (r.ok && r.unpaid) {
+      // Saved before the payment page opens, so both its own back link and the phone's back button return here.
+      const b = { ...r.unpaid, sent: choices };
+      writeDraft(draft, "check", pack(b));
+      setBooked(b);
+      window.history.replaceState(null, "", unpaidUrl(b));
+    } else if (r.ok) clearDraft(draft);
+    return r;
+  });
 
   const titles: Record<Step, string> = {
     who: t("Who is the visit for?"),
@@ -157,7 +203,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
           <div className="space-y-2.5">
             {people.length > 8 ? <input aria-label={t("Search by name")} placeholder={t("Search by name")} value={find} onChange={(e) => setFind(e.target.value)} className="field" /> : null}
             {people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => (
-              <button key={p.id} type="button" onClick={() => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); setWho(p.id); setStep("what"); }} className="glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-start">
+              <button key={p.id} type="button" onClick={() => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); if (p.id !== who) setAgreed(false); setWho(p.id); setStep("what"); }} className="glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-start">
                 <Avatar who={p} size={64} />
                 <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-fg">{p.name}</span><span className={cx("block text-[14.5px]", p.cover === "covered" ? "text-fg/65" : "font-medium text-bad")}>{p.cover === "covered" ? p.town : p.cover === "invalid" ? t("Please add the whole postcode") : t("We’re not visiting this area right now")}</span></span>
                 <AppIcon name="chevronRight" size={20} className="icon-directional me-2 text-fg/50" />
@@ -266,6 +312,12 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
 
         {step === "check" && person ? (
           <div className="space-y-4">
+            {booked ? (
+              <div className="mist-lime rounded-[1.7rem] p-4 text-[15.5px] leading-snug text-fg">
+                <p>{t("You haven’t paid yet. Your booking is just as you left it.")}</p>
+                <button type="button" onClick={startAgain} className="mt-1 min-h-11 font-semibold underline">{t("Book a different visit")}</button>
+              </div>
+            ) : null}
             <div className="glass rounded-[2rem] p-5">
               <div className="flex items-center gap-4">
                 <Avatar who={person} size={62} />

@@ -125,6 +125,7 @@ async function handle(s: Stripe, event: Stripe.Event) {
       const session = event.data.object;
       const link = await getPaymentLink(session.metadata?.token || session.client_reference_id || "");
       if (!link || link.status !== "pending") return;
+      if (link.stripe_session_id !== session.id) return; // they went back and opened a newer payment page, so they haven't given up
       await note(link, "Checkout abandoned", { founding_reserved_until: null });
       await alert(link, "Checkout abandoned", [["What to do", "The customer started paying but didn’t finish. You may want to follow up. Their payment link still works."]]);
       return;

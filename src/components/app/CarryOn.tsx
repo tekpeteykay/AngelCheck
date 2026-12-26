@@ -13,8 +13,20 @@ const listen = (f: () => void) => {
   return () => { changed.delete(f); };
 };
 
+/** A booking that has since been paid or cancelled is no longer half done. */
+function halfBooked(id: string, unpaid: string[]) {
+  const d = readDraft(id);
+  if (!d) return false;
+  try {
+    const token = JSON.parse(d.values.all).unpaid?.token;
+    return !token || unpaid.includes(token);
+  } catch {
+    return false;
+  }
+}
+
 /** On the home screen when something was left half done. */
-export function CarryOn({ userId }: { userId: string }) {
+export function CarryOn({ userId, unpaid }: { userId: string; unpaid: string[] }) {
   const t = useT();
   const person = `app-person:${userId}`;
   const booking = `app-book:${userId}`;
@@ -23,7 +35,7 @@ export function CarryOn({ userId }: { userId: string }) {
     () => {
       const p = readDraft(person);
       if (p) return `p${firstWord(p.values.name)}`;
-      return readDraft(booking) ? "b" : "";
+      return halfBooked(booking, unpaid) ? "b" : "";
     },
     () => "",
   );
