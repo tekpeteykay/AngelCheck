@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cx } from "../ui";
+import { matchPostcodes, POSTCODES } from "./postcodes";
 
 /**
  * Free UK postcode lookup with postcodes.io (no key, no cost, open government data).
@@ -9,7 +10,6 @@ import { cx } from "../ui";
  * valid postcode) looks up its town and county so those boxes fill themselves.
  * The house number and street are typed by the customer.
  */
-const API = "https://api.postcodes.io/postcodes";
 const FULL = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
 
 export type PostcodeInfo = { postcode: string; town: string; county: string; postTown: string };
@@ -35,7 +35,6 @@ export function PostcodeLookup({
   below,
   inputId,
   autoComplete = "postal-code",
-  limit = 8,
   look = site,
   raise,
 }: {
@@ -49,8 +48,6 @@ export function PostcodeLookup({
   below?: ReactNode;
   inputId?: string;
   autoComplete?: string;
-  /** How many postcodes to offer. The service allows up to 100. */
-  limit?: number;
   look?: typeof site;
   /** Bring the box to the top of the screen when the list opens, so a phone's keyboard doesn't hide it. */
   raise?: boolean;
@@ -72,9 +69,9 @@ export function PostcodeLookup({
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`${API}/${encodeURIComponent(q)}/autocomplete?limit=${limit}`, { signal: ctrl.signal });
-        const j = await r.json();
-        setHits(Array.isArray(j.result) ? j.result : []);
+        const found = await matchPostcodes(value, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setHits(found);
         setActive(-1);
         setOpen(true);
       } catch {
@@ -85,7 +82,7 @@ export function PostcodeLookup({
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [value, limit]);
+  }, [value]);
 
   // Once a full postcode is there, look up its town and county.
   useEffect(() => {
@@ -95,7 +92,7 @@ export function PostcodeLookup({
     const ctrl = new AbortController();
     (async () => {
       try {
-        const r = await fetch(`${API}/${encodeURIComponent(q)}`, { signal: ctrl.signal });
+        const r = await fetch(`${POSTCODES}/${encodeURIComponent(q)}`, { signal: ctrl.signal });
         if (r.status === 404) {
           setMissing(true);
           return;

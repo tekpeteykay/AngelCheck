@@ -7,7 +7,7 @@ import { useT } from "../Language";
 const look = {
   input: "field uppercase",
   // Opens inside the card and pushes the rest down, so it never covers the buttons or hides behind them.
-  list: "mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-[1.4rem] border border-fg/15 bg-card p-1.5",
+  list: "mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-[1.4rem] border border-fg/15 bg-card p-1.5",
   option: "flex min-h-11 cursor-pointer items-center rounded-2xl px-3.5 text-[16px] font-medium text-fg",
   active: "bg-lime-500/25",
   idle: "",
@@ -47,7 +47,6 @@ export function PostcodeBox({ value, onChange, onTown, autoComplete = "off" }: {
       onFound={found}
       notFound={`${t("We can’t find {postcode}.", { postcode: value.trim() })} ${t("Please check it. If it’s a new home and the postcode is right, carry on.")}`}
       autoComplete={autoComplete}
-      limit={100}
       look={look}
       raise
     />
