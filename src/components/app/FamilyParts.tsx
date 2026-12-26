@@ -13,7 +13,7 @@ export function EditPerson({ person, start, next }: { person: Person; start?: bo
   const [open, setOpen] = useState(!!start);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="glass tap inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-fg"><AppIcon name="pencil" size={18} /> {t("Edit")}</button>
+      <button type="button" data-guide="edit" onClick={() => setOpen(true)} className="glass tap inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-fg"><AppIcon name="pencil" size={18} /> {t("Edit")}</button>
       <Sheet open={open} close={() => setOpen(false)} title={t("Edit details")}><PersonForm person={person} next={next} onDone={() => setOpen(false)} /></Sheet>
     </>
   );
@@ -37,7 +37,7 @@ export function Sharing({ personId, first, list }: { personId: string; first: st
           ))}
         </ul>
       ) : null}
-      <Btn tone="navy" sm icon="plus" className="mt-4" onClick={() => setOpen(true)}>{t("Invite someone")}</Btn>
+      <Btn data-guide="share" tone="navy" sm icon="plus" className="mt-4" onClick={() => setOpen(true)}>{t("Invite someone")}</Btn>
       <Sheet open={open} close={() => setOpen(false)} title={t("Invite someone")}>
         <ActForm action={(f) => invite(personId, f)} submit={t("Send invite")} onDone={() => setOpen(false)}>
           <div className="space-y-5">

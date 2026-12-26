@@ -12,6 +12,7 @@ import { firstWord, SavedValuesProvider, useTalk, type TalkStep } from "../forms
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, Field, MainButton, Sheet, useAct, useToast } from "./client";
+import { GuidePart } from "./Guide";
 import { PhoneBox } from "./PhoneBox";
 import { PostcodeBox } from "./PostcodeBox";
 import { useT } from "../Language";
@@ -42,7 +43,7 @@ export function NewPerson({ draft, owner, next: then, known }: { draft: string; 
   const steps = (v: Values): Ask[] => {
     const name = firstWord(v.name);
     return [
-      { key: "who", names: ["relationship"], optional: true, ask: owner ? t("Who are they to the client?") : t("Who would you like us to visit?"), said: (x) => (x.relationship ? t(x.relationship) : ""), body: <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={(x) => { pickWho(x[0]); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
+      { key: "who", names: ["relationship"], optional: true, ask: owner ? t("Who are they to the client?") : t("Who would you like us to visit?"), said: (x) => (x.relationship ? t(x.relationship) : ""), body: <Chips guide="answers" name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={(x) => { pickWho(x[0]); setTimeout(() => form.current?.requestSubmit(), 250); }} /> },
       { key: "name", names: ["name"], ask: me ? t("What’s your full name?") : t("What’s their full name?"), note: me && known.answers.name && v.name === known.answers.name ? t("We’ve filled in what we already know. Change anything that isn’t right.") : undefined, said: (x) => x.name ?? "", check: (x) => need(x, "name", t("Please add their name.")), body: <Field name="name" label={t("Full name")} autoComplete="off" /> },
       {
         key: "postcode", names: ["postcode"], ask: me ? t("What’s your postcode?") : name ? t("What’s {name}’s postcode?", { name }) : t("What’s their postcode?"), note: t("So we can check we visit there."), said: (x) => x.postcode ?? "",
@@ -157,6 +158,7 @@ export function NewPerson({ draft, owner, next: then, known }: { draft: string; 
     >
       {owner ? <input type="hidden" name="owner" value={owner} /> : null}
       <input type="hidden" name="next" value={then ?? ""} />
+      <GuidePart name={read ? "add-check" : at === 0 ? "add-person" : "add-later"} />
       {read ? <Summary p={read} me={me} change={edit} /> : null}
       {/* Kept on the page while the summary shows, so nothing they typed is lost. */}
       <div hidden={!!read}>
@@ -195,12 +197,12 @@ export function NewPerson({ draft, owner, next: then, known }: { draft: string; 
       <div className="mt-6 space-y-2.5">
         {read ? (
           <>
-            <MainButton key="save" type="submit" icon="tick" busy={busy}>{then === "book" ? t("Yes, continue") : t("Yes, save it")}</MainButton>
+            <MainButton key="save" data-guide="save" type="submit" icon="tick" busy={busy}>{then === "book" ? t("Yes, continue") : t("Yes, save it")}</MainButton>
             <Btn tone="line" className="w-full" disabled={busy} onClick={() => edit("name")}>{t("Change something")}</Btn>
           </>
         ) : (
           <>
-            {at === last ? <MainButton key="check" type="submit" busy={waiting}>{t("Check my answers")}</MainButton> : <Btn key="next" type="submit" tone={empty ? "white" : "navy"} className="w-full" busy={waiting}>{empty ? t("Skip this") : t("Next")}</Btn>}
+            {at === last ? <MainButton key="check" type="submit" busy={waiting}>{t("Check my answers")}</MainButton> : <Btn key="next" data-guide="next" type="submit" tone={empty ? "white" : "navy"} className="w-full" busy={waiting}>{empty ? t("Skip this") : t("Next")}</Btn>}
             {at > 0 ? <Btn tone="line" className="w-full" disabled={waiting} onClick={back}>{t("Back")}</Btn> : null}
             <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-fg/60"><AppIcon name="tick" size={15} /> {t("Saved on this phone as you go")}</p>
           </>
@@ -283,7 +285,7 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
       <div className="mt-6 space-y-2.5">
         {read ? (
           <>
-            <MainButton key="save" type="submit" icon="tick" busy={busy}>{next === "book" ? t("Yes, continue") : t("Yes, save it")}</MainButton>
+            <MainButton key="save" data-guide="save" type="submit" icon="tick" busy={busy}>{next === "book" ? t("Yes, continue") : t("Yes, save it")}</MainButton>
             <Btn tone="line" className="w-full" disabled={busy} onClick={() => change()}>{t("Change something")}</Btn>
           </>
         ) : (

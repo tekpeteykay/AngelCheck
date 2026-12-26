@@ -58,7 +58,7 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
   return (
     <>
       <div className="cx-nav-fade" />
-      <nav aria-label={t("Main menu")} className="cx-nav glass" style={{ "--tabs": list.length, "--spot": pill.spot } as React.CSSProperties}>
+      <nav data-floor aria-label={t("Main menu")} className="cx-nav glass" style={{ "--tabs": list.length, "--spot": pill.spot } as React.CSSProperties}>
         <span aria-hidden className={cx("cx-nav-pill", at < 0 && "opacity-0")}>
           {/* A new key plays the stretch again on every move. */}
           <span key={pill.moves} className={cx("h-8 w-12 rounded-full bg-pick", pill.moves > 0 && "cx-nav-stretch")} />
@@ -69,12 +69,12 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
           const on = i === at;
           if (tab.main)
             return (
-              <Link key={tab.href} href={tab.href} onNavigate={go(tab.href)} aria-label={t("Book a visit")} className="tap relative mx-auto inline-flex h-[3.6rem] w-[3.6rem] items-center justify-center rounded-full bg-lime-500 text-navy-900 shadow-[0_10px_24px_-8px_rgba(120,160,0,0.8)]">
+              <Link key={tab.href} href={tab.href} data-guide="book" onNavigate={go(tab.href)} aria-label={t("Book a visit")} className="tap relative mx-auto inline-flex h-[3.6rem] w-[3.6rem] items-center justify-center rounded-full bg-lime-500 text-navy-900 shadow-[0_10px_24px_-8px_rgba(120,160,0,0.8)]">
                 <AppIcon name={tab.icon} size={27} />
               </Link>
             );
           return (
-            <Link key={tab.href} href={tab.href} onNavigate={go(tab.href)} aria-current={isOn(tab, path) ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold transition-[color,transform] duration-300", on ? "text-fg" : "text-fg/60")}>
+            <Link key={tab.href} href={tab.href} data-guide={tab.href.split("/")[2]} onNavigate={go(tab.href)} aria-current={isOn(tab, path) ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold transition-[color,transform] duration-300", on ? "text-fg" : "text-fg/60")}>
               <span className={cx("relative inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-300", on && "text-lime-400")}>
                 <AppIcon name={tab.icon} size={22} />
                 {tab.icon === "chat" && unread ? <span className="absolute -end-0.5 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white dark:border-rim bg-[#c22f35] px-1 text-[11px] font-bold text-white">{unread > 9 ? "9+" : unread}</span> : null}

@@ -508,6 +508,95 @@ html:has(.cx-focus[open]) {
 .cx-pop {
   animation: cx-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* The first-time guide (Guide.tsx): one part of the screen stays clear, the rest is blurred. The hole in the blur, the ring
+   round it and the place of the words are set there, frame by frame. */
+.cx-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: calc(env(safe-area-inset-top) + 0.5rem) 0 calc(env(safe-area-inset-bottom) + 0.5rem);
+  overflow: hidden;
+  background: transparent;
+  outline: none;
+}
+.cx-guide::backdrop {
+  background: transparent;
+}
+html:has(.cx-guide[open]) {
+  overflow: hidden;
+}
+.cx-guide-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 21, 64, 0.5);
+  -webkit-backdrop-filter: blur(9px) saturate(1.1);
+  backdrop-filter: blur(9px) saturate(1.1);
+  /* A sheet with a rounded hole. A mask, because Chrome sometimes goes on blurring inside a hole made with clip-path. */
+  --corner: radial-gradient(circle closest-side, #000 calc(100% - 0.6px), transparent);
+  --bar: linear-gradient(#000, #000);
+  mask-image: var(--bar), var(--corner), var(--corner), var(--corner), var(--corner), var(--bar), var(--bar);
+  mask-repeat: no-repeat;
+  mask-composite: exclude, add, add, add, add, add, add;
+  animation: cx-fade 0.35s ease;
+}
+.cx-guide-lit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow:
+    0 0 0 3px var(--color-lime-500),
+    0 0 30px 4px rgba(181, 230, 24, 0.55);
+  animation: cx-fade 0.35s ease;
+}
+/* Light spreading from the lit part, to say "tap here". */
+.cx-guide-lit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: cx-guide-beat 2s 0.5s ease-out infinite;
+}
+@keyframes cx-guide-beat {
+  0% { box-shadow: 0 0 0 3px rgba(181, 230, 24, 0.75); }
+  75%, 100% { box-shadow: 0 0 0 20px rgba(181, 230, 24, 0); }
+}
+.cx-guide-card {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: calc(100% - 2rem);
+  max-width: 400px;
+}
+.cx-guide-words {
+  position: relative;
+  box-shadow: 0 24px 60px -18px rgba(3, 8, 28, 0.7);
+  animation: cx-pop 0.5s 0.12s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* The little point towards the lit part. */
+.cx-guide-words::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--tip) - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+[data-side="under"] > .cx-guide-words::before {
+  top: -7px;
+}
+[data-side="over"] > .cx-guide-words::before {
+  bottom: -7px;
+}
+[data-side="none"] > .cx-guide-words::before {
+  display: none;
+}
 /* The bell gives a short ring now and then, with light spreading out from it. */
 @keyframes cx-ring {
   0%, 24%, 100% { transform: rotate(0); }
@@ -529,7 +618,9 @@ html:has(.cx-focus[open]) {
 @media (prefers-reduced-motion: reduce) {
   .cx-pop,
   .cx-ring,
-  .cx-ring > svg {
+  .cx-ring > svg,
+  .cx-guide-words,
+  .cx-guide-lit::after {
     animation: none;
   }
 }
@@ -637,7 +728,8 @@ html:has(.cx-focus[open]) {
   .cx-nav { background: #fff; }
   .glass-clear { background: var(--color-navy-800); }
   .glass-chip { background: var(--color-navy-900); }
-  .cx-focus { background: rgba(8, 21, 64, 0.94); }
+  .cx-focus,
+  .cx-guide-veil { background: rgba(8, 21, 64, 0.94); }
 }
 
 /* ---------- opening screen (Splash.tsx) ---------- */
@@ -846,6 +938,12 @@ html:has(.cx-focus[open]) {
 
 [data-theme="dark"] .cx-focus {
   background: rgba(3, 8, 28, 0.6);
+}
+[data-theme="dark"] .cx-guide-veil {
+  background: rgba(3, 8, 28, 0.62);
+}
+[data-theme="dark"] .cx-guide-words {
+  box-shadow: 0 0 0 1px rgba(168, 187, 255, 0.24), 0 30px 70px -20px #000;
 }
 [data-theme="dark"] .cx-pop {
   box-shadow: 0 0 0 1px rgba(168, 187, 255, 0.2), 0 30px 70px -20px #000;

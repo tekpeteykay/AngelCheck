@@ -8,6 +8,7 @@ import { liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
 import { LiquidButton } from "../LiquidButton";
 import { AppIcon } from "./AppIcon";
 import { Live } from "./client";
+import { GuidePart } from "./Guide";
 import { HomeTop } from "./HomeTop";
 import { Avatar, Cover, Empty, Glow, Heading, RatingPill, Status, StepBars, VisitRow } from "./kit";
 import { PushCard } from "./PushToggle";
@@ -28,12 +29,13 @@ async function BeingChecked({ me, v, publicKey }: { me: AppUser; v: Vetting; pub
     <main className="cx-page">
       <Live every={60} />
       <HomeTop me={me} line={state === "collecting" ? t("Nearly part of the team") : t("Your checks")} />
+      <GuidePart name="home-checks" />
       <div className="cx-in space-y-7">
         <section className="mist-navy rounded-[2.1rem] p-6">
           <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-lime-500 text-navy-900"><AppIcon name="badge" size={27} /></span>
           <h2 className="mt-5 text-[27px] font-semibold leading-tight">{words[0]}</h2>
           <p className="mb-6 mt-2 text-[16.5px] leading-relaxed text-white/85">{words[1]}</p>
-          {state === "collecting" ? <LiquidButton href="/connect/checks">{v.ask ? t("Open my details") : t("Send my details")}</LiquidButton> : null}
+          {state === "collecting" ? <LiquidButton href="/connect/checks" data-guide="send">{v.ask ? t("Open my details") : t("Send my details")}</LiquidButton> : null}
           {state === "lapsed" ? <a href="mailto:hello@angelcheck.org" className="btn btn-white">{t("Email the office")}</a> : null}
         </section>
         {state === "sent" ? (
@@ -68,7 +70,7 @@ export async function StaffHome({ me }: { me: AppUser }) {
             <Link href={`/connect/visits/${next.id}`} className="melt tap flex min-h-[25rem] flex-col justify-between p-3" style={{ "--melt": "70%" } as React.CSSProperties}>
               <Cover src={next.cover} priority />
               <span className="flex items-start justify-between p-2"><Status status={next.status} glass /><Avatar who={next.person} size={54} className="ring-[3px] ring-white/70" /></span>
-              <span className="glass-clear block rounded-[1.8rem] p-5">
+              <span data-guide="soon" className="glass-clear block rounded-[1.8rem] p-5">
                 <span className="block text-[14.5px] text-white/80">{next.status === "arrived" ? t("You’re here now") : t("Next visit")}</span>
                 <span className="block font-display text-[26px] font-semibold leading-tight">{next.person.name}</span>
                 <span className="mb-4 mt-1 block text-[15.5px] text-white/85">{listed([clock(next.starts_at), minutesLabel(next.minutes, t), next.person.town], t)}</span>

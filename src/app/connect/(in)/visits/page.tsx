@@ -21,7 +21,7 @@ export default async function Visits() {
   const inWeek = all.filter((v) => v.status !== "cancelled");
   return (
     <main className="cx-page">
-      <Top title={me.role === "staff" ? t("Your diary") : t("Visits")} right={me.role === "client" || me.role === "office" ? <LiquidButton href="/connect/book" size="sm" variant="navy" icon="plus">{t("Book")}</LiquidButton> : null} />
+      <Top title={me.role === "staff" ? t("Your diary") : t("Visits")} right={me.role === "client" || me.role === "office" ? <LiquidButton data-guide="new" href="/connect/book" size="sm" variant="navy" icon="plus">{t("Book")}</LiquidButton> : null} />
       {all.length ? (
         <div className="cx-in space-y-7">
           <WeekStrip visits={inWeek.map((v) => ({ id: v.id, at: v.starts_at }))} empty={t("Nothing on this day.")} bookLink={me.role === "client"}>
@@ -42,7 +42,7 @@ export default async function Visits() {
         </div>
       ) : (
         <Empty icon="diary" title={t("No visits yet")} text={me.role === "staff" ? t("Visits that are yours will show here. You can also offer to take one.") : t("Book the first one. It takes about a minute.")}>
-          {me.role === "staff" ? <LiquidButton href="/connect/available">{t("See available visits")}</LiquidButton> : <LiquidButton href="/connect/book">{t("Book a visit")}</LiquidButton>}
+          {me.role === "staff" ? <LiquidButton href="/connect/available">{t("See available visits")}</LiquidButton> : <LiquidButton href="/connect/book" data-guide="start">{t("Book a visit")}</LiquidButton>}
         </Empty>
       )}
     </main>

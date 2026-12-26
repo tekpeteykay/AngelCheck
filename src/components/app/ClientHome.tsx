@@ -8,6 +8,7 @@ import { getPaymentLink } from "@/lib/db";
 import { AppIcon } from "./AppIcon";
 import { Carousel } from "./Carousel";
 import { Live } from "./client";
+import { GuidePart } from "./Guide";
 import { HomeTop } from "./HomeTop";
 import { CarryOn } from "./CarryOn";
 import { Avatar, Heading, Status, StepBars, VisitRow } from "./kit";
@@ -34,6 +35,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
     return (
       <main className="cx-page">
         <HomeTop me={me} line={t("Let’s get you started")} />
+        <GuidePart name="home-empty" />
         <div className="cx-in space-y-5">
           <CarryOn userId={me.id} unpaid={unpaid} />
           <div className="glow">
@@ -42,7 +44,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
               <CoverSlides photos={coversFor([], 1)} priority />
               <h2 className="text-[30px] font-semibold leading-[1.12]">{t("Who would you like us to visit?")}</h2>
               <p className="mt-2 text-[16px] leading-relaxed text-white/85">{t("Tell us a little about them. Then choose a day, and we’ll find the right person to pop round.")}</p>
-              <div className="mt-5"><LiquidButton href="/connect/family/new?next=book">{t("Add someone")}</LiquidButton></div>
+              <div className="mt-5"><LiquidButton href="/connect/family/new?next=book" data-guide="add">{t("Add someone")}</LiquidButton></div>
             </div>
           </div>
           <ol className="tray space-y-2">
@@ -126,7 +128,7 @@ export async function ClientHome({ me }: { me: AppUser }) {
           <Heading>{t("Your people")}</Heading>
           <div className="no-scrollbar -mx-[1.15rem] flex gap-3 overflow-x-auto px-[1.15rem] pb-1">
             {list.map(({ person }) => (
-              <Link key={person.id} href={`/connect/family/${person.id}`} className="glass tap flex w-[8.6rem] shrink-0 flex-col items-center rounded-[1.8rem] px-3 pb-4 pt-4 text-center">
+              <Link key={person.id} href={`/connect/family/${person.id}`} data-guide="person" className="glass tap flex w-[8.6rem] shrink-0 flex-col items-center rounded-[1.8rem] px-3 pb-4 pt-4 text-center">
                 <Avatar who={person} size={76} />
                 <span className="mt-3 w-full truncate font-display text-[16px] font-semibold text-fg">{firstName(person.name)}</span>
                 <span className="w-full truncate text-[13.5px] text-fg/60">{person.relationship ? t(person.relationship) : person.town}</span>
@@ -183,7 +185,7 @@ export async function LiveCard({ v, photos }: { v: VisitView; photos: string[] }
           <Status status={v.status} glass />
           {v.staff ? <Avatar who={v.staff} size={52} className="ring-[3px] ring-white/70" /> : null}
         </span>
-        <span className="glass-clear block rounded-[1.8rem] p-5">
+        <span data-guide="live" className="glass-clear block rounded-[1.8rem] p-5">
           <span className="block font-display text-[25px] font-semibold leading-[1.15]">{here ? (v.person.me ? t("{name} is with you now", { name }) : t("{name} is with {person} now", { name, person: v.person.first })) : v.person.me ? t("{name} is on the way", { name }) : t("{name} is on the way to {person}", { name, person: v.person.first })}</span>
           <span className="mb-4 mt-1.5 block text-[15.5px] text-white/85">{here ? (last ? t("Just done: {task}", { task: inside(t(last.label), t) }) : t("Arrived at {time}", { time: clock(v.times.arrived!) })) : v.eta ? t("About {n} minutes away", { n: v.eta }) : t("Due at {time}", { time: clock(v.starts_at) })}</span>
           <StepBars status={v.status} dark />
@@ -202,7 +204,7 @@ async function SoonCard({ v, photos, small }: { v: VisitView; photos: string[]; 
   return (
     <div className="glow">
       <GlowSlides photos={photos} />
-      <Link href={`/connect/visits/${v.id}`} className={`melt flex flex-col justify-between p-5 ${small ? "min-h-[24rem]" : "min-h-[27rem]"}`} style={{ "--melt": "46%" } as React.CSSProperties}>
+      <Link href={`/connect/visits/${v.id}`} data-guide="soon" className={`melt flex flex-col justify-between p-5 ${small ? "min-h-[24rem]" : "min-h-[27rem]"}`} style={{ "--melt": "46%" } as React.CSSProperties}>
         <CoverSlides photos={photos} priority={!small} />
         <span><Status status={v.status} late={v.late} glass /></span>
         <span className="flex flex-col items-center text-center">

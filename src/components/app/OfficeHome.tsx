@@ -67,7 +67,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
       <div className="cx-in space-y-7">
         {stopped || [...follow, ...urgent, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due].length ? (
           <section className="space-y-2">
-            {follow.map((f) => <Alert key={f.id} soft={f.status === "handling"} href={f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups"} title={f.title} text={f.owner ? `${f.mine ? "You’re" : `${f.owner} is`} dealing with this.` : "Nobody has this yet. Tap to open."} />)}
+            {follow.map((f) => <Alert key={f.id} guide="follow" soft={f.status === "handling"} href={f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups"} title={f.title} text={f.owner ? `${f.mine ? "You’re" : `${f.owner} is`} dealing with this.` : "Nobody has this yet. Tap to open."} />)}
             {stopped ? <Alert href="/connect/follow-ups" title="Overdue alerts have stopped" text="We can’t warn you about late visits right now. Please check on visitors yourself and tell whoever looks after the app." /> : null}
             {urgent.map((v) => <Alert key={v.id} href={`/connect/visits/${v.id}`} title={v.status === "no_answer" ? `No answer: ${v.person.name}` : `Concern: ${v.person.name}`} text={`${v.staff?.first ?? "Visitor"}, ${clock(v.starts_at)}. Tap to read.`} />)}
             {late.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Running late: ${v.person.name}`} text={`Due at ${clock(v.starts_at)}. ${v.staff ? `Check with ${v.staff.first}.` : "Nobody is assigned."}`} />)}
@@ -79,7 +79,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
           </section>
         ) : null}
 
-        <section className="mist-navy rounded-[2.1rem] p-2.5">
+        <section data-guide="stats" className="mist-navy rounded-[2.1rem] p-2.5">
           <div className="grid grid-cols-2 gap-2">
             {stats.map(([label, n, href, icon]) => (
               <Link key={label} href={href} className="glass-clear tap flex items-center gap-3 rounded-[1.6rem] p-3.5">
@@ -114,7 +114,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             <Heading>Visitors ready to go</Heading>
             <div className="space-y-3">
               {ready.map((v) => (
-                <div key={v.id} className="glass rounded-[1.9rem] p-3">
+                <div key={v.id} data-guide="ready" className="glass rounded-[1.9rem] p-3">
                   <Link href={`/connect/visits/${v.id}`} className="tap mb-2.5 flex items-center gap-3 p-1">
                     <Avatar who={v.person} size={46} />
                     <span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{v.person.name}</span><span className="block text-[14px] text-fg/65">{friendlyDay(v.starts_at)}, {clock(v.starts_at)}, {minutesLabel(v.minutes)}</span></span>
@@ -126,22 +126,22 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             </div>
           </section>
         ) : null}
-        {toVet.length ? <section><Heading>New visitors</Heading><div className="tray space-y-2">{toVet.slice(0, 6).map((p) => <LinkRow key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} icon="badge" title={p.u.name || p.u.email} sub={p.v.status === "sent" ? `Ready to check. ${vetChecks.length - missingChecks(p.v).length} of ${vetChecks.length} done.` : "Waiting for their details"} />)}</div></section> : null}
-        {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
-        {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
+        {toVet.length ? <section><Heading>New visitors</Heading><div className="tray space-y-2">{toVet.slice(0, 6).map((p) => <LinkRow key={p.u.id} guide="vet" href={`/connect/visitors/${p.u.id}/checks`} icon="badge" title={p.u.name || p.u.email} sub={p.v.status === "sent" ? `Ready to check. ${vetChecks.length - missingChecks(p.v).length} of ${vetChecks.length} done.` : "Waiting for their details"} />)}</div></section> : null}
+        {wait.length ? <section><Heading>Need a visitor</Heading><div className="tray space-y-2">{wait.slice(0, 8).map((v) => <VisitRow key={v.id} guide="need" v={v} show="both" />)}</div></section> : null}
+        {toCheck.length ? <section><Heading>Updates to check</Heading><div className="tray space-y-2">{toCheck.slice(0, 8).map((v) => <LinkRow key={v.id} guide="update" href={`/connect/visits/${v.id}`} title={v.person.name} sub={`Written by ${v.staff?.first ?? "the visitor"}. Read it, then share it.`} icon="heartCheck" />)}</div></section> : null}
         <section>
           <Heading action={{ href: "/connect/visits", text: "All visits" }}>Today</Heading>
           <div className="tray space-y-2">{day.length ? day.map((v) => <VisitRow key={v.id} v={v} show="both" />) : <p className="leaf p-4 text-[15px] text-fg/70">No visits today.</p>}</div>
         </section>
-        <div className="tray"><LinkRow href="/connect/follow-ups" icon="shieldLeaf" title="Follow-ups" sub={follow.length ? `${follow.length} still to deal with` : "Worries and what was done about them"} /></div>
+        <div className="tray"><LinkRow guide="follow-ups" href="/connect/follow-ups" icon="shieldLeaf" title="Follow-ups" sub={follow.length ? `${follow.length} still to deal with` : "Worries and what was done about them"} /></div>
       </div>
     </main>
   );
 }
 
-function Alert({ href, title, text, soft }: { href: string; title: string; text: string; soft?: boolean }) {
+function Alert({ href, title, text, soft, guide }: { href: string; title: string; text: string; soft?: boolean; guide?: string }) {
   return (
-    <Link href={href} className={`tap flex items-center gap-3.5 rounded-[1.6rem] p-4 ${soft ? "bg-warn text-warn-fg" : "bg-alarm text-white"}`}>
+    <Link href={href} data-guide={guide} className={`tap flex items-center gap-3.5 rounded-[1.6rem] p-4 ${soft ? "bg-warn text-warn-fg" : "bg-alarm text-white"}`}>
       <AppIcon name={soft ? "clock" : "alert"} size={26} className="shrink-0" />
       <span className="min-w-0 flex-1"><span className="block font-display text-[16.5px] font-semibold">{title}</span><span className="block text-[14.5px] opacity-85">{text}</span></span>
       <AppIcon name="chevronRight" size={20} />

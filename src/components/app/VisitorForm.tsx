@@ -39,7 +39,7 @@ export function EditVisitor(props: { user: { id: string; name: string; phone: st
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="glass tap inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-fg"><AppIcon name="pencil" size={18} /> {t("Edit")}</button>
+      <button type="button" data-guide="edit" onClick={() => setOpen(true)} className="glass tap inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-fg"><AppIcon name="pencil" size={18} /> {t("Edit")}</button>
       <Sheet open={open} close={() => setOpen(false)} title={t("Edit profile")}><VisitorForm {...props} onDone={() => setOpen(false)} /></Sheet>
     </>
   );

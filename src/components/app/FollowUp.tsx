@@ -39,8 +39,8 @@ export function FollowUpCard({ f, link }: { f: FollowUpView; link?: boolean }) {
         ))}
       </ol>
       <div className="mt-5 space-y-2.5">
-        {f.status === "open" ? <Btn tone="white" className="w-full" busy={busy} onClick={() => act(() => takeFollowUp(f.id))}>I’m dealing with this</Btn> : null}
-        {f.status === "handling" ? <Btn tone="lime" className="w-full" icon="tick" onClick={() => setSheet("close")}>Mark as dealt with</Btn> : null}
+        {f.status === "open" ? <Btn data-guide="take" tone="white" className="w-full" busy={busy} onClick={() => act(() => takeFollowUp(f.id))}>I’m dealing with this</Btn> : null}
+        {f.status === "handling" ? <Btn data-guide="done" tone="lime" className="w-full" icon="tick" onClick={() => setSheet("close")}>Mark as dealt with</Btn> : null}
         <div className="flex flex-wrap gap-2">
           <Btn sm tone={line} icon="pencil" onClick={() => setSheet("note")}>Add a note</Btn>
           {f.status === "handling" && !f.mine ? <Btn sm tone={line} busy={busy} onClick={() => act(() => takeFollowUp(f.id, true))}>Take over</Btn> : null}

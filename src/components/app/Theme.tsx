@@ -82,7 +82,7 @@ export function ThemeRow() {
   const t = useT();
   const now = useSyncExternalStore(listen, read, () => "auto" as Choice);
   return (
-    <div className="leaf p-3">
+    <div data-guide="theme" className="leaf p-3">
       <div className="flex min-h-11 items-center gap-3.5">
         <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="moon" size={21} /></span>
         <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">{t("Dark mode")}</span><span className="block text-[14px] leading-snug text-fg/65">{t("Easier on the eyes at night")}</span></span>

@@ -49,7 +49,7 @@ export function CameraChoice({ first, me, office, value, onChange }: { first: st
   return (
     <div className="space-y-4">
       <p className="text-[16px] leading-relaxed text-fg/75">{t("A small camera on the visitor’s uniform records picture and sound during the visit.")}{office ? " Please ask the family before you choose." : ""}</p>
-      <div role="radiogroup" aria-label={t("Body camera")} className="space-y-2.5">
+      <div role="radiogroup" data-guide="camera" aria-label={t("Body camera")} className="space-y-2.5">
         {options.map(([v, title, text]) => (
           <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={cx("tap flex w-full items-center gap-4 rounded-[1.8rem] p-5 text-start", value === v ? "bg-pick text-white" : "glass text-fg")}>
             <span className={cx("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full", value === v ? "bg-lime-500 text-navy-900" : "border-2 border-fg/20 dark:border-fg/40")}>{value === v ? <AppIcon name="tick" size={17} /> : null}</span>
@@ -327,7 +327,7 @@ export function CameraSwitch({ on, cameras, ready }: { on: boolean; cameras: num
   const [open, setOpen] = useState(false);
   const [ticks, setTicks] = useState<string[]>([]);
   return (
-    <section className={cx("rounded-[2rem] p-5", on ? "mist-lime text-fg" : "mist-navy")}>
+    <section data-guide="switch" className={cx("rounded-[2rem] p-5", on ? "mist-lime text-fg" : "mist-navy")}>
       <h2 className="text-[20px] font-semibold">{on ? "Cameras are switched on" : "Cameras are switched off"}</h2>
       <p className="mb-4 mt-1 text-[15.5px] leading-snug opacity-85">{on ? `Families can ask for one when they book.${ready ? ` Switched on by ${ready.by}, ${friendlyTime(ready.at)}.` : ""}` : cameras ? "Families and visitors don’t see anything about cameras yet." : "Families and visitors don’t see anything about cameras yet. Add your cameras below to begin."}</p>
       {on ? (

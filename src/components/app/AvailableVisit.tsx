@@ -31,7 +31,7 @@ export function AvailableVisit({ v, day, time }: { v: OpenVisit; day: string; ti
         ) : v.clash ? (
           <p className="flex items-center gap-2 rounded-2xl bg-warn px-4 py-3 text-[14.5px] font-medium text-warn-fg"><AppIcon name="clock" size={18} className="shrink-0" /> {v.clash}</p>
         ) : (
-          <Btn tone="navy" className="w-full" icon="tick" busy={busy} onClick={() => act(() => offerVisit(v.id))}>{t("I can do this")}</Btn>
+          <Btn data-guide="offer" tone="navy" className="w-full" icon="tick" busy={busy} onClick={() => act(() => offerVisit(v.id))}>{t("I can do this")}</Btn>
         )}
       </div>
     </article>

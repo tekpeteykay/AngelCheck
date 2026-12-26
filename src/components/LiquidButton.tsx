@@ -28,13 +28,15 @@ export type LiquidButtonProps = {
   disabled?: boolean;
   onClick?: () => void;
   formAction?: string;
+  /** The name the app's guide finds this button by (lib/app/guide.ts). */
+  "data-guide"?: string;
 };
 
 function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-export function LiquidButton({ href, children, variant = "lime", size = "md", icon = "arrowUpRight", iconNode, iconClassName, className, type = "button", disabled, onClick, formAction }: LiquidButtonProps) {
+export function LiquidButton({ href, children, variant = "lime", size = "md", icon = "arrowUpRight", iconNode, iconClassName, className, type = "button", disabled, onClick, formAction, "data-guide": guide }: LiquidButtonProps) {
   const ref = useRef<HTMLElement>(null);
   const [state, setState] = useState<"idle" | "ready" | "pouring" | "done">("idle");
 
@@ -103,13 +105,13 @@ export function LiquidButton({ href, children, variant = "lime", size = "md", ic
 
   if (href) {
     return (
-      <Link ref={ref as React.Ref<HTMLAnchorElement>} href={href} onAnimationEnd={onEnd} className={cls}>
+      <Link ref={ref as React.Ref<HTMLAnchorElement>} href={href} data-guide={guide} onAnimationEnd={onEnd} className={cls}>
         {inner}
       </Link>
     );
   }
   return (
-    <button ref={ref as React.Ref<HTMLButtonElement>} type={type} disabled={disabled} onClick={onClick} formAction={formAction} onAnimationEnd={onEnd} className={cls}>
+    <button ref={ref as React.Ref<HTMLButtonElement>} type={type} disabled={disabled} onClick={onClick} formAction={formAction} data-guide={guide} onAnimationEnd={onEnd} className={cls}>
       {inner}
     </button>
   );

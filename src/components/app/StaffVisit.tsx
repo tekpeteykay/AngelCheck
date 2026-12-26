@@ -10,6 +10,7 @@ import { AppIcon } from "./AppIcon";
 import { Btn, Chips, MainButton, Sheet, shrink, Spinner, useAct, useToast } from "./client";
 import { useT } from "../Language";
 import { withParts } from "./parts";
+import { GuidePart } from "./Guide";
 
 /** Where the phone is, asked for once when the visitor taps "I've arrived". Null if they'd rather not, or it takes too long. */
 const where = () =>
@@ -36,19 +37,20 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
 
   return (
     <>
+      <GuidePart name={`visit-${v.status}`} />
       {v.status === "confirmed" || v.status === "on_way" ? (
         <section className="mist-navy space-y-2.5 rounded-[2rem] p-5">
           {v.status === "confirmed" ? (
             <>
               <h2 className="mb-3 text-[19px] font-semibold">{t("Ready to go?")}</h2>
-              <MainButton onClick={() => setSheet("off")}>{t("I’m on my way")}</MainButton>
+              <MainButton data-guide="off" onClick={() => setSheet("off")}>{t("I’m on my way")}</MainButton>
               <Btn tone="light" className="w-full" busy={busy} onClick={() => act(async () => arrive(v.id, await where()))}>{t("I’m already here")}</Btn>
             </>
           ) : (
             <>
               <h2 className="text-[19px] font-semibold">{t("The family knows you’re coming")}</h2>
               <p className="!mb-4 text-[15px] leading-snug text-white/80">{t("Tap this at the door. We’ll check you’re at the right address, just this once.")}</p>
-              <MainButton busy={busy} icon="tick" onClick={() => act(async () => arrive(v.id, await where()))}>{t("I’ve arrived")}</MainButton>
+              <MainButton data-guide="arrive" busy={busy} icon="tick" onClick={() => act(async () => arrive(v.id, await where()))}>{t("I’ve arrived")}</MainButton>
             </>
           )}
         </section>
@@ -59,12 +61,12 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
           <div className="flex items-center justify-between"><h2 className="text-[19px] font-semibold">{t("With {name}", { name: v.person.first })}</h2><Since at={v.times.arrived!} of={v.minutes} /></div>
           {v.tasks.length ? <p className="mt-1 text-[14.5px] text-white/75">{t("Tick things off as you go. The family sees them.")}</p> : null}
           <Tasks v={v} />
-          <div className="mt-4"><MainButton icon="tick" onClick={() => setFinishing(true)}>{t("Finish visit")}</MainButton></div>
+          <div className="mt-4"><MainButton data-guide="finish" icon="tick" onClick={() => setFinishing(true)}>{t("Finish visit")}</MainButton></div>
         </section>
       ) : null}
 
       <div className="grid grid-cols-2 gap-2.5">
-        <Btn tone="line" onClick={() => setSheet("none")}>{t("No answer")}</Btn>
+        <Btn data-guide="none" tone="line" onClick={() => setSheet("none")}>{t("No answer")}</Btn>
         <HelpButton visitId={v.id} />
       </div>
 
@@ -89,7 +91,7 @@ function Tasks({ v }: { v: VisitView }) {
   const [now, setNow] = useState<Record<number, boolean>>({});
   if (!v.tasks.length) return null;
   return (
-    <ul className="mt-3 space-y-2">
+    <ul data-guide="tasks" className="mt-3 space-y-2">
       {v.tasks.map((task, i) => {
         const on = now[i] ?? !!task.done_at;
         return (
@@ -188,7 +190,7 @@ export function HelpButton({ visitId }: { visitId: string | null }) {
   const [note, setNote] = useState("");
   return (
     <>
-      <Btn tone="line" className="w-full !text-danger" icon="alert" onClick={() => setOpen(true)}>{t("I need help")}</Btn>
+      <Btn data-guide="help" tone="line" className="w-full !text-danger" icon="alert" onClick={() => setOpen(true)}>{t("I need help")}</Btn>
       <Sheet open={open} close={() => setOpen(false)} title={t("We’re here")}>
         <a href="tel:999" className="btn btn-red w-full"><AppIcon name="phone" size={20} /> {t("Call 999")}</a>
         <p className="mb-5 mt-2.5 text-center text-[14.5px] text-fg/70">{t("If anyone is in danger or badly hurt, do this first.")}</p>

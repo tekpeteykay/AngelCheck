@@ -33,7 +33,7 @@ export function CheckCard({ id, check, record, locked, today }: { id: string; ch
       </div>
       {!locked ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Btn sm tone={record ? "line" : "navy"} onClick={() => setOpen(true)}>{record ? "Check again" : "Record this check"}</Btn>
+          <Btn data-guide={record ? undefined : "record"} sm tone={record ? "line" : "navy"} onClick={() => setOpen(true)}>{record ? "Check again" : "Record this check"}</Btn>
         </div>
       ) : null}
       <Sheet open={open} close={() => setOpen(false)} title={c.title}>
@@ -67,7 +67,7 @@ export function Decide({ id, first, status, left }: { id: string; first: string;
   if (status === "declined") return null;
   if (status === "approved") return <ActionButton tone="line" className="w-full" run={pauseApproval.bind(null, id)} sure={{ title: `Pause ${first}’s approval?`, text: `${first} won’t be able to see or take visits until you approve them again.`, yes: "Pause" }}>Pause approval</ActionButton>;
   return (
-    <div className="space-y-2.5">
+    <div data-guide="decide" className="space-y-2.5">
       {left.length ? <p className="rounded-[1.6rem] bg-card/70 p-4 text-[15.5px] leading-snug text-fg/80">You can approve {first} once every check is done. Still to do: {left.join(", ").toLowerCase().replace(/\bdbs\b/, "DBS").replace(/\buk\b/, "UK")}.</p> : <ActionButton tone="lime" className="w-full" icon="tick" run={approveVisitor.bind(null, id)} sure={{ title: `Approve ${first}?`, text: `${first} will be able to see and take visits. We’ll delete their ID photo, share code and their referees’ contact details, so save anything you need to keep first.`, yes: "Yes, approve" }}>Approve {first}</ActionButton>}
       {status === "sent" ? <Btn tone="line" className="w-full" onClick={() => setAsk(true)}>Ask {first} to change something</Btn> : null}
       <ActionButton tone="line" className="w-full !text-danger" run={declineVisitor.bind(null, id)} sure={{ title: `Not going ahead with ${first}?`, text: `${first} will be signed out and the details they sent will be deleted. We won’t email them, so please tell them yourself.`, yes: "Yes, stop here" }}>Not going ahead</ActionButton>

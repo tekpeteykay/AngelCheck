@@ -45,12 +45,12 @@ export default async function VisitorPage({ params }: PageProps<"/connect/visito
           <h1 className="mt-4 text-[29px] font-semibold leading-tight">{u.name}</h1>
           <p className="mb-4 mt-1 text-[15.5px] text-white/80">{!u.active ? t("Switched off") : state === "approved" ? t("AngelCheck visitor") : t("Being checked")}</p>
           <RatingPill rating={stats.rating} count={stats.ratings} />
-          {me.role === "client" && u.active && state === "approved" ? <div className="mt-5"><LiquidButton href={`/connect/book?staff=${id}`}>{t("Ask for {name}", { name: first })}</LiquidButton></div> : null}
+          {me.role === "client" && u.active && state === "approved" ? <div className="mt-5"><LiquidButton href={`/connect/book?staff=${id}`} data-guide="book">{t("Ask for {name}", { name: first })}</LiquidButton></div> : null}
         </section>
         {office ? (
           <div className="grid grid-cols-2 gap-2.5">{u.phone ? <a href={`tel:${u.phone}`} className="btn btn-white"><AppIcon name="phone" size={19} /> Call</a> : null}<a href={`mailto:${u.email}`} className="btn btn-white"><AppIcon name="mail" size={19} /> Email</a></div>
         ) : null}
-        {office ? <div className="tray"><LinkRow href={`/connect/visitors/${id}/checks`} icon="badge" title="Checks and approval" sub={`${vetLabel[state]}. ${vetChecks.length - missingChecks(vet).length} of ${vetChecks.length} done.`} /></div> : null}
+        {office ? <div className="tray"><LinkRow guide="checks" href={`/connect/visitors/${id}/checks`} icon="badge" title="Checks and approval" sub={`${vetLabel[state]}. ${vetChecks.length - missingChecks(vet).length} of ${vetChecks.length} done.`} /></div> : null}
         {about ? <section className="glass rounded-[1.9rem] p-5"><h2 className="text-[18.5px] font-semibold text-fg">{t("Hello, I’m {name}", { name: first })}</h2><p dir="auto" className="mt-2 whitespace-pre-line text-[16.5px] leading-relaxed text-fg/85">{about}</p></section> : me.id === id ? <p className="mist-lime rounded-[1.7rem] p-4 text-[15.5px] text-fg">{t("Families love to know who’s coming. Tap Edit and say a little about yourself.")}</p> : null}
         {checks.length ? (
           <section className="mist-lime rounded-[1.9rem] p-5 text-fg">

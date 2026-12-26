@@ -19,7 +19,7 @@ export function DayPicker({ value, onChange, marks = [], min }: { value: string;
   const canBack = !min || addDays(start, -1) >= min;
   const arrow = "tap inline-flex h-11 w-11 items-center justify-center rounded-full bg-card/65 disabled:opacity-35";
   return (
-    <div className="mist-lime rounded-[1.6rem] p-3 text-fg">
+    <div data-guide="day" className="mist-lime rounded-[1.6rem] p-3 text-fg">
       <div className="mb-2 flex items-center justify-between">
         <button type="button" aria-label={t("Week before")} disabled={!canBack} onClick={() => setStart(addDays(start, -7))} className={arrow}><AppIcon name="chevronLeft" size={19} className="icon-directional" /></button>
         <p className="font-display text-[16.5px] font-semibold">{monthYear(`${days[3]}T12:00:00Z`, t)}</p>

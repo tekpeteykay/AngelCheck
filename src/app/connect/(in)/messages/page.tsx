@@ -19,7 +19,7 @@ export default async function Messages() {
       {threads.length ? (
         <div className="cx-in tray space-y-2">
           {threads.map((x) => (
-            <Link key={x.person.id} href={`/connect/messages/${x.person.id}`} className="leaf tap flex items-center gap-3.5 p-3.5">
+            <Link key={x.person.id} data-guide="chat" href={`/connect/messages/${x.person.id}`} className="leaf tap flex items-center gap-3.5 p-3.5">
               <Avatar who={x.person} size={56} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2"><span className="truncate font-display text-[17px] font-semibold text-fg">{me.role === "client" ? t("{name}’s chat", { name: x.person.first }) : x.person.name}</span>{x.last ? <span className="shrink-0 text-[13px] text-fg/55">{ago(x.last.at, t)}</span> : null}</span>

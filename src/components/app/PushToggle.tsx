@@ -5,6 +5,7 @@ import { savePrefs, savePush, signOut } from "@/app/connect/actions";
 import { AppIcon } from "./AppIcon";
 import { Btn, MainButton, Sheet, Switch, useToast } from "./client";
 import { clearDraft } from "../forms/draft";
+import { isGuiding, setAsking } from "./popups";
 import { StepsFor } from "./Install";
 import { installed, PUSH_LATER, useOnPhone, whichPhone, type Phone } from "./useInstall";
 import { useT } from "../Language";
@@ -124,15 +125,23 @@ export function PushPopup({ publicKey, text, mayInstall = true }: { publicKey: s
   const show = open && wanted;
   if (open && state === "on") setOpen(false);
 
+  // The guide (Guide.tsx) waits until it is clear that this isn't coming up, or it has been closed.
+  useEffect(() => {
+    setAsking(state === "loading" || wanted);
+    return () => setAsking(false);
+  }, [state, wanted]);
+
   useEffect(() => {
     if (!wanted) return;
     // Someone who came to install the app is already being shown how.
-    if (state === "install" && new URLSearchParams(window.location.search).has("install")) return;
+    if (state === "install" && new URLSearchParams(window.location.search).has("install")) return setAsking(false);
+    setAsking(true);
     // Waits for the opening logo, and for any other panel to close.
     const timer = setInterval(() => {
-      if (document.documentElement.dataset.splash || document.querySelector("dialog[open]")) return;
+      if (document.documentElement.dataset.splash || isGuiding() || document.querySelector("dialog[open]")) return;
       clearInterval(timer);
-      if (!putOff()) setOpen(true);
+      if (putOff()) setAsking(false);
+      else setOpen(true);
     }, 700);
     return () => clearInterval(timer);
   }, [wanted, state, opening]);
@@ -159,6 +168,7 @@ export function PushPopup({ publicKey, text, mayInstall = true }: { publicKey: s
 
   const notNow = useCallback(() => {
     later();
+    setAsking(false);
     setOpen(false);
     setSteps(false);
   }, []);
@@ -237,7 +247,7 @@ export function PushSwitch({ publicKey }: { publicKey: string }) {
     none: t("This browser can’t show notifications"),
   };
   return (
-    <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
+    <div data-guide="push" className="leaf flex min-h-16 items-center gap-3.5 p-3">
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="bell" size={21} /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-[16px] font-semibold text-fg">{t("Phone notifications")}</span>
