@@ -11,6 +11,7 @@ import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, Field, MainButton, Sheet, useAct, useToast } from "./client";
 import { PhoneBox } from "./PhoneBox";
+import { PostcodeBox } from "./PostcodeBox";
 import { useT } from "../Language";
 import { say, type T } from "@/lib/i18n/translate";
 
@@ -18,17 +19,6 @@ const noSignal = say("We couldn’t check that. Please try again when you have s
 
 const phoneCheck = (v: Values, k: string, t: T): Values => (v[k] && !readPhone(v[k]) ? { [k]: t("That number doesn’t look right.") } : {});
 const phoneSaid = (p?: string) => (p ? (readPhone(p) ?? p) : "");
-
-/** The town for a whole postcode (free lookup, the same one the website uses). */
-async function findTown(pc: string): Promise<{ postcode: string; town: string } | null> {
-  if (!/^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i.test(pc.trim())) return null;
-  try {
-    const r = (await (await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(pc.trim())}`)).json()).result;
-    return r ? { postcode: r.postcode, town: r.post_town?.replace(/\w\S*/g, (w: string) => w[0] + w.slice(1).toLowerCase()) || r.admin_district || "" } : null;
-  } catch {
-    return null;
-  }
-}
 
 type Ask = TalkStep & { ask: string; note?: string; said?: (v: Values) => string; optional?: boolean; body: ReactNode };
 
@@ -68,7 +58,7 @@ export function NewPerson({ draft, owner, next: then }: { draft: string; owner?:
           }
           return false;
         },
-        body: <Field name="postcode" label={t("Postcode")} autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { const pc = e.target.value.toUpperCase(); setPostcode(pc); void findTown(pc).then((f) => { if (f) { setPostcode(f.postcode); setTown(f.town); } }); }} />,
+        body: <PostcodeBox value={postcode} onChange={setPostcode} onTown={setTown} />,
       },
       {
         key: "address", names: ["address_line", "town"], ask: t("And the rest of the address?"), said: (x) => [x.address_line, x.town].filter(Boolean).join(", "),
@@ -237,13 +227,6 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
     });
   };
 
-  const look = async (pc: string) => {
-    const f = await findTown(pc);
-    if (!f) return;
-    setPostcode(f.postcode);
-    setTown((was) => was || f.town);
-  };
-
   return (
     <form
       ref={form}
@@ -265,7 +248,7 @@ export function PersonForm({ person, next, onDone }: { person: Person; next?: st
           <Chips name="relationship" options={relationships.map((r) => ({ value: r, label: t(r) }))} value={rel} onChange={setRel} />
         </div>
         <Field name="name" label={me ? t("Your full name") : t("Their full name")} autoComplete="off" defaultValue={person.name} />
-        <Field name="postcode" label={t("Postcode")} autoCapitalize="characters" autoComplete="off" value={postcode} onChange={(e) => { setPostcode(e.target.value.toUpperCase()); void look(e.target.value); }} />
+        <PostcodeBox value={postcode} onChange={setPostcode} onTown={(x) => setTown((was) => was || x)} />
         <Field name="address_line" label={t("House number and street")} autoComplete="off" defaultValue={person.address_line} />
         <Field name="town" label={t("Town")} autoComplete="off" value={town} onChange={(e) => setTown(e.target.value)} />
         <PhoneBox label={me ? t("Your phone number (optional)") : t("Their phone number (optional)")} autoComplete="off" value={person.phone ?? ""} />

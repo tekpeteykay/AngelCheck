@@ -10,6 +10,7 @@ import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { Btn, Chips, Field, MainButton, Outside, shrink, Spinner, useAct } from "./client";
 import { PhoneBox } from "./PhoneBox";
+import { PostcodeBox } from "./PostcodeBox";
 import { useT } from "../Language";
 import { say, type T } from "@/lib/i18n/translate";
 import { dateLocale } from "@/lib/i18n/config";
@@ -46,6 +47,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
   const t = useT();
   const [route, setRoute] = useState(known.work_route);
   const [dbs, setDbs] = useState(known.dbs);
+  const [postcode, setPostcode] = useState(known.postcode ?? "");
   const [hasPhoto, setHasPhoto] = useState(photo);
   const { busy, act } = useAct();
   const { busy: adding, act: add } = useAct();
@@ -74,7 +76,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
     {
       key: "home", names: ["address", "postcode"], ask: t("Where do you live?"), said: (v) => [v.address, v.postcode].filter(Boolean).join(", "),
       check: (v) => ({ ...need(v, "address", t("Please add your address."), 5), ...need(v, "postcode", t("Please add your whole postcode."), 5) }),
-      body: <><Field name="address" label={t("Street and town")} autoComplete="street-address" defaultValue={known.address} /><Field name="postcode" label={t("Postcode")} autoCapitalize="characters" autoComplete="postal-code" defaultValue={known.postcode} /></>,
+      body: <><Field name="address" label={t("Street and town")} autoComplete="street-address" defaultValue={known.address} /><PostcodeBox value={postcode} onChange={setPostcode} autoComplete="postal-code" /></>,
     },
     {
       key: "photo", names: ["id_photo"], ask: t("Can you show us your ID?"), note: t("Your passport or driving licence. Only the office can see it, and we delete the photo once you’re approved."),
@@ -129,7 +131,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
     },
   ];
 
-  const { form, events, at, last, steps: list, values: v, errors, setErrors, saved, round, next, back, change, finish, restart } = useTalk({ id: `visitor-checks-${id}`, steps, onRestore: (x) => { setRoute(x.work_route ?? ""); setDbs(x.dbs ?? ""); } });
+  const { form, events, at, last, steps: list, values: v, errors, setErrors, saved, round, next, back, change, finish, restart } = useTalk({ id: `visitor-checks-${id}`, steps, onRestore: (x) => { setRoute(x.work_route ?? ""); setDbs(x.dbs ?? ""); setPostcode(x.postcode ?? ""); } });
   const problems = Object.entries(errors).filter(([k]) => !(k.startsWith("ref_contact_") && v[k.replace("contact", "by")] === "phone")).map(([, text]) => text); // the phone box says what's wrong itself
   const said = list.slice(0, at).filter((s) => !s.skip?.(v) && s.said?.(v)).slice(-2);
 
