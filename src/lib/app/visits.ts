@@ -73,6 +73,8 @@ export type VisitView = {
   payToken: string | null;
   cover: string;
   repeats: boolean;
+  /** Who this user would be moving or cancelling it as. Empty when they can't. */
+  change: "" | "family" | "office";
 };
 
 const mini = (u: { id: string; name: string; photo: string | null }): Mini => ({ id: u.id, name: u.name, first: firstName(u.name), photo: u.photo });
@@ -88,11 +90,12 @@ export const visitTitle = (minutes: number, person: Person, t: T = inEnglish) =>
 
 export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitView[]> {
   if (!list.length) return [];
-  const [ps, ss, links, plans] = await Promise.all([
+  const [ps, ss, links, plans, mayBook] = await Promise.all([
     people.list({ in: { id: [...new Set(list.map((v) => v.person_id))] } }),
     users.list({ in: { id: [...new Set(list.map((v) => v.staff_id).filter((x): x is string => !!x))] } }),
     Promise.all([...new Set(list.map((v) => v.pay_token).filter((x): x is string => !!x))].map((t) => getPaymentLink(t))),
     getPlans({ includeDeleted: true }),
+    user.role === "client" ? peopleFor(user).then((all) => all.filter((a) => a.canBook).map((a) => a.person.id)) : ([] as string[]),
   ]);
   const t = await getAppT();
   return list.flatMap((v) => {
@@ -128,6 +131,7 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
         payToken: user.role === "staff" ? null : v.pay_token,
         cover: p.photo ? `/connect/photo/${p.photo}` : coverFor(parseInt(p.id.slice(0, 4), 16)),
         repeats: !!v.series_id,
+        change: (v.status !== "requested" && v.status !== "confirmed") || p.archived ? "" : user.role === "office" ? "office" : mayBook.includes(p.id) ? "family" : "",
       } satisfies VisitView,
     ];
   });
@@ -383,7 +387,7 @@ export async function visitorsOf(user: AppUser): Promise<AppUser[]> {
 }
 
 // ---------- messages ----------
-export type Thread = { person: Mini; last: { text: string; at: string; mine: boolean } | null; unread: number };
+export type Thread = { person: Mini; last: { text: string; at: string; mine: boolean } | null; unread: number; /** Someone else has written, so there is something to mark as unread. */ heard: boolean };
 
 export async function threadsFor(user: AppUser): Promise<Thread[]> {
   const list = (await peopleFor(user)).map((a) => a.person);
@@ -394,7 +398,7 @@ export async function threadsFor(user: AppUser): Promise<Thread[]> {
       const mine = all.filter((m) => m.person_id === p.id);
       const since = seen.find((r) => r.person_id === p.id)?.read_at ?? "";
       const last = mine[0];
-      return { person: mini(p), last: last ? { text: last.text, at: last.created_at, mine: last.from_id === user.id } : null, unread: mine.filter((m) => m.from_id !== user.id && m.created_at > since).length };
+      return { person: mini(p), last: last ? { text: last.text, at: last.created_at, mine: last.from_id === user.id } : null, unread: mine.filter((m) => m.from_id !== user.id && m.created_at > since).length, heard: mine.some((m) => m.from_id !== user.id) };
     })
     .sort((a, b) => (b.last?.at ?? "").localeCompare(a.last?.at ?? ""));
 }
