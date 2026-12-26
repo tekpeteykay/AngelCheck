@@ -707,7 +707,7 @@
  "Are they happy with this?": "هل يوافق هذا الشخص على ذلك؟",
  "I’m 18 or over and I’d like these visits.": "عمري 18 عامًا أو أكثر وأرغب في هذه الزيارات.",
  "They’re 18 or over, and they know about the visits and are happy to have them.": "عمر الشخص 18 عامًا أو أكثر، وهو على علم بالزيارات وموافق عليها.",
- "Yes, pick a day": "نعم، اختيار يوم",
+ "Yes, continue": "نعم، متابعة",
  "Yes, save it": "نعم، احفظ",
  "Change something": "تغيير شيء",
  "Check my answers": "مراجعة إجاباتي",
@@ -1006,5 +1006,7 @@
  "Wonderful": "رائعة",
  "You haven’t paid yet. Your booking is just as you left it.": "لم تدفع بعد. حجزك كما تركته تمامًا.",
  "Book a different visit": "حجز زيارة أخرى",
- "Changed before paying": "تم التغيير قبل الدفع"
+ "Changed before paying": "تم التغيير قبل الدفع",
+ "We’ve filled in what we already know. Change anything that isn’t right.": "ملأنا ما نعرفه بالفعل. غيّر أي شيء غير صحيح.",
+ "We already have your details.": "لدينا بياناتك بالفعل."
 }
