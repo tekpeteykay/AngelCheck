@@ -231,6 +231,9 @@ export async function plansOf(user: AppUser, at = Date.now()): Promise<MyPlan[]>
   return out;
 }
 
+/** Payment links of this person's own that still wait to be paid. */
+export const unpaidTokens = async (user: AppUser) => (await findPersonData(user.email)).payments.filter((l) => l.status === "pending").map((l) => l.token);
+
 /** Puts a repeating booking's visits in the diary for the next 4 weeks. Safe to run as often as you like. */
 export async function fillSeries(s: Series, force = false): Promise<number> {
   const today = dayKey();
