@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { MainButton, Sheet } from "./client";
-import { useInstall, type Phone } from "./useInstall";
+import { PUSH_LATER, useInstall, type Phone } from "./useInstall";
 import { LiquidButton } from "../LiquidButton";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
@@ -61,7 +61,15 @@ export function InstallPopup({ wait = 2500, screens = 1 }: { wait?: number; scre
     let later = 0;
     try { if (!asked) later = Number(localStorage.getItem(LATER)) || 0; } catch {}
     if (Date.now() < later || (!asked && !looked)) return;
-    const timer = setTimeout(() => setOpen(true), asked ? 400 : wait);
+    let timer: ReturnType<typeof setTimeout>;
+    const show = () => {
+      // One pop-up at a time: if another is open, wait for it to close.
+      if (document.querySelector("dialog[open]")) return void (timer = setTimeout(show, wait));
+      // On iPhones the notifications pop-up has just offered these same steps.
+      try { if (!asked && phone !== "android" && sessionStorage.getItem(PUSH_LATER)) return; } catch {}
+      setOpen(true);
+    };
+    timer = setTimeout(show, asked ? 400 : wait);
     return () => clearTimeout(timer);
   }, [isApp, phone, wait, looked]);
   const close = () => {

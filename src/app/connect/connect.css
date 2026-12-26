@@ -343,6 +343,51 @@ html:has(.cx-welcome) .cx-mesh::after {
 .cx-shade {
   animation: cx-fade 0.3s ease;
 }
+/* The notifications pop-up: the whole app goes out of focus behind it. */
+.cx-focus {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(8, 21, 64, 0.42);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+html:has(.cx-focus[open]) {
+  overflow: hidden;
+}
+@keyframes cx-pop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+}
+.cx-pop {
+  animation: cx-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The bell gives a short ring now and then, with light spreading out from it. */
+@keyframes cx-ring {
+  0%, 24%, 100% { transform: rotate(0); }
+  4%, 12% { transform: rotate(13deg); }
+  8%, 16% { transform: rotate(-13deg); }
+  20% { transform: rotate(6deg); }
+}
+@keyframes cx-ring-light {
+  0% { box-shadow: 0 0 0 0 rgba(181, 230, 24, 0.5); }
+  45%, 100% { box-shadow: 0 0 0 34px rgba(181, 230, 24, 0); }
+}
+.cx-ring {
+  animation: cx-ring-light 3.2s 0.5s ease-out infinite;
+}
+.cx-ring > svg {
+  transform-origin: 50% 12%;
+  animation: cx-ring 3.2s 0.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-pop,
+  .cx-ring,
+  .cx-ring > svg {
+    animation: none;
+  }
+}
 /* The live dot */
 @keyframes cx-pulse {
   0% { box-shadow: 0 0 0 0 rgba(181, 230, 24, 0.75); }
@@ -400,6 +445,7 @@ html:has(.cx-welcome) .cx-mesh::after {
   .cx-nav { background: #fff; }
   .glass-clear { background: var(--color-navy-800); }
   .glass-chip { background: var(--color-navy-900); }
+  .cx-focus { background: rgba(8, 21, 64, 0.94); }
 }
 
 /* ---------- opening screen (Splash.tsx) ---------- */
@@ -602,6 +648,12 @@ html:has(.cx-welcome) .cx-mesh::after {
   background: #c22f35;
 }
 
+[data-theme="dark"] .cx-focus {
+  background: rgba(3, 8, 28, 0.6);
+}
+[data-theme="dark"] .cx-pop {
+  box-shadow: 0 0 0 1px rgba(168, 187, 255, 0.2), 0 30px 70px -20px #000;
+}
 [data-theme="dark"] .cx-nav {
   background: linear-gradient(160deg, rgba(38, 58, 142, 0.86), rgba(17, 30, 84, 0.86));
 }
