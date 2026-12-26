@@ -45,11 +45,13 @@ export function InstallRow() {
   const t = useT();
   const { ready, done, isApp, phone, install } = useInstall();
   const [open, setOpen] = useState(false);
-  if (isApp || done) return null;
+  // A computer that can’t install it with one click has nothing to offer here.
+  const computer = phone === "computer";
+  if (isApp || done || (computer && !ready)) return null;
   return (
     <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="download" size={21} /></span>
-      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">{t("Add to your phone")}</span><span className="block text-[14px] text-fg/65">{t("Open AngelCheck like any other app")}</span></span>
+      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">{computer ? "Add to your computer" : t("Add to your phone")}</span><span className="block text-[14px] text-fg/65">{t("Open AngelCheck like any other app")}</span></span>
       <Btn sm onClick={() => (ready ? void install() : setOpen(true))}>{t("Add")}</Btn>
       <Sheet open={open} close={() => setOpen(false)} title={t("Three quick steps")}><StepsFor phone={phone} /></Sheet>
     </div>

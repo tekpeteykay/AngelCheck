@@ -4,20 +4,21 @@ import Link from "next/link";
 import { markChat } from "@/app/connect/actions";
 import type { Thread } from "@/lib/app/visits";
 import { useT } from "../Language";
+import { cx } from "../ui";
 import { useAct } from "./client";
 import { Avatar } from "./kit";
 import { SwipeGroup, SwipeRow } from "./SwipeRow";
 
 /** The chats. Swiping one marks it as read, or as unread to come back to. */
-export function ChatList({ list, family }: { list: (Thread & { when: string })[]; family: boolean }) {
+export function ChatList({ list, family, current }: { list: (Thread & { when: string })[]; family: boolean; /** The chat open beside the list, on a computer. */ current?: string }) {
   const t = useT();
   const { act } = useAct();
-  const look = "leaf tap flex items-center gap-3.5 p-3.5";
   return (
     <div className="cx-in tray space-y-2">
       <SwipeGroup>
         {list.map((x) => {
           const href = `/connect/messages/${x.person.id}`;
+          const look = cx("leaf tap flex items-center gap-3.5 p-3.5", x.person.id === current && "shadow-[inset_0_0_0_2px_var(--color-accent)]");
           const inside = (
             <>
               <Avatar who={x.person} size={56} />

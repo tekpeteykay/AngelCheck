@@ -174,7 +174,7 @@ export function PushPopup({ publicKey, text, mayInstall = true }: { publicKey: s
   }, []);
 
   if (!show) return null;
-  const title = steps ? t("First, add the app to your phone") : t("Get updates on your phone");
+  const title = steps ? t("First, add the app to your phone") : phone === "computer" ? "Get updates on this computer" : t("Get updates on your phone");
   return (
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); notNow(); }} onClose={notNow} className="cx-focus cx-shade fixed inset-0 z-[70] m-0 h-full max-h-none w-full max-w-none text-fg backdrop:bg-transparent">
       <div className="flex min-h-full items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)]">
@@ -187,7 +187,7 @@ export function PushPopup({ publicKey, text, mayInstall = true }: { publicKey: s
           <div className="px-3 pb-2 pt-6">
             <h2 className="text-balance text-[26px] font-semibold leading-tight text-fg">{title}</h2>
             <p className="mt-2.5 text-balance text-[16px] leading-relaxed text-fg/75">
-              {steps ? t("iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.") : state === "blocked" ? t("Blocked. Allow notifications for AngelCheck in your phone’s settings.") : text}
+              {steps ? t("iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.") : state === "blocked" ? phone === "computer" ? "Blocked. Allow notifications for AngelCheck in your browser’s settings." : t("Blocked. Allow notifications for AngelCheck in your phone’s settings.") : text}
             </p>
             {steps ? <div className="mt-5 text-start"><StepsFor phone={phone} /></div> : null}
             {error && !steps ? <p role="alert" className="mt-4 rounded-2xl bg-bad-soft px-4 py-2.5 text-[14.5px] font-medium text-bad">{error}</p> : null}
@@ -238,11 +238,14 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
 export function PushSwitch({ publicKey }: { publicKey: string }) {
   const t = useT();
   const { state, busy, turnOn, turnOff } = usePush(publicKey);
+  // Only the office and organisations can sign in on a computer, and their screens are in English.
+  const computer = useOnPhone<Phone>(whichPhone, "android") === "computer";
+  const title = computer ? "Notifications" : t("Phone notifications");
   const words: Record<State, string> = {
     loading: t("Checking…"),
-    on: t("On for this phone"),
-    off: t("Off for this phone"),
-    blocked: t("Blocked. Allow notifications for AngelCheck in your phone’s settings."),
+    on: computer ? "On for this computer" : t("On for this phone"),
+    off: computer ? "Off for this computer" : t("Off for this phone"),
+    blocked: computer ? "Blocked. Allow notifications for AngelCheck in your browser’s settings." : t("Blocked. Allow notifications for AngelCheck in your phone’s settings."),
     install: t("Add the app to your Home Screen first"),
     none: t("This browser can’t show notifications"),
   };
@@ -250,21 +253,22 @@ export function PushSwitch({ publicKey }: { publicKey: string }) {
     <div data-guide="push" className="leaf flex min-h-16 items-center gap-3.5 p-3">
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="bell" size={21} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[16px] font-semibold text-fg">{t("Phone notifications")}</span>
+        <span className="block font-display text-[16px] font-semibold text-fg">{title}</span>
         <span className="block text-[14px] leading-snug text-fg/65">{words[state]}</span>
       </span>
-      {state === "on" || state === "off" ? <Switch on={state === "on"} label={t("Phone notifications")} onChange={(on) => { if (!busy) void (on ? turnOn() : turnOff()); }} /> : null}
+      {state === "on" || state === "off" ? <Switch on={state === "on"} label={title} onChange={(on) => { if (!busy) void (on ? turnOn() : turnOff()); }} /> : null}
     </div>
   );
 }
 
-export function SignOutButton() {
+export function SignOutButton({ light }: { light?: boolean }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <Btn
-      tone="line"
-      className="w-full"
+      tone={light ? "light" : "line"}
+      sm={light}
+      className={light ? undefined : "w-full"}
       busy={busy}
       onClick={async () => {
         setBusy(true);

@@ -24,9 +24,10 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
   const left = missingChecks(v);
   const line = { collecting: `${first} hasn’t sent their details yet. You can still record checks you’ve done.`, sent: left.length ? "Do each check, then approve them." : "Every check is done. They’re ready for you to approve.", approved: v.work_until ? `They can take visits until ${longDay(v.work_until)} ${v.work_until.slice(0, 4)}.` : "They can see and take visits.", lapsed: "They can’t take visits until you’ve checked their right to work again.", declined: "Their details have been deleted." }[state];
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title={`${first}’s checks`} back={`/connect/visitors/${id}`} />
-      <div className="cx-in space-y-7">
+      <div className="cx-split space-y-7">
+        <div className="cx-in space-y-7">
         <section className={`${state === "approved" ? "mist-lime text-fg" : state === "lapsed" ? "bg-alarm text-white" : "mist-navy"} rounded-[2rem] p-5`}>
           <p className="font-display text-[23px] font-semibold leading-tight">{vetLabel[state]}</p>
           <p className="mt-1 text-[15.5px] leading-snug opacity-85">{line}</p>
@@ -52,6 +53,8 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
             ) : null}
           </section>
         ) : null}
+        </div>
+        <div className="cx-in space-y-7 empty:hidden">
         <section>
           <Heading>Checks</Heading>
           <div className="tray space-y-2">{vetChecks.map((c) => <CheckCard key={`${c.key}${v.checks[c.key]?.at ?? ""}`} id={id} check={c.key} record={v.checks[c.key]} locked={v.status === "declined"} today={dayKey()} />)}</div>
@@ -63,6 +66,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
             <ul className="glass space-y-3 rounded-[1.9rem] p-5">{[...v.log].reverse().map((l) => <li key={l.at} className="text-[15px] leading-snug text-fg">{l.what}<span className="block text-[13.5px] text-fg/60">{l.by}, {friendlyTime(l.at)}</span></li>)}</ul>
           </section>
         ) : null}
+        </div>
       </div>
     </main>
   );

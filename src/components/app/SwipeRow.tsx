@@ -162,6 +162,8 @@ export function SwipeRow({ actions, href, onTap, guide, className, children }: {
         ) : (
           <button type="button" data-guide={guide} className={cx("w-full", className)} onClick={tapped}>{children}</button>
         )}
+        {/* Only shows for the office with a mouse (connect.css). */}
+        <button type="button" tabIndex={-1} aria-label="More" title="More" className="cx-more" onPointerDown={(e) => e.stopPropagation()} onClick={() => settle(!isOpen)}><AppIcon name="dots" size={22} /></button>
       </div>
     </div>
   );

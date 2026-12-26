@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
+import { useOnPhone, whichPhone, type Phone } from "./useInstall";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 
@@ -81,6 +82,8 @@ const options: { value: Choice; label: string }[] = [
 export function ThemeRow() {
   const t = useT();
   const now = useSyncExternalStore(listen, read, () => "auto" as Choice);
+  // Only the office and organisations can be on a computer, and their screens are in English.
+  const computer = useOnPhone<Phone>(whichPhone, "android") === "computer";
   return (
     <div data-guide="theme" className="leaf p-3">
       <div className="flex min-h-11 items-center gap-3.5">
@@ -89,7 +92,7 @@ export function ThemeRow() {
       </div>
       <div role="group" aria-label={t("Dark mode")} className="mt-3 grid grid-cols-[1.5fr_1fr_1fr] rounded-full bg-well p-1">
         {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={now === o.value} onClick={() => choose(o.value)} className={cx("min-h-11 rounded-full px-2 text-[14.5px] font-semibold transition-colors", now === o.value ? "bg-pick text-white" : "text-fg/75")}>{t(o.label)}</button>
+          <button key={o.value} type="button" aria-pressed={now === o.value} onClick={() => choose(o.value)} className={cx("min-h-11 rounded-full px-2 text-[14.5px] font-semibold transition-colors", now === o.value ? "bg-pick text-white" : "text-fg/75")}>{o.value === "auto" && computer ? "Like my computer" : t(o.label)}</button>
         ))}
       </div>
     </div>

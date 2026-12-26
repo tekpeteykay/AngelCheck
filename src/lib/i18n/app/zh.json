@@ -1169,5 +1169,12 @@
  "There should be no camera at this visit.": "此次探访不应使用摄像机。",
  "Our team checks a camera is right for your home first.": "我们的团队会先确认摄像机是否适合您的家。",
  "Our team checks a camera is right for their home first.": "我们的团队会先确认摄像机是否适合对方的家。",
- "We’re checking that a camera is right for this home. We’ll let you know.": "我们正在确认摄像机是否适合这个家。有结果会通知您。"
+ "We’re checking that a camera is right for this home. We’ll let you know.": "我们正在确认摄像机是否适合这个家。有结果会通知您。",
+ "AngelCheck Connect is only available on mobile for now": "AngelCheck Connect 目前仅支持手机使用",
+ "Please open it on your phone. Point your phone’s camera at this code and tap the link that appears.": "请在手机上打开。用手机相机对准此二维码，然后点按出现的链接。",
+ "Or type this address on your phone:": "或在手机上输入此网址：",
+ "Booking visits, or making them?": "您是预约探访，还是上门探访？",
+ "For families and visitors, the app is only available on mobile for now. Point your phone’s camera at this code to open it there.": "对于家属和探访员，本应用目前仅支持手机使用。用手机相机对准此二维码即可在手机上打开。",
+ "Office and organisation sign-in": "办公室和机构登录",
+ "Use the email address our team has for you.": "请使用您在我们团队登记的邮箱地址。"
 }

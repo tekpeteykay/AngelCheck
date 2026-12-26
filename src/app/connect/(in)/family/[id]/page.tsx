@@ -45,9 +45,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
   const first = firstName(person.name);
   const face = <Avatar who={person} size={116} className="ring-4 ring-white dark:ring-rim" />;
   return (
-    <main className="cx-page">
+    <main className="cx-page cx-page-wide">
       <Top title="" back={me.role === "office" ? "/connect/team" : "/connect"} right={edit ? <EditPerson person={person} start={sp.edit === "1"} next={sp.next === "book" ? "book" : ""} /> : null} />
-      <div className="cx-in space-y-6">
+      <div className="cx-duo">
+        <div>
+        <div className="cx-in order-1 space-y-6">
         <div className="flex flex-col items-center text-center">
           {edit ? <PhotoButton save={setPhoto.bind(null, "p", id)}>{face}</PhotoButton> : face}
           <h1 className="mt-4 text-[29px] font-semibold leading-tight text-fg">{person.name}</h1>
@@ -103,9 +105,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
           );
         })}
 
-        {ahead.length ? <section><Heading>{t("Coming up")}</Heading><div className="tray space-y-2">{ahead.slice(0, 6).map((v) => <VisitRow key={v.id} v={v} />)}</div></section> : null}
-        {past.length ? <section><Heading>{t("Past visits")}</Heading><div className="tray space-y-2">{past.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} />)}</div></section> : null}
-
+        </div>
+        <div className="cx-in order-3 space-y-6 pt-6 empty:hidden">
         {edit ? (
           <section className="glass divide-y divide-fg/[0.07] rounded-[1.9rem] px-5 py-2">
             <Fact icon="pin" label={t("Address")}>{[person.address_line, person.town, person.postcode].filter(Boolean).join(", ")}</Fact>
@@ -118,10 +119,19 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
             {referral ? <Fact icon="people" label="Referred by an organisation"><Link href={`/connect/referrals/${referral.id}`} className="font-semibold underline">Open referral {referral.ref}</Link></Fact> : null}
           </section>
         ) : null}
-
+        </div>
+        </div>
+        <div>
+        <div className="cx-in order-2 space-y-6 pt-6 empty:hidden">
+        {ahead.length ? <section><Heading>{t("Coming up")}</Heading><div className="tray space-y-2">{ahead.slice(0, 6).map((v) => <VisitRow key={v.id} v={v} />)}</div></section> : null}
+        {past.length ? <section><Heading>{t("Past visits")}</Heading><div className="tray space-y-2">{past.slice(0, 8).map((v) => <VisitRow key={v.id} v={v} />)}</div></section> : null}
+        </div>
+        <div className="cx-in order-4 space-y-6 pt-6 empty:hidden">
         {filming?.on ? <div className="tray"><LinkRow href={`/connect/cameras/check/${id}`} icon="camera" title="Body camera risk assessment" sub="Needed before a camera is used here" /></div> : null}
         {mine ? <Sharing personId={id} first={first} list={shared} /> : null}
         {edit && !referral ? <RemoveButton person={{ id, first }} /> : null}
+        </div>
+        </div>
       </div>
     </main>
   );

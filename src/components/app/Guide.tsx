@@ -139,7 +139,8 @@ export function Guide({ role, who, seen }: { role: Role | null; who: string; see
     // The guide has to be off the screen first, or the panel this opens would come up behind it.
     requestAnimationFrame(() => (el?.matches("a, button") ? el : el?.querySelector<HTMLElement>("a, button"))?.click());
   };
-  return <Spotlight tip={tip} n={tour.at} of={tour.tips.length} title={t(tip.title)} text={t(tip.text)} next={next} skip={skip} open={open} />;
+  const words = tip.mouse && role === "office" && window.matchMedia("(min-width: 1024px) and (hover: hover)").matches ? tip.mouse : { title: t(tip.title), text: t(tip.text) };
+  return <Spotlight tip={tip} n={tour.at} of={tour.tips.length} title={words.title} text={words.text} next={next} skip={skip} open={open} />;
 }
 
 function Spotlight({ tip, n, of, title, text, next, skip, open }: { tip: Tip; n: number; of: number; title: string; text: string; next: () => void; skip: () => void; open: () => void }) {
@@ -185,7 +186,8 @@ function Spotlight({ tip, n, of, title, text, next, skip, open }: { tip: Tip; n:
       const b = el.getBoundingClientRect();
       const [first, end] = [top + PAD, H - bottom - PAD];
       // The bottom menu lies over the page, so a part behind it has to come up first.
-      const floor = document.querySelector("[data-floor]")?.getBoundingClientRect().top ?? H;
+      const menu = document.querySelector("[data-floor]")?.getBoundingClientRect();
+      const floor = menu?.height ? menu.top : H; // hidden on a computer, where the office has a side menu
       if (b.top >= first && b.bottom <= Math.min(end, floor - PAD) && (end - b.bottom >= need || b.top - first >= need)) return;
       const spare = end - first - b.height - need;
       scroller(el).scrollBy({ top: b.top - (first + Math.max(0, spare / 2)), behavior: still ? "instant" : "smooth" });
@@ -232,6 +234,8 @@ function Spotlight({ tip, n, of, title, text, next, skip, open }: { tip: Tip; n:
       const box = card.current!;
       const cardTop = under ? goal.y + goal.h + GAP : over ? goal.y - GAP - box.offsetHeight : goal.y > H - goal.y - goal.h ? top + 8 : H - bottom - box.offsetHeight - 8;
       box.style.top = `${cardTop}px`;
+      // On a computer the words stay near the lit part instead of in the middle of the screen.
+      box.style.marginLeft = W >= 1024 ? `${Math.max(16, Math.min(W - box.offsetWidth - 16, goal.x + goal.w / 2 - box.offsetWidth / 2))}px` : "";
       box.dataset.side = under ? "under" : over ? "over" : "none";
       box.style.setProperty("--tip", `${Math.min(box.offsetWidth - 34, Math.max(34, goal.x + goal.w / 2 - box.offsetLeft))}px`);
     };

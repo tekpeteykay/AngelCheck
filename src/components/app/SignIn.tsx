@@ -9,7 +9,7 @@ import { useT } from "../Language";
 import { withParts } from "./parts";
 
 
-export function SignIn({ ready, demo }: { ready: boolean; demo: boolean }) {
+export function SignIn({ ready, demo, computer }: { ready: boolean; demo: boolean; /** Only the office and organisations can go on from here. */ computer?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -64,15 +64,15 @@ export function SignIn({ ready, demo }: { ready: boolean; demo: boolean }) {
     <div className="glass-clear glass-deep cx-in rounded-[2.2rem] p-6">
       {step === "email" ? (
         <form noValidate className="cx-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <h1 className="text-[31px] font-semibold leading-[1.12]">{t("Someone you love, in good company.")}</h1>
-          <p className="mt-2.5 text-[16px] leading-relaxed text-white/85">{t("Book visits, see how they’re going, and stay close from anywhere.")}</p>
+          <h1 className="text-[31px] font-semibold leading-[1.12]">{computer ? t("Office and organisation sign-in") : t("Someone you love, in good company.")}</h1>
+          <p className="mt-2.5 text-[16px] leading-relaxed text-white/85">{computer ? t("Use the email address our team has for you.") : t("Book visits, see how they’re going, and stay close from anywhere.")}</p>
           <div data-guide="email" className="mt-5">
             <label htmlFor="email" className="mb-1.5 block px-1 text-[14.5px] font-semibold">{t("Your email")}</label>
             <input id="email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" dir="ltr" aria-invalid={!!error} className="field" />
           </div>
           {error ? <p role="alert" className="mt-3 rounded-2xl bg-[#8f1d22]/85 px-4 py-2.5 text-[14.5px]">{error}</p> : null}
           <div className="mt-4"><MainButton type="submit" busy={busy}>{t("Continue")}</MainButton></div>
-          <p className="mt-4 text-center text-[13.5px] leading-snug text-white/80">{withParts(t("New here? This makes your account too. See our [privacy notice]."), (words) => <Outside href="/legal/privacy-policy" className="font-semibold underline">{words}</Outside>)}</p>
+          <p className="mt-4 text-center text-[13.5px] leading-snug text-white/80">{withParts(computer ? t("See our [privacy notice].") : t("New here? This makes your account too. See our [privacy notice]."), (words) => <Outside href="/legal/privacy-policy" className="font-semibold underline">{words}</Outside>)}</p>
         </form>
       ) : (
         <form noValidate className="cx-in" onSubmit={(e) => { e.preventDefault(); check(code); }}>

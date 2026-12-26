@@ -1169,5 +1169,12 @@
  "There should be no camera at this visit.": "Il ne doit pas y avoir de caméra lors de cette visite.",
  "Our team checks a camera is right for your home first.": "Notre équipe vérifie d’abord qu’une caméra convient à votre domicile.",
  "Our team checks a camera is right for their home first.": "Notre équipe vérifie d’abord qu’une caméra convient à son domicile.",
- "We’re checking that a camera is right for this home. We’ll let you know.": "Nous vérifions qu’une caméra convient à ce domicile. Nous vous tiendrons au courant."
+ "We’re checking that a camera is right for this home. We’ll let you know.": "Nous vérifions qu’une caméra convient à ce domicile. Nous vous tiendrons au courant.",
+ "AngelCheck Connect is only available on mobile for now": "AngelCheck Connect est pour l’instant disponible uniquement sur mobile",
+ "Please open it on your phone. Point your phone’s camera at this code and tap the link that appears.": "Ouvrez-la sur votre téléphone. Visez ce code avec l’appareil photo de votre téléphone, puis touchez le lien qui s’affiche.",
+ "Or type this address on your phone:": "Ou saisissez cette adresse sur votre téléphone :",
+ "Booking visits, or making them?": "Vous réservez des visites ou vous les effectuez ?",
+ "For families and visitors, the app is only available on mobile for now. Point your phone’s camera at this code to open it there.": "Pour les familles et les visiteurs, l’application est pour l’instant disponible uniquement sur mobile. Visez ce code avec l’appareil photo de votre téléphone pour l’y ouvrir.",
+ "Office and organisation sign-in": "Connexion du bureau et des organisations",
+ "Use the email address our team has for you.": "Utilisez l’adresse e-mail que notre équipe connaît."
 }

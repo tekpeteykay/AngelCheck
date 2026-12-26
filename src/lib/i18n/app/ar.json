@@ -1169,5 +1169,12 @@
  "There should be no camera at this visit.": "يجب ألا تكون هناك كاميرا في هذه الزيارة.",
  "Our team checks a camera is right for your home first.": "يتأكد فريقنا أولًا من أن الكاميرا مناسبة لمنزلك.",
  "Our team checks a camera is right for their home first.": "يتأكد فريقنا أولًا من أن الكاميرا مناسبة لمنزل الشخص.",
- "We’re checking that a camera is right for this home. We’ll let you know.": "نتأكد من أن الكاميرا مناسبة لهذا المنزل. سنخبرك بالنتيجة."
+ "We’re checking that a camera is right for this home. We’ll let you know.": "نتأكد من أن الكاميرا مناسبة لهذا المنزل. سنخبرك بالنتيجة.",
+ "AngelCheck Connect is only available on mobile for now": "تطبيق AngelCheck Connect متاح على الهاتف المحمول فقط حاليًا",
+ "Please open it on your phone. Point your phone’s camera at this code and tap the link that appears.": "يُرجى فتحه على هاتفك. وجّه كاميرا هاتفك نحو هذا الرمز ثم اضغط على الرابط الذي يظهر.",
+ "Or type this address on your phone:": "أو اكتب هذا العنوان على هاتفك:",
+ "Booking visits, or making them?": "هل تحجز الزيارات أم تقوم بها؟",
+ "For families and visitors, the app is only available on mobile for now. Point your phone’s camera at this code to open it there.": "للعائلات والزائرين، التطبيق متاح على الهاتف المحمول فقط حاليًا. وجّه كاميرا هاتفك نحو هذا الرمز لفتحه هناك.",
+ "Office and organisation sign-in": "تسجيل دخول المكتب والمؤسسات",
+ "Use the email address our team has for you.": "استخدم البريد الإلكتروني المسجّل لدى فريقنا."
 }

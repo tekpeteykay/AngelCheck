@@ -1134,3 +1134,158 @@ html:has(.cx-guide[open]) {
     break-inside: auto !important;
   }
 }
+
+/* ---------- the office on a computer ----------
+   Everything here needs .cx-office, so families and visitors always keep the phone layout. A page is one comfortable
+   column unless it asks for more: .cx-page-wide for the full width, .cx-split for two columns, .cx-many for lists side by side. */
+.cx-side,
+.cx-more {
+  display: none;
+}
+/* Two columns that weave into one on a phone, where each part's order-… decides its place. */
+.cx-duo {
+  display: flex;
+  flex-direction: column;
+}
+.cx-duo > div {
+  display: contents;
+}
+@media screen and (min-width: 1024px) {
+  .cx-office {
+    --side: 17rem;
+    padding-inline-start: var(--side);
+  }
+  .cx-side {
+    position: fixed;
+    z-index: 40;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--side);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 1.6rem 1rem 1rem;
+    color: #fff;
+    background: linear-gradient(180deg, #0c1f5b 0%, #081540 60%);
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .cx-office .cx-col {
+    max-width: none;
+  }
+  .cx-office .cx-page {
+    max-width: 47rem;
+    margin-inline: auto;
+    padding: 1.1rem 2.25rem 4rem;
+  }
+  .cx-office .cx-page-wide {
+    max-width: 84rem;
+  }
+  .cx-office .cx-split,
+  .cx-office .cx-duo {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.75rem;
+  }
+  .cx-office .cx-split > * {
+    margin: 0;
+  }
+  /* One side has nothing to show, so the other takes the room. */
+  .cx-office .cx-split:has(> :empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cx-office .cx-duo > div {
+    display: block;
+  }
+  .cx-office .cx-duo > div > * {
+    padding-inline: 0;
+  }
+  .cx-office .cx-duo > div:last-child > :first-child {
+    padding-top: 0;
+  }
+  .cx-office .cx-many {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 0.6rem;
+  }
+  .cx-office .cx-many > * {
+    margin: 0;
+  }
+  /* Messages: the list and the open chat side by side. */
+  .cx-office .cx-chats {
+    display: grid;
+    grid-template-columns: 24rem minmax(0, 1fr);
+    height: 100svh;
+  }
+  .cx-office .cx-chats > :first-child {
+    overflow-y: auto;
+    width: 100%;
+    margin: 0;
+    padding-inline: 1.25rem;
+    padding-bottom: 1.5rem;
+    border-inline-end: 1px solid color-mix(in srgb, var(--color-fg) 10%, transparent);
+  }
+  /* Panels open in the middle instead of sliding up from the bottom. */
+  .cx-office dialog > div:has(> .cx-sheet) {
+    align-items: center;
+  }
+  .cx-office .cx-sheet {
+    max-width: 34rem;
+    border-radius: 2.2rem;
+    padding: 0.5rem 1.75rem 1.75rem;
+    animation-name: cx-pop;
+  }
+  .cx-office .cx-sheet > span:first-child {
+    display: none;
+  }
+  .cx-office .cx-nav-fade {
+    display: none;
+  }
+  /* A row that slides aside stays inside its list, instead of running over the side menu. */
+  .cx-office .tray,
+  .cx-office .cx-booking {
+    overflow: clip;
+  }
+  .cx-office .cx-booking {
+    max-width: 40rem;
+    margin-inline: auto;
+    padding-top: 1.75rem;
+  }
+  .cx-office .cx-foot {
+    inset-inline-start: var(--side);
+    max-width: 40rem;
+  }
+}
+@media screen and (min-width: 1024px) and (hover: hover) {
+  .cx-office .leaf.tap {
+    transition: background 0.2s, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cx-office .leaf.tap:hover {
+    background: color-mix(in srgb, var(--color-card) 84%, var(--color-accent) 9%);
+  }
+  /* With a mouse there is nothing to swipe with, so three dots uncover the same buttons. */
+  .cx-office .cx-more {
+    position: absolute;
+    inset-inline-end: 0.8rem;
+    top: calc(50% - 1.375rem);
+    width: 2.75rem;
+    height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: #fff;
+    background: var(--color-pick);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .cx-office .cx-slide:hover .cx-more,
+  .cx-office .cx-more:focus-visible {
+    opacity: 1;
+  }
+}
+@media print {
+  .cx-office {
+    padding: 0;
+  }
+}
