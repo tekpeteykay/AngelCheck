@@ -98,6 +98,7 @@ The code is on GitHub at `tekpeteykay/AngelCheck` (branch `main`). Vercel needs 
 4. Custom domain: Project → Settings → Domains → add the domain and follow the DNS steps.
 5. Stripe webhook (when you add keys): in Stripe add an endpoint `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted` and `charge.refunded`, then put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy. Also turn on the **Customer portal** (Stripe → Settings → Billing → Customer portal): customers reach it from /billing to update their card, see invoices or cancel.
 6. `CRON_SECRET`: any long random text. Vercel then runs the nightly clean-up in `vercel.json` (deletes closed and declined requests after the months set in the CMS, and keeps repeating app visits in the diary) and, each afternoon, the reminder about tomorrow's visits and the team's daily summary of the app.
+7. `regions` in `vercel.json` runs the site in London (`lhr1`), beside the Supabase database (`eu-west-2`). Every screen of the app asks the database several things in a row, so running it in another country makes each tap wait. If the database ever moves, change this to match.
 
 On the live site the "Test payment" button never appears. Until a Stripe key is added, checkout says online payment isn't switched on yet.
 
