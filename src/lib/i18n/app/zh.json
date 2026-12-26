@@ -1032,5 +1032,9 @@
  "This visit hasn’t been paid for, so there’s nothing to pay.": "此次探访尚未付款，因此无需支付任何费用。",
  "Only this visit will be cancelled. The plan carries on.": "只会取消此次探访。计划照常继续。",
  "Cancelled before paying": "付款前已取消",
- "Our team has already set up these visits. Please message us to cancel them.": "我们的团队已安排好这些探访。如需取消，请给我们发消息。"
+ "Our team has already set up these visits. Please message us to cancel them.": "我们的团队已安排好这些探访。如需取消，请给我们发消息。",
+ "Are you on your way to {name}?": "您正在前往{name}那里吗？",
+ "The visit was due to start at {time}. Tap “I’ve arrived” when you’re there, or message the office if something is wrong.": "探访原定于 {time} 开始。到达后请点按“我已到达”，如有问题请给办公室发消息。",
+ "Is everything okay?": "一切都好吗？",
+ "Your visit with {name} was due to finish at {time}. Tap “Finish visit” if you’ve left, or “I need help” if you need us.": "您与{name}的探访原定于 {time} 结束。如果您已离开，请点按“结束探访”；如果需要我们，请点按“我需要帮助”。"
 }

@@ -1032,5 +1032,9 @@
  "This visit hasn’t been paid for, so there’s nothing to pay.": "Esta visita não foi paga, por isso não há nada a pagar.",
  "Only this visit will be cancelled. The plan carries on.": "Só esta visita será cancelada. O plano continua.",
  "Cancelled before paying": "Cancelada antes do pagamento",
- "Our team has already set up these visits. Please message us to cancel them.": "A nossa equipa já organizou estas visitas. Envie-nos uma mensagem para as cancelar."
+ "Our team has already set up these visits. Please message us to cancel them.": "A nossa equipa já organizou estas visitas. Envie-nos uma mensagem para as cancelar.",
+ "Are you on your way to {name}?": "Está a caminho de {name}?",
+ "The visit was due to start at {time}. Tap “I’ve arrived” when you’re there, or message the office if something is wrong.": "A visita devia começar às {time}. Toque em “Cheguei” quando chegar, ou envie uma mensagem ao escritório se algo estiver errado.",
+ "Is everything okay?": "Está tudo bem?",
+ "Your visit with {name} was due to finish at {time}. Tap “Finish visit” if you’ve left, or “I need help” if you need us.": "A sua visita a {name} devia terminar às {time}. Toque em “Terminar visita” se já saiu, ou em “Preciso de ajuda” se precisar de nós."
 }

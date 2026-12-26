@@ -94,6 +94,9 @@ export type VisitUpdate = {
   /** For the office only. Never sent to the family. */
   private_note: string;
   concern: boolean;
+  /** The visitor's own words, kept when the office changed them before sharing. For the office only. */
+  original?: { mood: string; note: string };
+  edited?: { by: string; at: string };
 };
 export type Visit = {
   id: string;
@@ -178,7 +181,26 @@ export type Camera = {
   created_at: string;
 };
 
+/** Something the office must follow up. The history only ever grows. */
+export type FollowUp = {
+  id: string;
+  kind: "concern" | "no_answer" | "help" | "late" | "overdue";
+  visit_id: string | null;
+  person_id: string | null;
+  staff_id: string | null;
+  note: string;
+  status: "open" | "handling" | "closed";
+  owner_id: string | null;
+  outcome: string[];
+  log: { at: string; by: string; what: string }[];
+  again_at: string | null;
+  closed_at: string | null;
+  rev: number;
+  created_at: string;
+};
+
 type Tables = {
+  app_followups: FollowUp;
   app_cameras: Camera;
   app_vetting: Vetting;
   app_users: AppUser;
@@ -282,7 +304,7 @@ function table<K extends keyof Tables>(name: K) {
     async get(id: string | null | undefined): Promise<T | null> {
       if (!id) return null;
       // A mistyped address must read as "not found", not as a database error.
-      if (!["app_reads", "app_push", "app_codes", "app_offers"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!["app_reads", "app_push", "app_codes", "app_offers", "app_followups"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
       return (await list({ eq: { id } as Partial<T>, limit: 1 }))[0] ?? null;
     },
     async first(q: Query<T>): Promise<T | null> {
@@ -359,6 +381,7 @@ export const pushes = table("app_push");
 export const codes = table("app_codes");
 export const vetting = table("app_vetting");
 export const cameras = table("app_cameras");
+export const followUps = table("app_followups");
 
 export const newId = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -431,6 +454,22 @@ export async function cameraSettings(): Promise<CameraSettings> {
 }
 export const saveCameraSettings = (s: CameraSettings) => writeConfig("cameras", s);
 
+/** What the database's timer needs to call the app (migration 0014). `since` is when it was set up. */
+export type Watch = { url: string; key: string; since: string };
+export const watchSetup = () => readConfig<Watch>("watch");
+export const watchRan = () => writeConfig("watch_ran", { at: now() });
+/** Sets the timer up on the live site, and says whether it has stopped, so the office never relies on alerts that aren't running. */
+export async function watchStopped(url: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV !== "production") return false;
+  let w = await watchSetup();
+  if (!w) {
+    await writeConfig("watch", { url, key: crypto.randomBytes(32).toString("hex"), since: now() }, true);
+    w = await watchSetup();
+  } else if (w.url !== url) await writeConfig("watch", { ...w, url });
+  const ran = (await readConfig<{ at: string }>("watch_ran"))?.at ?? "";
+  return Date.now() - Date.parse([ran, w?.since ?? now()].sort().at(-1)!) > 20 * 60_000;
+}
+
 /** False until the app's tables exist (migration 0010). */
 export async function appReady(): Promise<boolean> {
   try {
@@ -485,15 +524,16 @@ export async function appDataFor(email: string) {
   if (!user) return invited.length ? { invited } : null;
   const ownPeople = await people.list({ eq: { owner_id: user.id } });
   const ids = ownPeople.map((p) => p.id);
-  const [visitRows, sent, inbox, offered, checks, filmed] = await Promise.all([
+  const [visitRows, sent, inbox, offered, checks, filmed, followed] = await Promise.all([
     visits.list({ in: { person_id: ids } }),
     messages.list({ eq: { from_id: user.id } }),
     notices.list({ eq: { user_id: user.id } }),
     offers.list({ eq: { user_id: user.id } }).catch(ignoreMissingApp),
     vetting.get(user.id).catch(ignoreMissingApp),
     cameras.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
+    followUps.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
   ]);
-  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], invited };
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], followUps: followed ?? [], invited };
 }
 
 /** Deletes a person's app account, with everyone they added, those visits, messages and photos. */
@@ -513,10 +553,12 @@ export async function eraseAppData(email: string): Promise<boolean> {
     await notifyOffice({ title: "Delete these recordings too", body: `Someone’s details were erased. Please delete their recordings in your camera system: ${filmed.map((c) => `${c.camera}, ${friendlyTime(c.spans[0].on)}`).join("; ")}.`, url: "/connect/cameras", icon: "camera", email: "yes" });
   }
   await deletePhotos([user.photo, checks?.details.id_photo, ...own.map((p) => p.photo), ...their.flatMap((v) => v.update?.photos ?? [])]);
+  // A visitor's own calls for help belong to no client, so nothing else would clear them.
+  for (const f of (await followUps.list({ eq: { staff_id: user.id, person_id: null } }).catch(ignoreMissingApp)) ?? []) await followUps.remove({ eq: { id: f.id } });
   if (!sb()) {
     // Supabase clears the linked rows by itself; the local file needs telling.
     for (const p of own) {
-      for (const t of [visits, series, messages, family, reads, cameras] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
+      for (const t of [visits, series, messages, family, reads, cameras, followUps] as const) await (t as typeof visits).remove({ eq: { person_id: p.id } });
     }
     await people.remove({ eq: { owner_id: user.id } });
     await vetting.remove({ eq: { id: user.id } });
@@ -528,7 +570,7 @@ export async function eraseAppData(email: string): Promise<boolean> {
 }
 
 export async function exportAppData(): Promise<Record<string, unknown[]>> {
-  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting, app_cameras: cameras };
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps };
   const out: Record<string, unknown[]> = {};
   const client = sb();
   for (const [name, t] of Object.entries(all)) {

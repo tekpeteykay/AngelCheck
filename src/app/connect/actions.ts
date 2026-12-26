@@ -15,6 +15,7 @@ import { blankPerson, bringFromWebsite, fillPaid, fillSeries, findPlace, followe
 import { extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, type Unpaid, type VisitStatus } from "@/lib/app/words";
 import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
 import { isCleared } from "@/lib/app/vetting";
+import { followUp, settle } from "@/lib/app/followups";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
 import { checkVisitPostcode, fullPostcode } from "@/lib/coverage";
@@ -663,6 +664,7 @@ const step = (v: Visit, to: VisitStatus) => ({ status: to, times: { ...v.times, 
 async function stopVisit(v: Visit, by: AppUser, reason: string, tell = true, forOffice = ""): Promise<boolean> {
   const done = await visits.update(v.id, { ...step(v, "cancelled"), cancel_reason: reason }, { in: { status: ["requested", "confirmed"] } });
   if (!done) return false;
+  await settle(v.id, by.name, "Cancelled the visit");
   const person = (await people.get(v.person_id))!;
   const name = firstName(person.name);
   const when = (t: T) => friendlyTime(v.starts_at, t);
@@ -715,6 +717,7 @@ export async function moveVisit(id: string, date: string, time: string): Promise
   const keep = me.role === "office" && !!v.staff_id && (await isCleared(v.staff_id)) && (await isCleared(v.staff_id, date));
   const moved = await visits.update(id, { starts_at, status: keep ? "confirmed" : "requested", want_staff_id: v.staff_id ?? v.want_staff_id, staff_id: keep ? v.staff_id : null, reminded_at: null }, { in: { status: ["requested", "confirmed"] } });
   if (!moved) return no("This visit has already started, so it can’t be moved.");
+  await settle(id, me.name, `Moved the visit to ${friendlyTime(starts_at)}`);
   const person = c.access.person;
   const name = firstName(person.name);
   const words = (t: T) => t("Was {before}. Now {after}.", { before: friendlyTime(v.starts_at, t), after: friendlyTime(starts_at, t) });
@@ -768,6 +771,7 @@ export async function arrive(id: string, here: { lat: number; lng: number; accur
     place = { near: metres < 400 + Math.min(300, Math.max(0, here.accuracy)), metres };
   }
   if (!(await visits.update(id, { ...step(c.v, "arrived"), place }, { in: { status: ["confirmed", "on_way"] } }))) return no("This visit has already moved on.");
+  await settle(id, c.me.name, "Arrived", ["late"]);
   await notify(await followers(c.person), (t) => ({ title: t("{name} is with {person}", { name: firstName(c.me.name), person: firstName(c.person.name) }), body: t("The visit has started. You can follow along in the app."), url: visitUrl(c.v), icon: "door", tag: c.v.id }));
   if (place && !place.near) await notifyOffice({ title: "Arrival looks far away", body: `${c.me.name} checked in ${(place.metres / 1000).toFixed(1)} km from ${c.person.name}’s postcode.`, url: visitUrl(c.v), icon: "alert" });
   refresh();
@@ -804,6 +808,8 @@ export async function finishVisit(id: string, u: { mood: string; note: string; p
   const check = (await appSettings()).checkUpdates || concern;
   const saved = await visits.update(id, { ...step(c.v, "finished"), update: { mood: u.mood, note, photos, private_note, concern }, update_ok_at: check ? null : now() }, { eq: { status: "arrived" } });
   if (!saved) return no("This visit has already been finished.");
+  await settle(id, c.me.name, "Finished the visit");
+  if (concern) await followUp("concern", c.v, c.me, private_note);
   await cameraIsOff(id, c.me);
   const who = firstName(c.person.name);
   await notify(await followers(c.person), (t) =>
@@ -822,6 +828,8 @@ export async function noAnswer(id: string, note: string): Promise<Result> {
   if (!c) return no("This isn’t one of your visits.");
   const text = cleanMultiline(note, 600);
   if (!(await visits.update(id, { ...step(c.v, "no_answer"), update: { mood: "", note: "", photos: [], private_note: text, concern: true } }, { in: { status: ["confirmed", "on_way", "arrived"] } }))) return no("This visit has already moved on.");
+  await settle(id, c.me.name, "Reported no answer at the door");
+  await followUp("no_answer", c.v, c.me, text);
   await cameraIsOff(id, c.me);
   await notifyOffice({ title: `No answer at ${c.person.name}’s door`, body: `${c.me.name} couldn’t reach them. Please act on this now.${text ? ` “${text}”` : ""}`, url: visitUrl(c.v), icon: "alert", email: "yes" });
   await notify(await followers(c.person), (t) => ({ title: t("No answer at {name}’s door yet", { name: firstName(c.person.name) }), body: t("Our team is looking into it and will be in touch with you."), url: visitUrl(c.v), icon: "door", email: "yes", tag: c.v.id }));
@@ -833,7 +841,8 @@ export async function needHelp(id: string | null, note: string): Promise<Result>
   const me = await requireUser("staff");
   const c = id ? await myVisit(id) : null;
   if (await rateLimited(me.id, 10, 60 * 60_000, "app-help")) return no("The office has your messages. In danger? Call 999.");
-  await notifyOffice({ title: `${me.name} needs help now`, body: `${c ? `At ${c.person.name}’s, ${c.person.address_line}, ${c.person.postcode}. ` : ""}${me.phone ? `Call ${me.phone}. ` : ""}${cleanMultiline(note, 300)}`, url: c ? visitUrl(c.v) : `/connect/visitors/${me.id}`, icon: "alert", email: "yes" });
+  await followUp("help", c?.v ?? null, me, cleanMultiline(note, 300));
+  await notifyOffice({ title: `${me.name} needs help now`, body: `${c ? `At ${c.person.name}’s, ${c.person.address_line}, ${c.person.postcode}. ` : ""}${me.phone ? `Call ${me.phone}. ` : ""}${cleanMultiline(note, 300)}`, url: c ? visitUrl(c.v) : "/connect/follow-ups", icon: "alert", email: "yes" });
   return { ok: true, message: say("The office has been told. Keep your phone close.") };
 }
 
@@ -903,7 +912,10 @@ export async function approveUpdate(id: string, mood: string, note: string): Pro
   if (!found?.visit.update || found.visit.status !== "finished") return refuse("There’s no update to share.");
   const text = cleanMultiline(note, 1500);
   if (text.length < 10 || !moods.some((m) => m.id === mood)) return refuse("Please keep a sentence or two for the family.");
-  const first = await visits.update(id, { update: { ...found.visit.update, mood, note: text }, update_ok_at: now() }, { eq: { update_ok_at: null } });
+  const was = found.visit.update;
+  // Changing the visitor's words keeps what they first wrote, for the office.
+  const changed = was.mood !== mood || was.note !== text ? { original: { mood: was.mood, note: was.note }, edited: { by: me.name, at: now() } } : {};
+  const first = await visits.update(id, { update: { ...was, mood, note: text, ...changed }, update_ok_at: now() }, { eq: { update_ok_at: null } });
   if (!first) return refuse("This update has already been shared.");
   const who = firstName(found.access.person.name);
   await notify(await followers(found.access.person), (t) => ({ title: t("{name}’s visit update is ready", { name: who }), body: t("See how the visit went."), url: visitUrl(found.visit), icon: "heartCheck", email: "quiet" }));
