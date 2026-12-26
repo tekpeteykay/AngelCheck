@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { archivePerson, pauseSeries, setPhoto, startSeries } from "../../../actions";
+import { pauseSeries, setPhoto, startSeries } from "../../../actions";
 import { AppIcon } from "@/components/app/AppIcon";
 import { PayButton } from "@/components/app/ClientVisit";
 import { ActionButton, PhotoButton } from "@/components/app/client";
 import { EditPerson, Sharing } from "@/components/app/FamilyParts";
 import { Avatar, Fact, Heading, Top, VisitRow } from "@/components/app/kit";
+import { RemoveButton } from "@/components/app/RemovePerson";
 import { LiquidButton } from "@/components/LiquidButton";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { family, series, users } from "@/lib/app/store";
@@ -114,7 +115,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
         ) : null}
 
         {mine ? <Sharing personId={id} first={first} list={shared} /> : null}
-        {edit ? <ActionButton tone="line" className="w-full !text-danger" run={archivePerson.bind(null, id)} sure={{ title: t("Remove {name}?", { name: first }), text: t("{name} will no longer show in the app. You can add them again later.", { name: first }), yes: t("Remove {name}", { name: first }) }}>{t("Remove {name}", { name: first })}</ActionButton> : null}
+        {edit ? <RemoveButton person={{ id, first }} /> : null}
       </div>
     </main>
   );

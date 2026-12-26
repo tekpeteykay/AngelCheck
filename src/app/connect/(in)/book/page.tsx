@@ -18,7 +18,7 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
   const me = await requireUser("client", "office");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const list = (await peopleFor(me)).filter((a) => a.canBook).map((a) => a.person);
+  const list = (await peopleFor(me)).filter((a) => a.canBook);
   if (!list.length && me.role === "client") redirect("/connect/family/new?next=book");
   const [plans, founded, mine, met, filming, unpaid] = await Promise.all([getPlans(), countFoundingCustomers(), me.role === "client" ? plansOf(me) : [], me.role === "client" ? visitorsOf(me) : [], cameraSettings(), me.role === "client" ? unpaidTokens(me) : []]);
   const left = one("unpaid") && /^\/connect\/[\w/-]*$/.test(one("back")) ? { token: one("unpaid"), back: one("back") } : null;
@@ -48,7 +48,7 @@ export default async function Book({ searchParams }: PageProps<"/connect/book">)
       draft={`app-book:${me.id}`}
       office={me.role === "office"}
       camera={filming.on}
-      people={list.map((p) => ({ ...mini(p), me: me.role === "client" && p.relationship === "Me" && p.owner_id === me.id, address: [p.address_line, p.town, p.postcode].filter(Boolean).join(", "), town: p.town, cover: checkVisitPostcode(p.postcode, areas).status }))}
+      people={list.map(({ person: p, mine: added }) => ({ ...mini(p), mine: added || me.role === "office", me: me.role === "client" && p.relationship === "Me" && p.owner_id === me.id, address: [p.address_line, p.town, p.postcode].filter(Boolean).join(", "), town: p.town, cover: checkVisitPostcode(p.postcode, areas).status }))}
       offers={offers}
       plans={mine.filter((p) => p.status === "paid" && p.left > 0).map((p) => ({ token: p.token, name: t(p.name), minutes: p.minutes, left: p.left, total: p.total }))}
       visitors={met.filter((u) => u.active).slice(0, 6).map(mini)}
