@@ -1222,5 +1222,10 @@
  "My last visit ran over": "Ma visite précédente a duré plus longtemps",
  "Bus or train delay": "Retard de bus ou de train",
  "Car trouble": "Problème de voiture",
- "I can’t find the address": "Je ne trouve pas l’adresse"
+ "I can’t find the address": "Je ne trouve pas l’adresse",
+ "Our visitor couldn’t come": "Notre visiteur n’a pas pu venir",
+ "Call the office": "Appeler le bureau",
+ "Please finish your visit with {name}": "Merci de terminer votre visite avec {name}",
+ "This visit’s day has passed. The office will close it. If you did go, please send them a message.": "Le jour de cette visite est passé. Le bureau va la clôturer. Si vous y êtes allé(e), envoyez-leur un message.",
+ "Works without internet, as long as you can make calls.": "Fonctionne sans internet, tant que vous pouvez passer des appels."
 }

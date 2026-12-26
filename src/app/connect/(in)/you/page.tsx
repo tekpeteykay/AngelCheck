@@ -5,12 +5,13 @@ import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
 import { GuideRow } from "@/components/app/Guide";
 import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
 import { ThemeRow } from "@/components/app/Theme";
-import { CheckSwitch, EditMe, EmailSwitch, InstallRow } from "@/components/app/YouParts";
+import { CheckSwitch, EditMe, EmailSwitch, InstallRow, OfficePhones } from "@/components/app/YouParts";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
 import { appKeys, appSettings, cameraSettings } from "@/lib/app/store";
 import { friendlyDay } from "@/lib/app/time";
 import { plansOf } from "@/lib/app/visits";
 import { say } from "@/lib/i18n/translate";
+import { smsConfigured } from "@/lib/sms";
 import { LookButton } from "@/components/app/org/OfficeOrg";
 import { LanguageRow } from "@/components/app/Language";
 
@@ -60,6 +61,7 @@ export default async function You() {
             {me.role !== "office" ? <LanguageRow /> : null}
             <ThemeRow />
             <InstallRow />
+            {me.role === "office" ? <OfficePhones office={settings.officePhone} alerts={settings.alertPhones} texts={smsConfigured()} /> : null}
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
             {me.role === "office" ? <LinkRow href="/connect/cameras" icon="camera" title="Body cameras" sub={filming.on ? "Switched on" : "Switched off"} /> : null}
             {me.role === "office" && filming.demo ? <LinkRow href="/connect/cameras/demo" icon="play" title="Body camera demo" sub="Made-up people, nothing is saved" /> : null}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { openVisitsFor } from "@/lib/app/offers";
-import { appKeys, type AppUser, type Vetting } from "@/lib/app/store";
+import { appKeys, appSettings, visits, type AppUser, type Vetting } from "@/lib/app/store";
 import { addDays, clock, dayKey, friendlyDay, ukTime } from "@/lib/app/time";
 import { staffStats, viewVisits, visitsFor } from "@/lib/app/visits";
 import { clearedOn, vetState, vettingOf } from "@/lib/app/vetting";
@@ -52,8 +52,9 @@ export async function StaffHome({ me }: { me: AppUser }) {
   const v = await vettingOf(me.id);
   if (!clearedOn(v)) return <BeingChecked me={me} v={v} publicKey={(await appKeys()).vapidPublic} />;
   const today = dayKey();
-  const [rows, stats, keys, open] = await Promise.all([visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys(), openVisitsFor(me)]);
+  const [settings, unfinished, rows, stats, keys, open] = await Promise.all([appSettings(), visits.list({ eq: { staff_id: me.id, status: "arrived" }, lt: { starts_at: ukTime(today, "00:00").toISOString() }, order: ["starts_at", "asc"] }), visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys(), openVisitsFor(me)]);
   const all = (await viewVisits(rows, me)).filter((v) => v.status !== "cancelled");
+  const forgotten = await viewVisits(unfinished, me);
   const now = all.filter((v) => dayKey(v.starts_at) === today);
   const later = all.filter((v) => dayKey(v.starts_at) > today);
   const free = (open ?? []).filter((v) => !v.offered && !v.clash);
@@ -64,6 +65,13 @@ export async function StaffHome({ me }: { me: AppUser }) {
       <Live every={60} />
       <HomeTop me={me} line={left ? (left === 1 ? t("One visit to go today") : t("{n} visits to go today", { n: left })) : now.length ? t("All done for today") : t("No visits today")} />
       <div className="cx-in space-y-7">
+        {forgotten.map((v) => (
+          <Link key={v.id} href={`/connect/visits/${v.id}`} className="tap flex items-center gap-3.5 rounded-[1.6rem] bg-warn p-4 text-warn-fg">
+            <AppIcon name="clock" size={26} className="shrink-0" />
+            <span className="min-w-0 flex-1"><span className="block font-display text-[16.5px] font-semibold">{t("Please finish your visit with {name}", { name: v.person.first })}</span><span className="block text-[14.5px]">{t("{day}, {time}", { day: friendlyDay(v.starts_at, t), time: clock(v.starts_at) })}</span></span>
+            <AppIcon name="chevronRight" size={20} className="icon-directional" />
+          </Link>
+        ))}
         {next ? (
           <div className="glow">
             <Glow src={next.cover} />
@@ -97,7 +105,7 @@ export async function StaffHome({ me }: { me: AppUser }) {
           <p className="mb-4 mt-0.5 text-[15px] text-white/75">{t("Thank you for being there.")}</p>
           <RatingPill rating={stats.rating} count={stats.ratings} />
         </section>
-        <HelpButton visitId={null} />
+        <HelpButton visitId={null} office={settings.officePhone} />
       </div>
     </main>
   );

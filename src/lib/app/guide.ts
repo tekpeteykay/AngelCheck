@@ -145,6 +145,7 @@ export const guides: Record<string, Tip[]> = {
   "office:visit": [
     { at: "take", title: "Deal with it", text: "Tap this so the team knows you’re on it. Then call, and add a note of what you did." },
     { at: "done", title: "When it’s sorted", text: "Tap here to say what was done. It stays on record." },
+    { at: "close", title: "Never finished", text: "Tap Close this visit to say what happened, so it doesn’t stay open." },
     { at: "offers", title: "They can do this visit", text: "Approve one, and we’ll tell the family who’s coming." },
     { at: "assign", title: "Choose who goes", text: "Tap here to pick a visitor yourself.", go: true },
     { at: "update", title: "Share the update", text: "Change any words that need it, then tap here. The family sees it straight away." },

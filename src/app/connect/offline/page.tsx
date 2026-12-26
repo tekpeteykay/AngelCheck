@@ -10,6 +10,7 @@ const words = {
   title: say("You’re offline"),
   text: say("Check your signal or Wi-Fi, then try again. Your visits carry on as planned."),
   again: say("Try again"),
+  office: say("Call the office"),
 };
 
 /** One copy of this page is kept on the phone, so it carries every language and picks the right one there. */
@@ -24,7 +25,9 @@ async function pickLanguage() {
 var chosen=(document.cookie.match(/(?:^|; )${LANG_COOKIE}=(\\w+)/)||[])[1];
 var code=[chosen].concat(navigator.languages||[navigator.language]).map(function(l){return String(l||"").slice(0,2).toLowerCase()}).filter(function(l){return all[l]})[0]||"en";
 document.documentElement.lang=all[code].lang;document.documentElement.dir=code==="ar"?"rtl":"ltr";
-["title","text","again"].forEach(function(id){document.getElementById("offline-"+id).textContent=all[code][id]})})()`;
+["title","text","again","office"].forEach(function(id){document.getElementById("offline-"+id).textContent=all[code][id]});
+// Only a visitor's phone has the number (HelpButton in StaffVisit.tsx).
+try{var tel=localStorage.getItem("ac-office-phone"),a=document.getElementById("offline-office");if(/^\\+[\\d ]{6,20}$/.test(tel||"")){a.href="tel:"+tel.replace(/ /g,"");a.style.display="inline-block"}}catch(e){}})()`;
 }
 
 // Kept on the phone and shown when there is no signal, so it can't rely on any other file.
@@ -40,6 +43,9 @@ export default async function Offline() {
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a id="offline-again" suppressHydrationWarning href="/connect" style={{ marginTop: 28, background: "#b5e618", color: "#081540", borderRadius: 999, padding: "15px 30px", fontWeight: 600, textDecoration: "none", fontSize: 16 }}>
         {words.again}
+      </a>
+      <a id="offline-office" suppressHydrationWarning href="tel:" style={{ display: "none", marginTop: 14, border: "2px solid rgba(255,255,255,.6)", color: "#fff", borderRadius: 999, padding: "13px 28px", fontWeight: 600, textDecoration: "none", fontSize: 16 }}>
+        {words.office}
       </a>
       <script dangerouslySetInnerHTML={{ __html: script }} />
     </main>

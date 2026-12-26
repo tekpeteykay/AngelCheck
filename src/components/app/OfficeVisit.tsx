@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { approveUpdate, assign } from "@/app/connect/actions";
+import { approveUpdate, assign, closeVisit } from "@/app/connect/actions";
 import type { Choice } from "@/lib/app/offers";
 import { moodLabel, moods } from "@/lib/app/words";
 import { cx } from "../ui";
@@ -62,6 +62,34 @@ export function AssignVisitor({ id, choices, current, asked }: { id: string; cho
         {choices.length ? <div className="mt-5"><MainButton variant="navy" icon="tick" busy={busy} disabled={!pick || pick === current} onClick={() => act(() => assign(id, pick), () => setOpen(false))}>Confirm and tell everyone</MainButton></div> : null}
       </Sheet>
     </>
+  );
+}
+
+/** For a visit that should be over, but that the visitor never finished. */
+export function CloseVisit({ id, arrived }: { id: string; arrived: boolean }) {
+  const { busy, act } = useAct();
+  const [open, setOpen] = useState(false);
+  const [how, setHow] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const options = [{ value: "went", label: "It went ahead" }, { value: "no_answer", label: "Nobody answered the door" }, ...(arrived ? [] : [{ value: "nobody", label: "Nobody went" }])];
+  const next = {
+    went: "It will show as finished. The family won’t get an update, but the visitor can still add a note.",
+    no_answer: "We’ll tell the family, and start a follow-up so someone checks they’re okay.",
+    nobody: "It will show as cancelled, and we’ll tell the family.",
+  }[how[0]];
+  return (
+    <section data-guide="close" className="rounded-[2rem] bg-warn p-5 text-warn-fg">
+      <h2 className="text-[19px] font-semibold">This visit is still open</h2>
+      <p className="mb-4 mt-1 text-[15px] leading-snug">It should be over by now, but the visitor hasn’t finished it. {arrived ? "They can still do that themselves, and tell the family how it went." : "Check what happened, then close it."}</p>
+      <Btn className="w-full" onClick={() => setOpen(true)}>Close this visit</Btn>
+      <Sheet open={open} close={() => setOpen(false)} title="What happened?">
+        <Chips options={options} value={how} onChange={setHow} />
+        {next ? <p className="mt-4 px-1 text-[15px] leading-snug text-fg/75">{next}</p> : null}
+        <textarea aria-label="How do you know?" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="How do you know? For example: called the visitor, who forgot to tap Finish." className="field mt-4 !min-h-28" />
+        <p className="mt-2 px-1 text-[14px] text-fg/65">Only the office sees this. It stays on record.</p>
+        <div className="mt-5"><MainButton variant="navy" icon="tick" busy={busy} disabled={!how.length} onClick={() => act(() => closeVisit(id, how[0] as "went", text), () => setOpen(false))}>Close the visit</MainButton></div>
+      </Sheet>
+    </section>
   );
 }
 

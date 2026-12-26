@@ -6,7 +6,8 @@ import { sendAppEmail, sendAppTeamEmail } from "../email";
 import type { T } from "../i18n/translate";
 import { siteUrl } from "../stripe";
 import { langOf, tFor } from "./language";
-import { appKeys, newId, notices, now, pushes, users, type AppUser } from "./store";
+import { sendSms } from "../sms";
+import { appKeys, appSettings, newId, notices, now, pushes, users, type AppUser } from "./store";
 
 /**
  * Tells people about something: always in the app's notification list, as a pop-up on their phone if they
@@ -92,8 +93,9 @@ export async function push(userId: string, note: Note): Promise<number> {
 const canWait = (startsAt?: string) => !!process.env.CRON_SECRET && (!startsAt || Date.parse(startsAt) > Date.now() + 2 * 86400_000);
 
 /** Tells the office. Emails go once to the team addresses set in the website admin, not to each login. */
-export async function notifyOffice(note: Omit<Note, "email"> & { email?: "yes" | "no" | "daily"; /** The visit it is about, so news of one in the next two days isn't held back. */ visitAt?: string }) {
+export async function notifyOffice(note: Omit<Note, "email"> & { email?: "yes" | "no" | "daily"; /** The visit it is about, so news of one in the next two days isn't held back. */ visitAt?: string; /** Urgent, so it also goes as a text message to the numbers under You. */ sms?: boolean }) {
   const office = await users.list({ eq: { role: "office", active: true } });
   await notify(office.map((u) => u.id), () => ({ ...note, email: "no" }));
+  if (note.sms) after(async () => sendSms((await appSettings().catch(() => null))?.alertPhones ?? [], `AngelCheck: ${note.title}. ${siteUrl()}${note.url}`));
   if (note.email === "yes" || (note.email === "daily" && !canWait(note.visitAt))) after(() => sendAppTeamEmail({ title: note.title, text: note.body, url: `${siteUrl()}${note.url}` }));
 }

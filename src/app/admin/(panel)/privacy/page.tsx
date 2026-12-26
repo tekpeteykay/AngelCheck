@@ -1,16 +1,19 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import { getContent } from "@/lib/cms";
-import { findPersonData, listActivity, storageMode } from "@/lib/db";
+import { inApp } from "@/lib/app/team";
+import { findPersonData, ignoreMissingApp, listActivity, storageMode } from "@/lib/db";
 import { erasePersonAction, runCleanupNow } from "../../actions";
 import { Notice, PageTitle, btn, btnGhost, btnLime, btnNavy, card, param } from "../../_components/bits";
 
 export const dynamic = "force-dynamic";
 
+const roles = { client: "a client", staff: "a visitor", office: "in the office", org: "at an organisation" };
+
 export default async function Privacy({ searchParams }: PageProps<"/admin/privacy">) {
   await requireAdmin("owner");
   const sp = await searchParams;
   const email = (param(sp.email) ?? "").trim().toLowerCase();
-  const [found, activity, content] = await Promise.all([email ? findPersonData(email) : null, listActivity({ limit: 40 }), getContent()]);
+  const [found, app, activity, content] = await Promise.all([email ? findPersonData(email) : null, email ? inApp(email).catch(ignoreMissingApp) : null, listActivity({ limit: 40 }), getContent()]);
   const months = Number(content.settings.privacy.retentionMonths) || 0;
 
   return (
@@ -32,6 +35,11 @@ export default async function Privacy({ searchParams }: PageProps<"/admin/privac
             <p className="text-[14.5px] text-navy-900">
               <strong>{found.enquiries.length}</strong> requests and <strong>{found.payments.length}</strong> payment records for <strong>{email}</strong>.
             </p>
+            {app ? (
+              <p className="text-[14.5px] text-navy-900">
+                {app.role ? <><strong>In the app:</strong> {app.name || "no name yet"}, {roles[app.role]}. {app.role === "client" ? `They added ${app.people} ${app.people === 1 ? "person" : "people"}, with ${app.visits} ${app.visits === 1 ? "visit" : "visits"}.` : ""}</> : <><strong>In the app:</strong> invited to follow someone’s visits, but hasn’t signed in.</>}
+              </p>
+            ) : null}
             {found.enquiries.length ? (
               <ul className="space-y-1 text-[13.5px] text-navy-900/75">
                 {found.enquiries.map((e) => (
@@ -39,16 +47,22 @@ export default async function Privacy({ searchParams }: PageProps<"/admin/privac
                 ))}
               </ul>
             ) : null}
-            {found.enquiries.length || found.payments.length ? (
+            {app?.stop ? <p className="border-t border-navy-900/8 pt-4 text-[14.5px] font-semibold text-[#9b1c1f]">You can’t erase them yet. {app.stop}</p> : null}
+            {found.enquiries.length || found.payments.length || app ? (
               <div className="flex flex-wrap items-start gap-3 border-t border-navy-900/8 pt-4">
                 <a href={`/api/admin/person?email=${encodeURIComponent(email)}`} className={btnGhost}>Download their data (JSON)</a>
-                <form action={erasePersonAction} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#fde3e3]/60 p-3">
+                {app?.stop ? null : <form action={erasePersonAction} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#fde3e3]/60 p-3">
                   <input type="hidden" name="email" value={email} />
                   <label className="flex items-center gap-2 text-[13.5px] text-[#9b1c1f]">
-                    <input type="checkbox" name="confirm" className="h-4 w-4" /> Erase this person. Requests are deleted for good; payment records keep only the amounts.
+                    <input type="checkbox" name="confirm" className="h-4 w-4" /> Erase this person. Requests are deleted for good; payment records keep only the amounts.{app ? " Their app account goes too, with the people they added, visits, photos and messages." : ""}
                   </label>
+                  {app?.worries ? (
+                    <label className="flex w-full items-start gap-2 text-[13.5px] text-[#9b1c1f]">
+                      <input type="checkbox" name="worries" className="mt-0.5 h-4 w-4 shrink-0" /> <span>Also delete the {app.worries === 1 ? "worry" : `${app.worries} worries`} on record about people they added. Leave this empty to keep {app.worries === 1 ? "it" : "them"}, with only the person’s name and what was done.</span>
+                    </label>
+                  ) : null}
                   <button className={`${btn} bg-[#b3262b] text-white hover:bg-[#9b1c1f]`}>Erase</button>
-                </form>
+                </form>}
               </div>
             ) : null}
             <p className="text-[12.5px] text-navy-900/65">Also delete them in Stripe (Customers), HubSpot and your email inbox if they appear there.</p>

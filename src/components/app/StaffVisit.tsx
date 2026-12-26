@@ -24,7 +24,7 @@ const where = () =>
     );
   });
 
-export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolean; phone: string | null; cameraOn: boolean }) {
+export function StaffVisit({ v, today, cameraOn, office }: { v: VisitView; today: boolean; cameraOn: boolean; office: string }) {
   const t = useT();
   const { busy, act } = useAct();
   const [sheet, setSheet] = useState<"" | "off" | "none">("");
@@ -33,7 +33,9 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
   const [finishing, setFinishing] = useState(false);
   if (v.status === "finished" || v.status === "cancelled" || v.status === "requested") return null;
   if (v.status === "no_answer") return <p className="glass rounded-[1.7rem] p-5 text-[16px] leading-relaxed text-fg">{t("You told us there was no answer. The office is dealing with it. Please keep your phone close.")}</p>;
-  if (!today) return v.status === "confirmed" ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-fg">{dayKey(v.starts_at) === addDays(dayKey(), 1) ? t("This visit is tomorrow. The buttons will show on the day.") : t("This visit is on {day}. The buttons will show on the day.", { day: shortDay(v.starts_at, t) })}</p> : null;
+  // Someone who forgot to finish can still do it on a later day.
+  if (!today && v.status !== "arrived" && dayKey(v.starts_at) < dayKey()) return <p className="glass rounded-[1.7rem] p-5 text-[16px] leading-relaxed text-fg">{t("This visit’s day has passed. The office will close it. If you did go, please send them a message.")}</p>;
+  if (!today && v.status !== "arrived") return v.status === "confirmed" ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-fg">{dayKey(v.starts_at) === addDays(dayKey(), 1) ? t("This visit is tomorrow. The buttons will show on the day.") : t("This visit is on {day}. The buttons will show on the day.", { day: shortDay(v.starts_at, t) })}</p> : null;
 
   return (
     <>
@@ -68,7 +70,7 @@ export function StaffVisit({ v, today, cameraOn }: { v: VisitView; today: boolea
       {v.status === "confirmed" || v.status === "on_way" ? <RunningLate v={v} /> : null}
       <div className="grid grid-cols-2 gap-2.5">
         <Btn data-guide="none" tone="line" onClick={() => setSheet("none")}>{t("No answer")}</Btn>
-        <HelpButton visitId={v.id} />
+        <HelpButton visitId={v.id} office={office} />
       </div>
 
       <Sheet open={sheet === "off"} close={() => setSheet("")} title={t("How long will it take?")}>
@@ -223,17 +225,24 @@ function Finish({ v, cameraOn, open, close }: { v: VisitView; cameraOn: boolean;
   );
 }
 
-export function HelpButton({ visitId }: { visitId: string | null }) {
+/** Where the office's number is kept on this phone, for the page that shows when there is no signal. */
+const OFFICE = "ac-office-phone";
+
+export function HelpButton({ visitId, office }: { visitId: string | null; office: string }) {
   const t = useT();
   const { busy, act } = useAct();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  useEffect(() => {
+    try { if (office) localStorage.setItem(OFFICE, office); else localStorage.removeItem(OFFICE); } catch { /* the button here still works */ }
+  }, [office]);
   return (
     <>
       <Btn data-guide="help" tone="line" className="w-full !text-danger" icon="alert" onClick={() => setOpen(true)}>{t("I need help")}</Btn>
       <Sheet open={open} close={() => setOpen(false)} title={t("We’re here")}>
         <a href="tel:999" className="btn btn-red w-full"><AppIcon name="phone" size={20} /> {t("Call 999")}</a>
         <p className="mb-5 mt-2.5 text-center text-[14.5px] text-fg/70">{t("If anyone is in danger or badly hurt, do this first.")}</p>
+        {office ? <><a href={`tel:${office}`} className="btn btn-navy w-full"><AppIcon name="phone" size={20} /> {t("Call the office")}</a><p className="mb-5 mt-2.5 text-center text-[14.5px] text-fg/70">{t("Works without internet, as long as you can make calls.")}</p></> : null}
         <textarea aria-label={t("What’s happening?")} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("What’s happening? (optional)")} className="field" />
         <Btn className="mt-3 w-full" busy={busy} onClick={() => act(() => needHelp(visitId, note), () => setOpen(false))}>{t("Alert the office")}</Btn>
       </Sheet>

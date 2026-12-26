@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveMe, savePrefs, setCheckUpdates } from "@/app/connect/actions";
+import { saveMe, saveOfficePhones, savePrefs, setCheckUpdates } from "@/app/connect/actions";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { ActForm, Btn, Field, Sheet, Switch, useAct } from "./client";
 import { StepsFor } from "./Install";
@@ -40,6 +40,28 @@ export function EmailSwitch({ on }: { on: boolean }) {
   return <SwitchRow icon="mail" title={t("Email updates")} sub={t("Confirmed, changed and finished visits")} on={on} change={(v) => savePrefs({ email: v })} />;
 }
 export const CheckSwitch = ({ on }: { on: boolean }) => <SwitchRow icon="shieldLeaf" title="Check updates first" sub="The office reads each visit update before the family sees it" on={on} change={setCheckUpdates} />;
+
+/** Office: the number visitors can call, and the phones that get urgent alerts by text. `texts` is false until text messages are set up. */
+export function OfficePhones({ office, alerts, texts }: { office: string; alerts: string[]; texts: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="leaf flex min-h-16 items-center gap-3.5 p-3">
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="phone" size={21} /></span>
+      <span className="min-w-0 flex-1"><span className="block font-display text-[16px] font-semibold text-fg">Office phone and text alerts</span><span className={`block text-[14px] leading-snug ${office ? "text-fg/65" : "font-semibold text-bad"}`}>{office ? `Visitors can call ${office}` : "Add a number, so visitors can call you"}</span></span>
+      <Btn sm onClick={() => setOpen(true)}>{office ? "Change" : "Add"}</Btn>
+      <Sheet open={open} close={() => setOpen(false)} title="Office phone and text alerts">
+        <ActForm action={saveOfficePhones} submit="Save" onDone={() => setOpen(false)}>
+          <div className="space-y-5">
+            <PhoneBox name="office" label="Office phone" value={office} hint="Behind the “Call the office” button that visitors see when they need help." />
+            <PhoneBox name="alert1" label="Text urgent alerts to" value={alerts[0] ?? ""} hint="Calls for help, worries, no answer, late visits, and visits with nobody going." />
+            <PhoneBox name="alert2" label="And to (optional)" value={alerts[1] ?? ""} />
+            {texts ? null : <p className="rounded-2xl bg-warn p-3.5 text-[15px] leading-snug text-warn-fg">Text messages aren’t switched on yet, so these numbers won’t get any. Alerts still come by pop-up and email.</p>}
+          </div>
+        </ActForm>
+      </Sheet>
+    </div>
+  );
+}
 
 export function InstallRow() {
   const t = useT();

@@ -1,13 +1,13 @@
 import "server-only";
-import { getAdminUserByEmail } from "../db";
+import { getAdminUserByEmail, ignoreMissingApp } from "../db";
 import { sendTeamInvite } from "../email";
 import { siteUrl } from "../stripe";
 import { EMAIL_RE } from "../validation";
 import { blankUser, joinToken } from "./auth";
-import { newId, notices, now, people, pushes, users, visits, type AppUser, type Profile } from "./store";
+import { family, followUps, newId, notices, now, people, pushes, users, visits, type AppUser, type Profile } from "./store";
 import { changeVetting, vettingOf } from "./vetting";
 import { langOf, tFor } from "./language";
-import { firstName } from "./words";
+import { firstName, openStatuses } from "./words";
 
 /**
  * The people who work for AngelCheck: visitors, and office people who run visits in the app.
@@ -65,6 +65,19 @@ export async function stillBusy(u: AppUser): Promise<string | null> {
   if (u.role !== "staff") return null;
   const ahead = await visits.list({ eq: { staff_id: u.id }, in: { status: ["confirmed", "on_way", "arrived"] } });
   return ahead.length ? `${firstName(u.name)} still has ${ahead.length} ${ahead.length === 1 ? "visit" : "visits"}. Please give those to someone else first.` : null;
+}
+
+/** What the website admin shows about someone's app account before erasing it, or null if the app doesn't know them. */
+export type InApp = { name: string; role: AppUser["role"] | null; people: number; visits: number; invited: number; worries: number; /** Why they can't be erased yet. */ stop: string | null };
+export async function inApp(rawEmail: string): Promise<InApp | null> {
+  const email = rawEmail.trim().toLowerCase();
+  const [user, shared] = await Promise.all([users.first({ eq: { email } }), family.list({ eq: { email } })]);
+  if (!user) return shared.length ? { name: "", role: null, people: 0, visits: 0, invited: shared.length, worries: 0, stop: null } : null;
+  const own = (await people.list({ eq: { owner_id: user.id } })).map((p) => p.id);
+  const [all, worried] = await Promise.all([visits.list({ in: { person_id: own } }), followUps.list({ in: { person_id: own, kind: ["concern", "no_answer", "help"] } }).catch(ignoreMissingApp)]);
+  const ahead = all.filter((v) => openStatuses.includes(v.status) && (v.status === "arrived" || v.status === "on_way" || Date.parse(v.starts_at) > Date.now())).length;
+  const stop = (await stillBusy(user)) ?? (ahead ? `They still have ${ahead} ${ahead === 1 ? "visit" : "visits"} booked. Please cancel ${ahead === 1 ? "it" : "them"} in the app first, so nobody turns up.` : null);
+  return { name: user.name, role: user.role, people: own.length, visits: all.length, invited: shared.length, worries: worried?.length ?? 0, stop };
 }
 
 /** Switching off signs them out everywhere straight away. */

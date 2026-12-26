@@ -202,7 +202,7 @@ export function Timeline({ v }: { v: VisitView }) {
     confirmed: [v.staff ? t("{name} is coming", { name }) : t("Visitor confirmed"), friendlyTime(v.starts_at, t)],
     on_way: [t("On the way"), v.status === "on_way" && v.expected ? t("Expected at about {time}", { time: clock(v.expected) }) : v.status === "on_way" && v.eta ? t("About {n} minutes away", { n: v.eta }) : me ? t("{name} set off to see you", { name }) : t("{name} set off to see {person}", { name, person: first })],
     arrived: [me ? t("Here with you") : t("With {name}", { name: first }), v.near ? t("Arrived at the right address") : t("The visit is {time}", { time: minutesLabel(v.minutes, t) })],
-    finished: [t("Finished"), v.update ? t("The update is ready to read") : v.status === "finished" ? t("The full update is coming soon") : t("You’ll get an update here")],
+    finished: [t("Finished"), v.update ? t("The update is ready to read") : v.status === "finished" ? (v.updateWaiting ? t("The full update is coming soon") : "") : t("You’ll get an update here")],
   };
   return (
     <ol>
