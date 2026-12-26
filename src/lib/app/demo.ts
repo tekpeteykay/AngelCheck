@@ -1,7 +1,8 @@
 import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
-import { appKeys, fillLocal, newId, type AppUser, type Family, type Message, type Notice, type Person, type Vetting, type Visit } from "./store";
+import { appKeys, fillLocal, newId, type AppUser, type Family, type Message, type Notice, type Org, type Person, type Referral, type Vetting, type Visit } from "./store";
+import { blankDetails, blankSettings } from "./org-words";
 import { blankVetting } from "./vetting";
 import { blankUser } from "./auth";
 import { addDays, dayKey, ukTime } from "./time";
@@ -30,6 +31,9 @@ export async function seedDemo() {
     profile: { about: "Calm, cheerful and always up for a walk round the park.", interests: ["Walking", "Old films", "Knitting"], languages: ["English", "Hindi", "Malayalam"], checks: [...checks, "First aid trained"], days: [1, 2, 4, 5] },
   });
   const office = user("office", "Grace Office", "office@example.com");
+  const council: Org = { id: newId(), name: "Example Council", kind: "council", active: true, settings: { ...blankSettings(addDays(dayKey(), -60)), rates: { 30: 1400, 60: 2400 }, contact_name: "Alex Morgan" }, paid: [], log: [], rev: 1, created_at: new Date(Date.now() - 60 * 86400_000).toISOString() };
+  const alex = user("org", "Alex Morgan", "alex@example.com", { org_id: council.id });
+  const ivy: Referral = { id: newId(), ref: "REF-1VY001", org_id: council.id, person_id: null, status: "new", details: { ...blankDetails, name: "Ivy Lockwood", address_line: "8 Chapel Street", town: "Dudley", postcode: "DY1 3DB", group: "Older adult", wish: "Once a week", own_ref: "EC-1131", reason: "Recently bereaved and rarely leaves home." }, agreement: { by: "person", other: "", asked_by: "Alex Morgan", asked_on: addDays(dayKey(), -2), how: "By phone", share: true, wellbeing: true }, reason: "", log: [], rev: 1, created_by: alex.id, created_at: new Date(Date.now() - 86400_000).toISOString() };
 
   const { default: sharp } = await import("sharp"); // comes with Next.js
   const photo = async (kind: "u" | "p", id: string, file: string, box: { left: number; top: number; width: number; height: number }) => {
@@ -77,7 +81,9 @@ export async function seedDemo() {
   const note = (u: AppUser, title: string, body: string, icon: string, mins: number, url: string): Notice => ({ id: newId(), user_id: u.id, title, body, icon, url, read_at: null, created_at: minsAgo(mins) });
   const shared: Family = { id: newId(), person_id: margaret.id, email: "james@example.com", name: "James (brother)", can_book: false, created_at: minsAgo(5000) };
   await fillLocal({
-    app_users: [sarah, daniel, amara, tom, priya, office],
+    app_users: [sarah, daniel, amara, tom, priya, office, alex],
+    app_orgs: [council],
+    app_referrals: [ivy],
     app_vetting: [approved(amara), approved(tom), approved(priya, addDays(dayKey(), 20))],
     app_people: [margaret, george, robert],
     app_family: [shared],

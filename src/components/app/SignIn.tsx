@@ -109,7 +109,7 @@ export function SignIn({ ready, demo }: { ready: boolean; demo: boolean }) {
         <div className="mt-4 border-t border-white/20 pt-4">
           <p className="mb-2 text-[13.5px] text-white/80">{t("Just trying it out? Look around as:")}</p>
           <div className="grid grid-cols-3 gap-2">
-            {[[t("Family"), "sarah@example.com"], [t("Visitor"), "amara@example.com"], [t("Office"), "office@example.com"]].map(([label, who]) => (
+            {[[t("Family"), "sarah@example.com"], [t("Visitor"), "amara@example.com"], [t("Office"), "office@example.com"], ["Organisation", "alex@example.com"]].map(([label, who]) => (
               <button key={who} type="button" disabled={busy} onClick={() => start(() => demoSignIn(who))} className="btn btn-sm btn-line-light">{label}</button>
             ))}
           </div>

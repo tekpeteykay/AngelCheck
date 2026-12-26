@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { cameraJobs } from "@/lib/app/camera";
+import { cameraJobs, peopleToAssess } from "@/lib/app/camera";
 import { behind, followUpsFor, openFollowUps, viewFollowUps } from "@/lib/app/followups";
 import { choicesFor } from "@/lib/app/offers";
 import { appKeys, people, users, visits, watchStopped, type AppUser } from "@/lib/app/store";
+import { waitingReferrals } from "@/lib/app/orgs";
 import { siteUrl } from "@/lib/stripe";
 import { addDays, clock, dayKey, friendlyDay, longDay, ukTime, nowMs } from "@/lib/app/time";
 import { viewVisits } from "@/lib/app/visits";
@@ -19,7 +20,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   const today = dayKey();
   const from = ukTime(today, "00:00").toISOString();
   const to = ukTime(addDays(today, 1), "00:00").toISOString();
-  const [dayRows, asked, finished, staff, clients, keys, follow, stopped] = await Promise.all([
+  const [dayRows, asked, finished, staff, clients, keys, follow, stopped, referred] = await Promise.all([
     visits.list({ gte: { starts_at: from }, lt: { starts_at: to }, order: ["starts_at", "asc"] }),
     visits.list({ eq: { status: "requested" }, gte: { starts_at: from }, order: ["starts_at", "asc"], limit: 40 }),
     visits.list({ in: { status: ["finished", "no_answer"] }, gte: { starts_at: new Date(nowMs() - 14 * 86400_000).toISOString() }, eq: { update_ok_at: null }, order: ["starts_at", "asc"] }),
@@ -28,6 +29,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
     appKeys(),
     openFollowUps().then((list) => viewFollowUps(list, me)),
     watchStopped(`${siteUrl()}/api/cron/watch`),
+    waitingReferrals(),
   ]);
   const day = (await viewVisits(dayRows, me)).filter((v) => v.status !== "cancelled");
   const choices = await choicesFor(asked);
@@ -53,7 +55,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   });
   const soon = team.filter((p) => p.v.status === "approved" && p.v.work_until && p.v.work_until <= addDays(today, 28));
   const toVet = team.filter((p) => p.v.status === "sent" || p.v.status === "collecting").sort((a, b) => Number(b.v.status === "sent") - Number(a.v.status === "sent"));
-  const filmed = await cameraJobs();
+  const [filmed, toAssess] = await Promise.all([cameraJobs(), peopleToAssess()]);
   const stats: [string, number, string, AppIconName][] = [
     ["Visits today", day.length, "/connect/visits", "diary"],
     ["Done", done, "/connect/visits", "heartCheck"],
@@ -65,7 +67,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
       <Live every={15} />
       <HomeTop me={me} line={live.length ? `${live.length} ${live.length === 1 ? "visit" : "visits"} happening now` : `${day.length} ${day.length === 1 ? "visit" : "visits"} today`} />
       <div className="cx-in space-y-7">
-        {stopped || [...follow, ...urgent, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due].length ? (
+        {stopped || [...follow, ...urgent, ...late, ...over, ...unchecked, ...soon, ...filmed.asked, ...filmed.due, ...toAssess].length ? (
           <section className="space-y-2">
             {follow.map((f) => <Alert key={f.id} guide="follow" soft={f.status === "handling"} href={f.visit_id ? `/connect/visits/${f.visit_id}` : "/connect/follow-ups"} title={f.title} text={f.owner ? `${f.mine ? "You’re" : `${f.owner} is`} dealing with this.` : "Nobody has this yet. Tap to open."} />)}
             {stopped ? <Alert href="/connect/follow-ups" title="Overdue alerts have stopped" text="We can’t warn you about late visits right now. Please check on visitors yourself and tell whoever looks after the app." /> : null}
@@ -74,6 +76,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             {over.map((v) => <Alert key={v.id} soft href={`/connect/visits/${v.id}`} title={`Visit not finished: ${v.person.name}`} text={`It should have ended by now. Check with ${v.staff?.first ?? "the visitor"}.`} />)}
             {unchecked.map((p) => <Alert key={p.u.id} href={`/connect/visitors/${p.u.id}/checks`} title={`${p.first} has ${p.n} ${p.n === 1 ? "visit" : "visits"} but isn’t approved`} text="Finish their checks, or give the visits to someone else." />)}
             {soon.map((p) => <Alert key={p.u.id} soft href={`/connect/visitors/${p.u.id}/checks`} title={`Check ${p.first}’s right to work again`} text={p.v.work_until! < today ? "It has run out. They can’t take visits." : `It runs out after ${longDay(p.v.work_until!)}.`} />)}
+            {toAssess.length ? <Alert soft href={toAssess.length === 1 ? `/connect/cameras/check/${toAssess[0].id}` : "/connect/cameras"} title={toAssess.length === 1 ? `Camera wanted: ${toAssess[0].name}` : `Cameras wanted for ${toAssess.length} people`} text="Do the risk assessment before one is used." /> : null}
             {filmed.asked.length ? <Alert soft href="/connect/cameras" title={filmed.asked.length === 1 ? "A question about a recording" : `${filmed.asked.length} questions about recordings`} text="Tap to read and answer." /> : null}
             {filmed.due.length ? <Alert soft href="/connect/cameras" title={filmed.due.length === 1 ? "A recording to delete" : `${filmed.due.length} recordings to delete`} text="The day to delete it has come." /> : null}
           </section>
@@ -108,6 +111,8 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             </div>
           </section>
         ) : null}
+
+        {referred.length ? <section><Heading>New referrals</Heading><div className="tray space-y-2">{referred.slice(0, 6).map((r) => <LinkRow key={r.id} guide="referral" href={`/connect/referrals/${r.id}`} icon="people" title={r.details.name} sub="Read it, then say if we can visit" />)}</div></section> : null}
 
         {ready.length ? (
           <section>

@@ -11,6 +11,7 @@ import { appKeys, appSettings, cameraSettings } from "@/lib/app/store";
 import { friendlyDay } from "@/lib/app/time";
 import { plansOf } from "@/lib/app/visits";
 import { say } from "@/lib/i18n/translate";
+import { LookButton } from "@/components/app/org/OfficeOrg";
 import { LanguageRow } from "@/components/app/Language";
 
 export const generateMetadata = () => titled(say("You"));
@@ -61,6 +62,7 @@ export default async function You() {
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}
             {me.role === "office" ? <LinkRow href="/connect/cameras" icon="camera" title="Body cameras" sub={filming.on ? "Switched on" : "Switched off"} /> : null}
             {me.role === "office" && filming.demo ? <LinkRow href="/connect/cameras/demo" icon="play" title="Body camera demo" sub="Made-up people, nothing is saved" /> : null}
+            {me.role === "office" ? <LookButton which="demo" row /> : null}
           </div>
         </section>
 

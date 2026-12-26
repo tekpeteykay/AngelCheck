@@ -8,7 +8,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/connect/photo/[name
   const { name } = await ctx.params;
   const [, kind, id] = name.match(PHOTO_NAME) ?? [];
   const user = await getUser();
-  if (!user || !kind) return new Response("Not found", { status: 404 });
+  if (!user || !kind || user.role === "org") return new Response("Not found", { status: 404 });
   let ok = kind === "u"; // profile pictures: anyone signed in to the app
   if (kind === "p") {
     ok = !!(await personFor(user, id)) || (user.role === "staff" && (await isCleared(user.id)) && !!(await visits.first({ eq: { person_id: id, staff_id: user.id } })));

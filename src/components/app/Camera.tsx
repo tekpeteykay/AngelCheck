@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Result } from "@/app/connect/actions";
-import { answerAsk, askRecording, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted, saveCameras, showCameraDemo, switchCameras } from "@/app/connect/camera-actions";
+import { answerAsk, askRecording, assessCamera, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted, saveCameras, showCameraDemo, switchCameras } from "@/app/connect/camera-actions";
 import type { FamilyCamera } from "@/lib/app/camera";
 import type { CameraAsk, CameraSettings } from "@/lib/app/store";
 import { clock, friendlyTime, longDay } from "@/lib/app/time";
-import { cameraKeep, cameraReady, cameraWhy } from "@/lib/app/words";
+import { cameraKeep, cameraReady, cameraWhy, checkMonths, checkTicks, checkWhy } from "@/lib/app/words";
 import { cx } from "../ui";
 import { AppIcon } from "./AppIcon";
 import { ActForm, ActionButton, Btn, Chips, Field, FormChips, MainButton, Outside, Sheet, useAct } from "./client";
@@ -16,7 +16,7 @@ import { listed } from "@/lib/i18n/translate";
 import { withParts } from "./parts";
 
 /** What the buttons below do. The demo swaps these for ones that save nothing. */
-const real = { answerAsk, askRecording, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted };
+const real = { answerAsk, askRecording, assessCamera, cameraAnswer, cameraPause, chooseCamera, keepLonger, openRecording, recordingDeleted };
 export type CameraActions = typeof real;
 export const CameraActionsCtx = createContext<CameraActions>(real);
 const useActions = () => useContext(CameraActionsCtx);
@@ -57,7 +57,7 @@ export function CameraChoice({ first, me, office, value, onChange }: { first: st
           </button>
         ))}
       </div>
-      <p className="px-1 text-[14.5px] text-fg/65">{t("You can change your mind at any time.")}</p>
+      <p className="px-1 text-[14.5px] leading-snug text-fg/65">{me ? t("Our team checks a camera is right for your home first.") : t("Our team checks a camera is right for their home first.")} {t("You can change your mind at any time.")}</p>
     </div>
   );
 }
@@ -73,7 +73,7 @@ function ChangeCamera({ id, first, me, wanted, repeats, live }: { id: string; fi
       <Btn sm tone="line" onClick={() => setOpen(true)}>{wanted ? t("No camera, please") : t("Ask for a camera")}</Btn>
       <Sheet open={open} close={() => setOpen(false)} title={wanted ? t("No camera?") : t("Would you like the visitor to wear a camera?")}>
         <p className="text-[16px] leading-relaxed text-fg/75">
-          {wanted ? (live ? t("We’ll ask the visitor to turn it off straight away.") : t("The visit will go ahead just the same.")) : `${t("It records picture and sound during the visit.")} ${me ? t("Your visitor will still ask you at the door each time.") : t("{name} must be happy with it too. We’ll ask at the door each time.", { name: first })}`}
+          {wanted ? (live ? t("We’ll ask the visitor to turn it off straight away.") : t("The visit will go ahead just the same.")) : `${t("It records picture and sound during the visit.")} ${me ? t("Your visitor will still ask you at the door each time.") : t("{name} must be happy with it too. We’ll ask at the door each time.", { name: first })} ${me ? t("Our team checks a camera is right for your home first.") : t("Our team checks a camera is right for their home first.")}`}
         </p>
         <div className="mt-6 grid gap-2.5">
           <Btn busy={busy} onClick={() => go(false)}>{repeats ? t("Just this visit") : wanted ? t("No camera") : t("Yes, please")}</Btn>
@@ -99,6 +99,8 @@ export function FamilyCameraCard({ c, over, office, ...v }: Changing & { c: Fami
     ? null
     : !c.wanted && !over
       ? t("No camera for this visit.")
+      : !c.spans.length && !over && c.check !== "ok"
+        ? c.check === "waiting" ? t("We’re checking that a camera is right for this home. We’ll let you know.") : t("We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it.")
       : c.said === "no"
         ? c.spans.length ? (v.me ? t("You asked for it to be turned off.") : t("{name} asked for it to be turned off.", { name: v.first })) : v.me ? t("You said no this time, so it stayed off.") : t("{name} said no this time, so it stayed off.", { name: v.first })
         : c.spans.length ? (over ? null : t("Off for the moment.")) : v.live ? t("The visitor will ask before turning it on.") : v.me ? t("The visitor will ask you at the door before turning it on.") : t("The visitor will ask {name} at the door before turning it on.", { name: v.first });
@@ -161,7 +163,7 @@ export function StaffCamera({ id, first, here, c, cameras }: { id: string; first
   if (!c.wanted) return c.on ? (
     <section className="rounded-[2rem] bg-alarm p-5 text-white">
       <h2 className="text-[19px] font-semibold">{t("Please turn the camera off now")}</h2>
-      <p className="mb-4 mt-1 text-[15.5px] leading-snug">{t("The family has asked for no camera.")}</p>
+      <p className="mb-4 mt-1 text-[15.5px] leading-snug">{t("There should be no camera at this visit.")}</p>
       <Btn tone="white" className="w-full" busy={busy} onClick={() => act(() => cameraPause(id, false))}>{t("It’s off")}</Btn>
     </section>
   ) : null;
@@ -225,6 +227,38 @@ function PickCamera({ open, close, cameras, busy, onPick, started }: { open: boo
 }
 
 // ---------- the office ----------
+/** The risk assessment that has to come before any camera. */
+export function CameraAssess({ id, first, asked }: { id: string; first: string; asked: boolean }) {
+  const { assessCamera } = useActions();
+  const { busy, act } = useAct();
+  const [why, setWhy] = useState<string[]>(asked ? [checkWhy[0]] : []);
+  const [ticks, setTicks] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [months, setMonths] = useState("6");
+  const save = (ok: boolean) => act(() => assessCamera(id, ok, { why, ticks, note, months: Number(months) }));
+  const title = (x: string) => <h3 className="mb-2.5 px-1 text-[17px] font-semibold text-fg">{x}</h3>;
+  return (
+    <section data-guide="assess" className="glass space-y-6 rounded-[2rem] p-5">
+      <div><h2 className="text-[20px] font-semibold text-fg">Is a camera right for {first}’s home?</h2><p className="mt-1 text-[15.5px] leading-snug text-fg/75">Talk to {first} first. A camera is only used if you say yes here, and {first} says yes at the door.</p></div>
+      <div>{title("Why is one wanted?")}<Chips many options={checkWhy.map((x) => ({ value: x, label: x }))} value={why} onChange={setWhy} /></div>
+      <div>
+        {title("Is all of this true?")}
+        <div className="space-y-2.5">
+          {checkTicks.map((x) => (
+            <label key={x.key} className="flex cursor-pointer items-start gap-3.5 rounded-[1.5rem] bg-card p-4 text-[15.5px] leading-snug text-fg">
+              <input type="checkbox" checked={ticks.includes(x.key)} onChange={(e) => setTicks(e.target.checked ? [...ticks, x.key] : ticks.filter((k) => k !== x.key))} className="mt-0.5 h-6 w-6 shrink-0 accent-accent" />
+              {x.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div><label htmlFor="assess-note" className="mb-2.5 block px-1 text-[17px] font-semibold text-fg">What did you decide, and why?</label><textarea id="assess-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className="field" /></div>
+      <div>{title("Look at it again in")}<Chips options={checkMonths.map((m) => ({ value: String(m), label: `${m} months` }))} value={[months]} onChange={(x) => setMonths(x[0])} /></div>
+      <div className="grid gap-2.5"><Btn busy={busy} icon="tick" onClick={() => save(true)}>Yes, a camera can be used</Btn><Btn tone="line" busy={busy} onClick={() => save(false)}>No, not at this home</Btn></div>
+    </section>
+  );
+}
+
 export type OfficeCamera = { camera: string; wornBy: string; deleteOn: string; deletedAt: string | null; due: boolean; asks: (CameraAsk & { who: string; until: string })[]; log: { at: string; by: string; what: string }[]; hasLink: boolean };
 
 /** Everything about one recording: where to find it, who asked, and when it goes. */

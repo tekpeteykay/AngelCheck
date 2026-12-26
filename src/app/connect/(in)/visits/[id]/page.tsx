@@ -10,7 +10,7 @@ import { withParts } from "@/components/app/parts";
 import { PushCard } from "@/components/app/PushToggle";
 import { StaffVisit } from "@/components/app/StaffVisit";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
-import { answerBy, cameraJobs, cameraOf, familyView, isOn } from "@/lib/app/camera";
+import { answerBy, cameraCheckOf, cameraJobs, cameraOf, checkState, familyView, isOn } from "@/lib/app/camera";
 import { FollowUpCard } from "@/components/app/FollowUp";
 import { followUpsFor, viewFollowUps } from "@/lib/app/followups";
 import { choicesFor } from "@/lib/app/offers";
@@ -35,7 +35,8 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   const { person } = access;
   const live = liveStatuses.includes(v.status);
   const open = v.status === "requested" || v.status === "confirmed";
-  const [filming, cam] = await Promise.all([cameraSettings(), cameraOf(visit)]);
+  const [filming, cam, check] = await Promise.all([cameraSettings(), cameraOf(visit), cameraCheckOf(visit.person_id).then(checkState)]);
+  const toCheck = me.role === "office" && filming.on && cam.wanted && (open || live) && check !== "ok";
   // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
   const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
   const doneTasks = v.tasks.filter((x) => x.done_at).length;
@@ -70,8 +71,9 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           </div>
         ) : null}
 
-        {me.role === "staff" && showCamera && (open || live) ? <StaffCamera id={v.id} first={v.person.first} here={v.status === "arrived"} c={{ wanted: cam.wanted && (filming.on || isOn(cam)), said: cam.said, on: isOn(cam), spans: cam.spans }} cameras={filming.cameras} /> : null}
+        {me.role === "staff" && showCamera && (open || live) ? <StaffCamera id={v.id} first={v.person.first} here={v.status === "arrived"} c={{ wanted: cam.wanted && check === "ok" && (filming.on || isOn(cam)), said: cam.said, on: isOn(cam), spans: cam.spans }} cameras={filming.cameras} /> : null}
         {me.role === "staff" ? <StaffVisit v={v} today={dayKey(v.starts_at) === dayKey()} phone={me.phone} cameraOn={isOn(cam)} /> : null}
+        {toCheck ? <Link href={`/connect/cameras/check/${person.id}`} className="tap flex items-center gap-3.5 rounded-[1.6rem] bg-warn p-4 text-warn-fg"><AppIcon name="camera" size={25} className="shrink-0" /><span className="flex-1"><span className="block font-display text-[16.5px] font-semibold">{check === "no" ? "You said no to a camera here" : "Check before a camera is used"}</span><span className="block text-[14.5px]">{check === "no" ? "Tap to read why, or to look at it again." : `Tap to do the risk assessment for ${v.person.first}’s home.`}</span></span><AppIcon name="chevronRight" size={20} /></Link> : null}
         {me.role === "office" ? <OfficePart visit={visit} person={person} me={me} /> : null}
 
         {v.status === "cancelled" ? <Card><p className="text-[15.5px] text-fg/75">{visit.cancel_reason && me.role !== "staff" ? t("This visit was cancelled: “{reason}”.", { reason: t(visit.cancel_reason) }) : t("This visit was cancelled.")}{v.payment === "paid" ? ` ${t("Our team will be in touch about your payment.")}` : ""}</p></Card> : null}
@@ -110,7 +112,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         ) : null}
 
         {me.role !== "staff" && showCamera ? (
-          <FamilyCameraCard id={v.id} first={v.person.first} me={v.person.me} repeats={v.repeats} live={v.status === "arrived"} canChange={access.canBook && (open || live) && (filming.on || cam.wanted)} over={!open && !live} office={me.role === "office"} c={familyView(cam, me)} />
+          <FamilyCameraCard id={v.id} first={v.person.first} me={v.person.me} repeats={v.repeats} live={v.status === "arrived"} canChange={access.canBook && (open || live) && (filming.on || cam.wanted)} over={!open && !live} office={me.role === "office"} c={familyView(cam, me, check)} />
         ) : null}
         {me.role === "office" && cam.spans.length ? <Recording cam={cam} settings={filming} first={v.person.first} /> : null}
 

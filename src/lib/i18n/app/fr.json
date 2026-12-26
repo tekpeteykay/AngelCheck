@@ -497,7 +497,6 @@
  "We’re looking into it.": "Nous nous en occupons.",
  "Bring a body camera.": "Apportez une caméra corporelle.",
  "Keep it off until you’ve asked {name} at the door.": "Laissez-la éteinte jusqu’à ce que vous ayez demandé à {name}, à la porte.",
- "The family has asked for no camera.": "La famille ne veut pas de caméra.",
  "It’s off": "Elle est éteinte",
  "[Turn it off] for the bathroom, dressing and private calls.": "[Éteignez-la] pour la salle de bains, l’habillage et les appels privés.",
  "Ask about the camera": "Demander pour la caméra",
@@ -1159,5 +1158,16 @@
  "Swipe a chat": "Faites glisser une discussion",
  "Slide a chat to the left to mark it as read or unread.": "Faites glisser une discussion vers la gauche pour la marquer comme lue ou non lue.",
  "Swipe to tidy up": "Glissez pour faire le tri",
- "Slide a notification to the left to archive it or delete it.": "Faites glisser une notification vers la gauche pour l’archiver ou la supprimer."
+ "Slide a notification to the left to archive it or delete it.": "Faites glisser une notification vers la gauche pour l’archiver ou la supprimer.",
+ "The office hasn’t said yes to a camera at this home. Please keep it off.": "Le bureau n’a pas donné son accord pour une caméra dans ce domicile. Laissez-la éteinte.",
+ "We looked into this before, and a camera isn’t right for this home. Please message us to talk about it.": "Nous avons déjà étudié la question, et une caméra ne convient pas à ce domicile. Écrivez-nous pour en parler.",
+ "Thank you. We’ll check it’s right for the home first.": "Merci. Nous vérifierons d’abord que cela convient au domicile.",
+ "Yes to a camera for {name}": "Oui à une caméra pour {name}",
+ "No camera for {name}": "Pas de caméra pour {name}",
+ "We’ve checked it’s right for their home. The visitor will still ask at the door each time.": "Nous avons vérifié que cela convient à son domicile. Le visiteur demandera quand même à la porte à chaque fois.",
+ "We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it.": "Nous avons étudié la question, et une caméra ne convient pas à ce domicile. Écrivez-nous si vous souhaitez en parler.",
+ "There should be no camera at this visit.": "Il ne doit pas y avoir de caméra lors de cette visite.",
+ "Our team checks a camera is right for your home first.": "Notre équipe vérifie d’abord qu’une caméra convient à votre domicile.",
+ "Our team checks a camera is right for their home first.": "Notre équipe vérifie d’abord qu’une caméra convient à son domicile.",
+ "We’re checking that a camera is right for this home. We’ll let you know.": "Nous vérifions qu’une caméra convient à ce domicile. Nous vous tiendrons au courant."
 }

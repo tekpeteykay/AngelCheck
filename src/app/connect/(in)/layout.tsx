@@ -10,7 +10,7 @@ import { peopleFor, threadsFor } from "@/lib/app/visits";
 export const dynamic = "force-dynamic";
 
 export default async function SignedIn({ children }: LayoutProps<"/connect">) {
-  const me = await requireUser();
+  const me = await requireUser("client", "staff", "office");
   const unread = (await threadsFor(me)).reduce((n, t) => n + t.unread, 0);
   // Family who were only invited to look came to see visits, so they aren’t asked to install anything straight away.
   const follows = me.role === "client" ? await peopleFor(me) : [];
@@ -20,6 +20,7 @@ export default async function SignedIn({ children }: LayoutProps<"/connect">) {
     client: t("Know the moment a visit starts and finishes, with fewer emails."),
     staff: t("Hear straight away about new or changed visits."),
     office: "Hear straight away about bookings and concerns.",
+      org: "", // they have a layout of their own
   }[me.role];
   return (
     <>

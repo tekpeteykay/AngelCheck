@@ -12,7 +12,8 @@ import type { VetKey, VisitStatus } from "./words";
  * when the keys are set and a JSON file in .data/ on a developer's computer.
  */
 
-export type Role = "client" | "staff" | "office";
+/** `org` is someone at an organisation that refers people to us. They have their own screens (/connect/org) and can open no others. */
+export type Role = "client" | "staff" | "office" | "org";
 export type Profile = {
   about?: string;
   interests?: string[];
@@ -28,6 +29,8 @@ export type AppUser = {
   name: string;
   phone: string | null;
   role: Role;
+  /** Only for role `org`: the organisation they belong to. */
+  org_id?: string | null;
   photo: string | null;
   profile: Profile;
   prefs: {
@@ -51,7 +54,8 @@ export type AppUser = {
 };
 export type Person = {
   id: string;
-  owner_id: string;
+  /** The client who added them. Empty for someone an organisation referred. */
+  owner_id: string | null;
   name: string;
   relationship: string;
   photo: string | null;
@@ -124,6 +128,9 @@ export type Visit = {
   rating_note: string | null;
   cancel_reason: string | null;
   reminded_at: string | null;
+  /** The organisation that pays for it, and the price in pence when it was booked. Missing on all other visits. */
+  org_id?: string | null;
+  org_price?: number | null;
   created_at: string;
 };
 /** A visitor saying they can take a visit that has nobody yet. */
@@ -163,7 +170,10 @@ export type Vetting = {
 
 /** `at` also tells one question from another. `reply` is filled in once the office has answered. */
 export type CameraAsk = { at: string; by: string; note: string; reply?: string; replied_at?: string };
-/** Body camera choices for one visit, or for a set of regular visits (then only `wanted` is used). Never the video. */
+/** The office's risk assessment, made before a camera is used in someone's home. */
+export type CameraCheck = { ok: boolean; why: string[]; note: string; by: string; at: string; until: string };
+/** Body camera choices for one visit, or for a set of regular visits (then only `wanted` is used). Never the video.
+ *  A row with the person's own id holds only `assessed`, which covers all their visits. */
 export type Camera = {
   id: string;
   person_id: string;
@@ -179,9 +189,36 @@ export type Camera = {
   deleted_at: string | null;
   asks: CameraAsk[];
   log: { at: string; by: string; what: string }[];
+  /** Missing until migration 0016 has been run. */
+  assessed?: CameraCheck | null;
   rev: number;
   created_at: string;
 };
+
+type Line = { at: string; by: string; what: string };
+export type OrgSettings = {
+  /** How often they get a bill. */
+  billing: "week" | "2weeks" | "4weeks" | "month";
+  /** The first day of the first bill, when it isn't monthly. */
+  billing_from: string;
+  /** Pence for a visit of 30, 60, 90 or 120 minutes. */
+  rates: Record<string, number>;
+  charge_no_answer: boolean;
+  po: string;
+  /** Where the money comes from. For the office only. */
+  funding: "unknown" | "public" | "person" | "other";
+  /** Whether they may see how people felt, for those who agreed. */
+  wellbeing: boolean;
+  /** Someone who won't share their visits: can they still have them? "each" leaves it to the office every time. */
+  without_sharing: "yes" | "no" | "each";
+  contact_name: string;
+  contact_phone: string;
+};
+export type Org = { id: string; name: string; kind: string; active: boolean; settings: OrgSettings; paid: { from: string; to: string; total: number; by: string; at: string }[]; log: Line[]; rev: number; created_at: string };
+export type ReferralDetails = { name: string; phone: string; address_line: string; town: string; postcode: string; contact_name: string; contact_phone: string; own_ref: string; group: string; reason: string; wish: string; needs: string };
+/** What the person agreed to. `by` is who gave the answer: themselves, or someone allowed to decide for them. */
+export type Agreement = { by: "person" | "other"; other: string; asked_by: string; asked_on: string; how: string; share: boolean; wellbeing: boolean };
+export type Referral = { id: string; ref: string; org_id: string; person_id: string | null; status: "new" | "accepted" | "declined" | "ended"; details: ReferralDetails; agreement: Agreement; reason: string; log: Line[]; rev: number; created_by: string | null; created_at: string };
 
 /** Something the office must follow up. The history only ever grows. */
 export type FollowUp = {
@@ -202,6 +239,8 @@ export type FollowUp = {
 };
 
 type Tables = {
+  app_orgs: Org;
+  app_referrals: Referral;
   app_followups: FollowUp;
   app_cameras: Camera;
   app_vetting: Vetting;
@@ -384,6 +423,8 @@ export const codes = table("app_codes");
 export const vetting = table("app_vetting");
 export const cameras = table("app_cameras");
 export const followUps = table("app_followups");
+export const orgs = table("app_orgs");
+export const referrals = table("app_referrals");
 
 export const newId = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -572,7 +613,7 @@ export async function eraseAppData(email: string): Promise<boolean> {
 }
 
 export async function exportAppData(): Promise<Record<string, unknown[]>> {
-  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps };
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps, app_orgs: orgs, app_referrals: referrals };
   const out: Record<string, unknown[]> = {};
   const client = sb();
   for (const [name, t] of Object.entries(all)) {

@@ -5,12 +5,13 @@ import { AppIcon } from "@/components/app/AppIcon";
 import { CancelBooking, PayButton } from "@/components/app/ClientVisit";
 import { ActionButton, PhotoButton } from "@/components/app/client";
 import { EditPerson, Sharing } from "@/components/app/FamilyParts";
-import { Avatar, Fact, Heading, Top, VisitRow } from "@/components/app/kit";
+import { Avatar, Fact, Heading, LinkRow, Top, VisitRow } from "@/components/app/kit";
 import { RemoveButton } from "@/components/app/RemovePerson";
 import { LiquidButton } from "@/components/LiquidButton";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
-import { family, series, users } from "@/lib/app/store";
+import { cameraSettings, family, series, users } from "@/lib/app/store";
 import { dayMonth, dayName, listOf, longDay, nowMs } from "@/lib/app/time";
+import { referralOf } from "@/lib/app/orgs";
 import { personFor, viewVisits, visitsFor } from "@/lib/app/visits";
 import { firstName, minutesLabel, moodLabel } from "@/lib/app/words";
 import { getPaymentLink } from "@/lib/db";
@@ -28,11 +29,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
   const { person, mine, canBook } = found;
   const edit = mine || me.role === "office";
   const day = 86400_000;
-  const [rows, shared, regular, owner] = await Promise.all([
+  const [rows, shared, regular, owner, referral, filming] = await Promise.all([
     visitsFor(me, { personId: id, from: nowMs() - 120 * day, to: nowMs() + 60 * day }),
     family.list({ eq: { person_id: id }, order: ["created_at", "asc"] }),
     series.list({ eq: { person_id: id } }),
     users.get(person.owner_id),
+    me.role === "office" ? referralOf(person) : null,
+    me.role === "office" ? cameraSettings() : null,
   ]);
   const all = await viewVisits(rows, me);
   const ahead = all.filter((v) => ["requested", "confirmed", "on_way", "arrived"].includes(v.status) && Date.parse(v.starts_at) > nowMs() - 6 * 3600_000);
@@ -112,11 +115,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
             {person.entry_notes ? <Fact icon="keyhouse" label={t("Getting in")}>{person.entry_notes}</Fact> : null}
             {person.emergency_phone ? <Fact icon="alert" label={t("Emergency contact")}>{person.emergency_name} <a href={`tel:${person.emergency_phone}`} className="underline">{person.emergency_phone}</a></Fact> : null}
             {me.role === "office" && owner ? <Fact icon="person" label="Booked by"><Link href={`/connect/clients/${owner.id}`} className="font-semibold underline">{owner.name}</Link></Fact> : null}
+            {referral ? <Fact icon="people" label="Referred by an organisation"><Link href={`/connect/referrals/${referral.id}`} className="font-semibold underline">Open referral {referral.ref}</Link></Fact> : null}
           </section>
         ) : null}
 
+        {filming?.on ? <div className="tray"><LinkRow href={`/connect/cameras/check/${id}`} icon="camera" title="Body camera risk assessment" sub="Needed before a camera is used here" /></div> : null}
         {mine ? <Sharing personId={id} first={first} list={shared} /> : null}
-        {edit ? <RemoveButton person={{ id, first }} /> : null}
+        {edit && !referral ? <RemoveButton person={{ id, first }} /> : null}
       </div>
     </main>
   );

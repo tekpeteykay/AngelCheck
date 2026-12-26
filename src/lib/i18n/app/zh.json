@@ -497,7 +497,6 @@
  "We’re looking into it.": "我们正在处理。",
  "Bring a body camera.": "请带上随身摄像机。",
  "Keep it off until you’ve asked {name} at the door.": "在门口征得{name}同意之前，请保持关闭。",
- "The family has asked for no camera.": "家人要求不使用摄像机。",
  "It’s off": "已关闭",
  "[Turn it off] for the bathroom, dressing and private calls.": "在浴室、更衣和私人通话时，请[关闭它]。",
  "Ask about the camera": "询问摄像机事宜",
@@ -1159,5 +1158,16 @@
  "Swipe a chat": "滑动聊天",
  "Slide a chat to the left to mark it as read or unread.": "将聊天向左滑动，即可标为已读或未读。",
  "Swipe to tidy up": "滑动整理",
- "Slide a notification to the left to archive it or delete it.": "将通知向左滑动，即可归档或删除。"
+ "Slide a notification to the left to archive it or delete it.": "将通知向左滑动，即可归档或删除。",
+ "The office hasn’t said yes to a camera at this home. Please keep it off.": "办公室尚未同意在这个家中使用摄像机。请保持关闭。",
+ "We looked into this before, and a camera isn’t right for this home. Please message us to talk about it.": "我们之前评估过，摄像机不适合这个家。如想沟通，请给我们留言。",
+ "Thank you. We’ll check it’s right for the home first.": "谢谢。我们会先确认是否适合这个家。",
+ "Yes to a camera for {name}": "同意为{name}使用摄像机",
+ "No camera for {name}": "不为{name}使用摄像机",
+ "We’ve checked it’s right for their home. The visitor will still ask at the door each time.": "我们已确认适合对方的家。探访员每次仍会在门口询问。",
+ "We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it.": "我们评估后认为摄像机不适合这个家。如想沟通，请给我们留言。",
+ "There should be no camera at this visit.": "此次探访不应使用摄像机。",
+ "Our team checks a camera is right for your home first.": "我们的团队会先确认摄像机是否适合您的家。",
+ "Our team checks a camera is right for their home first.": "我们的团队会先确认摄像机是否适合对方的家。",
+ "We’re checking that a camera is right for this home. We’ll let you know.": "我们正在确认摄像机是否适合这个家。有结果会通知您。"
 }
