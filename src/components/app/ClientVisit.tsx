@@ -19,7 +19,7 @@ export function PayButton({ token, back }: { token: string; back: string }) {
     <section className="mist-navy rounded-[1.9rem] p-5">
       <h2 className="text-[18.5px] font-semibold">{t("Ready to pay?")}</h2>
       <p className="mb-4 mt-1 text-[15px] leading-snug text-white/80">{t("You’ll go to our secure payment page, then come straight back here.")}</p>
-      <MainButton busy={busy} onClick={() => act(() => payNow(token, back))}>{t("Pay now")}</MainButton>
+      <MainButton data-guide="pay" busy={busy} onClick={() => act(() => payNow(token, back))}>{t("Pay now")}</MainButton>
     </section>
   );
 }
@@ -43,7 +43,7 @@ export function ClientVisitButtons({ id, date, time, office, name, payment }: { 
   const reasons = [say("Plans have changed"), say("Not feeling well"), say("In hospital"), say("Family is visiting"), say("Something else")];
   const money = office ? "" : { paid: t("This visit is already paid for. Our team will be in touch about the payment."), due: t("This visit hasn’t been paid for, so there’s nothing to pay."), plan: t("Only this visit will be cancelled. The plan carries on."), none: "" }[payment];
   return (
-    <div className="grid grid-cols-2 gap-2.5">
+    <div data-guide="change" className="grid grid-cols-2 gap-2.5">
       <Btn tone="line" onClick={() => setOpen("move")}>{t("Change time")}</Btn>
       <Btn tone="line" className="!text-danger" onClick={() => setOpen("cancel")}>{t("Cancel visit")}</Btn>
       <Sheet open={open === "move"} close={() => setOpen("")} title={t("Pick a new time")}>
@@ -75,7 +75,7 @@ export function RateVisit({ id, staff, rating }: { id: string; staff: string; ra
   return (
     <section className="glass rounded-[1.9rem] p-5 text-center">
       <h2 className="text-[18.5px] font-semibold text-fg">{sent ? t("Thank you. {name} will love that.", { name: staff }) : t("How was the visit with {name}?", { name: staff })}</h2>
-      <div className="mt-3 flex justify-center">
+      <div data-guide="rate" className="mt-3 flex justify-center">
         {[1, 2, 3, 4, 5].map((x) => (
           <button key={x} type="button" disabled={sent} aria-label={x === 1 ? t("1 star") : t("{n} stars", { n: x })} aria-pressed={n === x} onClick={() => setN(x)} className={`tap inline-flex h-13 w-13 items-center justify-center ${x <= n ? "text-lime-600" : "text-fg/25 dark:text-fg/45"}`}><AppIcon name="star" size={37} fill={x <= n} /></button>
         ))}

@@ -50,7 +50,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
           <h1 className="mt-4 text-[29px] font-semibold leading-tight text-fg">{person.name}</h1>
           <p className="mt-1 text-[15.5px] text-fg/65">{[person.relationship && (mine || me.role === "office") ? t(person.relationship) : "", person.town].filter(Boolean).join(" · ")}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            {canBook ? <LiquidButton href={`/connect/book?who=${id}`}>{t("Book a visit")}</LiquidButton> : null}
+            {canBook ? <LiquidButton href={`/connect/book?who=${id}`} data-guide="book">{t("Book a visit")}</LiquidButton> : null}
             <Link href={`/connect/messages/${id}`} className="btn btn-white !min-h-12"><AppIcon name="chat" size={19} /> {t("Message")}</Link>
           </div>
         </div>

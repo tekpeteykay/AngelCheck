@@ -2,6 +2,7 @@ import { askToDelete, openBilling, setPhoto, signOutEverywhere } from "../../act
 import { AppIcon, type AppIconName } from "@/components/app/AppIcon";
 import { ActionButton, Outside, PhotoButton } from "@/components/app/client";
 import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
+import { GuideRow } from "@/components/app/Guide";
 import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
 import { ThemeRow } from "@/components/app/Theme";
 import { CheckSwitch, EditMe, EmailSwitch, InstallRow } from "@/components/app/YouParts";
@@ -31,7 +32,7 @@ export default async function You() {
           </div>
         </section>
 
-        {me.role === "staff" ? <div className="tray"><LinkRow href={`/connect/visitors/${me.id}`} icon="badge" title={t("Your profile")} sub={t("What families see about you")} /></div> : null}
+        {me.role === "staff" ? <div className="tray"><LinkRow guide="profile" href={`/connect/visitors/${me.id}`} icon="badge" title={t("Your profile")} sub={t("What families see about you")} /></div> : null}
 
         {plans.length ? (
           <section>
@@ -66,6 +67,7 @@ export default async function You() {
         <section>
           <Heading>{t("Help")}</Heading>
           <div className="tray space-y-2">
+            <GuideRow who={me.id} />
             <Row href="mailto:hello@angelcheck.org" icon="mail" title={t("Email our team")} />
             <Row href="/faqs" icon="outside" title={t("Questions and answers")} sub={t("Opens in your browser")} />
             <Row href="/stay-safe" icon="shieldLeaf" title={t("Staying safe from scams")} sub={t("Opens in your browser")} />

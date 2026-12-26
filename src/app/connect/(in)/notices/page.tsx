@@ -20,7 +20,7 @@ export default async function Notices() {
       {list.length ? (
         <div className="cx-in tray space-y-2">
           {list.map((n) => (
-            <Link key={n.id} href={n.url} className="leaf tap flex items-start gap-3.5 p-4">
+            <Link key={n.id} data-guide="notice" href={n.url} className="leaf tap flex items-start gap-3.5 p-4">
               <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${n.icon === "alert" ? "bg-bad-soft text-bad" : n.read_at ? "bg-well text-accent" : "bg-lime-500 text-navy-900"}`}><AppIcon name={n.icon} size={21} /></span>
               <span className="min-w-0 flex-1">
                 <span dir="auto" className="block font-display text-[16px] rtl:text-right font-semibold leading-snug text-fg">{n.title}</span>

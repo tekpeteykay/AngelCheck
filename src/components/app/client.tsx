@@ -84,7 +84,7 @@ export function Spinner() {
   return <span aria-hidden className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" />;
 }
 /** The full-width liquid button, for the one main thing on a screen. */
-export function MainButton({ busy, children, ...rest }: { busy?: boolean; children: ReactNode; variant?: "lime" | "navy" | "white"; type?: "button" | "submit"; onClick?: () => void; disabled?: boolean; href?: string; icon?: "arrowUpRight" | "tick" | "arrowRight" }) {
+export function MainButton({ busy, children, ...rest }: { busy?: boolean; children: ReactNode; variant?: "lime" | "navy" | "white"; type?: "button" | "submit"; onClick?: () => void; disabled?: boolean; href?: string; icon?: "arrowUpRight" | "tick" | "arrowRight"; "data-guide"?: string }) {
   return (
     <LiquidButton size="lg" className="liquid-wide" iconNode={busy ? <Spinner /> : undefined} {...rest} disabled={busy || rest.disabled}>
       {children}
@@ -162,7 +162,7 @@ export function ActForm({ action, children, submit, className, onDone, liquid }:
       }}
     >
       {children}
-      <div className="mt-6">{liquid ? <MainButton type="submit" busy={busy}>{submit}</MainButton> : <Btn type="submit" busy={busy} className="w-full">{submit}</Btn>}</div>
+      <div data-guide="submit" className="mt-6">{liquid ? <MainButton type="submit" busy={busy}>{submit}</MainButton> : <Btn type="submit" busy={busy} className="w-full">{submit}</Btn>}</div>
     </form>
   );
 }
@@ -179,9 +179,9 @@ export function Field({ label, hint, area, ...rest }: { label: string; hint?: st
 }
 
 /** Choices shown as pills. Works inside a form through hidden boxes. */
-export function Chips({ name, options, value, onChange, many }: { name?: string; options: { value: string; label: string }[]; value: string[]; onChange: (v: string[]) => void; many?: boolean }) {
+export function Chips({ name, options, value, onChange, many, guide }: { guide?: string; name?: string; options: { value: string; label: string }[]; value: string[]; onChange: (v: string[]) => void; many?: boolean }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div data-guide={guide} className="flex flex-wrap gap-2">
       {options.map((o) => {
         const on = value.includes(o.value);
         return (
@@ -228,7 +228,7 @@ export function PhotoButton({ save, children }: { save: (f: FormData) => Promise
   const t = useT();
   const { busy, act } = useAct();
   return (
-    <label className="tap relative inline-block cursor-pointer">
+    <label data-guide="photo" className="tap relative inline-block cursor-pointer rounded-[2.4rem]">
       {children}
       <span className="absolute -bottom-1 -end-1 inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-lime-500 text-navy-900">{busy ? <Spinner /> : <AppIcon name="camera" size={17} />}</span>
       <input

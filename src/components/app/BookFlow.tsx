@@ -16,6 +16,7 @@ import { CancelBooking } from "./ClientVisit";
 import { Btn, Chips, MainButton, Outside, useAct, useToast } from "./client";
 import { Avatar, Cover } from "./kit";
 import { RemoveSheet } from "./RemovePerson";
+import { GuidePart } from "./Guide";
 import { SwipeRow } from "./SwipeRow";
 import { TimePicker } from "./TimePicker";
 import { DayPicker } from "./WeekStrip";
@@ -203,6 +204,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
 
   return (
     <main className="cx-top min-h-svh px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+8rem)]">
+      <GuidePart name={`book-${step}`} />
       <header className="flex items-center gap-3">
         <button type="button" onClick={back} aria-label={t("Back")} className="glass tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="chevronLeft" size={22} className="icon-directional" /></button>
         <div role="img" aria-label={t("Step {n} of {total}", { n: steps.indexOf(step) + 1, total: steps.length })} className="flex flex-1 gap-1.5">
@@ -227,9 +229,9 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                   <AppIcon name="chevronRight" size={20} className="icon-directional me-2 text-fg/50" />
                 </>
               );
-              return p.mine ? <SwipeRow key={p.id} id={p.id} open={slidNow} setOpen={setSlid} label={t("Remove {name}", { name: p.first })} onBin={() => setRemoving(p.id)} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" onClick={pick} className={look}>{inside}</button>;
+              return p.mine ? <SwipeRow key={p.id} id={p.id} open={slidNow} setOpen={setSlid} label={t("Remove {name}", { name: p.first })} onBin={() => setRemoving(p.id)} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" data-guide="person" onClick={pick} className={look}>{inside}</button>;
             })}
-            <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? t("New client") : t("Someone new")}</Link>
+            <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} data-guide="new" className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? t("New client") : t("Someone new")}</Link>
             {people.some((p) => p.mine) ? <p className="px-1 pt-2 text-center text-[14px] text-fg/60">{t("To remove someone, swipe their name to the left.")}</p> : null}
           </div>
         ) : null}
@@ -237,7 +239,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
         {step === "what" && office ? (
           <div className="space-y-5">
             <p className="text-[15.5px] text-fg/70">{`You’re booking for ${person?.first}. Payment is arranged by the team.`}</p>
-            <Chips options={[30, 60, 90, 120].map((m) => ({ value: String(m), label: minutesLabel(m, t) }))} value={[String(minutes)]} onChange={(v) => setMinutes(Number(v[0]))} />
+            <Chips guide="length" options={[30, 60, 90, 120].map((m) => ({ value: String(m), label: minutesLabel(m, t) }))} value={[String(minutes)]} onChange={(v) => setMinutes(Number(v[0]))} />
           </div>
         ) : null}
 
@@ -250,7 +252,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                 <AppIcon name="chevronRight" size={20} className="icon-directional" />
               </button>
             ))}
-            <div role="tablist" className="grid grid-cols-2 rounded-full bg-card/60 p-1">
+            <div role="tablist" data-guide="often" className="grid grid-cols-2 rounded-full bg-card/60 p-1">
               {[[t("Just once"), false], [t("Regular visits"), true]].map(([label, r]) => (
                 <button key={String(label)} type="button" role="tab" aria-selected={regular === r} onClick={() => setRegular(r as boolean)} className={cx("min-h-12 rounded-full text-[15.5px] font-semibold transition-colors", regular === r ? "bg-pick text-white" : "text-fg/75")}>{label}</button>
               ))}
@@ -258,7 +260,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             {!regular ? (
               <div className="grid grid-cols-2 gap-3">
                 {offers.filter((o) => o.kind === "one-off").map((o, i) => (
-                  <button key={o.id} type="button" onClick={() => pickOffer(o)} className="melt tap flex min-h-[15.5rem] flex-col justify-end !rounded-[1.7rem] p-4 text-start" style={{ "--melt": "30%" } as React.CSSProperties}>
+                  <button key={o.id} type="button" data-guide="offer" onClick={() => pickOffer(o)} className="melt tap flex min-h-[15.5rem] flex-col justify-end !rounded-[1.7rem] p-4 text-start" style={{ "--melt": "30%" } as React.CSSProperties}>
                     <Cover src={shots[i % shots.length]} sizes="240px" />
                     <span className="font-display text-[22px] font-semibold leading-tight">{minutesLabel(o.minutes, t)}</span>
                     <span className="mt-1 text-[14px] leading-snug text-white/85">{o.summary}</span>
@@ -269,7 +271,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             ) : (
               <div className="space-y-3">
                 {offers.filter((o) => o.kind !== "one-off").map((o) => (
-                  <button key={o.id} type="button" onClick={() => pickOffer(o)} className={cx("tap block w-full rounded-[1.8rem] p-5 text-start", o.best && o.kind === "subscription" ? "mist-navy" : "glass text-fg")}>
+                  <button key={o.id} type="button" data-guide="offer" onClick={() => pickOffer(o)} className={cx("tap block w-full rounded-[1.8rem] p-5 text-start", o.best && o.kind === "subscription" ? "mist-navy" : "glass text-fg")}>
                     <span className="flex items-start justify-between gap-3">
                       <span className="font-display text-[20px] font-semibold leading-tight">{o.name}</span>
                       <span className="shrink-0 text-end"><span className="font-display text-[21px] font-semibold">{pounds(o.price)}</span><span className="block text-[13px] opacity-75">{t("every 4 weeks")}</span></span>
@@ -294,7 +296,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             {isPlan ? (
               <div>
                 <p className="mb-3 text-[15.5px] text-fg/70">{offer.days === 5 ? t("We’ll visit every weekday.") : `${offer.days === 1 ? t("Pick one day.") : t("Pick {n} days.", { n: offer.days })} ${offer.everyWeeks === 1 ? t("We’ll come every week.") : t("We’ll come every {n} weeks.", { n: offer.everyWeeks })}`}</p>
-                <Chips many options={[1, 2, 3, 4, 5, 6, 7].slice(0, offer.weekdays ? 5 : 7).map((d) => ({ value: String(d), label: dayName(d, t) }))} value={days.map(String)} onChange={(v) => { if (offer.days < 5) toggleDay(Number(v.find((x) => !days.includes(Number(x))) ?? days.find((x) => !v.includes(String(x))))); }} />
+                <Chips guide="days" many options={[1, 2, 3, 4, 5, 6, 7].slice(0, offer.weekdays ? 5 : 7).map((d) => ({ value: String(d), label: dayName(d, t) }))} value={days.map(String)} onChange={(v) => { if (offer.days < 5) toggleDay(Number(v.find((x) => !days.includes(Number(x))) ?? days.find((x) => !v.includes(String(x))))); }} />
               </div>
             ) : null}
             <div>
@@ -308,11 +310,11 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
 
         {step === "extras" ? (
           <div className="space-y-7">
-            <Chips many options={taskIdeas.map((idea) => ({ value: idea, label: t(idea) }))} value={tasks} onChange={setTasks} />
+            <Chips guide="ideas" many options={taskIdeas.map((idea) => ({ value: idea, label: t(idea) }))} value={tasks} onChange={setTasks} />
             {visitors.length ? (
               <div>
                 <p className="mb-3 px-1 text-[15.5px] font-semibold text-fg">{t("Ask for someone you know?")}</p>
-                <div className="no-scrollbar -mx-[1.15rem] flex gap-3 overflow-x-auto px-[1.15rem]">
+                <div data-guide="visitor" className="no-scrollbar -mx-[1.15rem] flex gap-3 overflow-x-auto px-[1.15rem]">
                   {visitors.map((v) => (
                     <button key={v.id} type="button" aria-pressed={staff === v.id} onClick={() => setStaff(staff === v.id ? "" : v.id)} className={cx("tap flex w-28 shrink-0 flex-col items-center rounded-[1.6rem] p-3", staff === v.id ? "bg-pick text-white" : "glass text-fg")}>
                       <Avatar who={v} size={58} /><span className="mt-2 w-full truncate text-center text-[15px] font-semibold">{v.first}</span>
@@ -324,7 +326,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
             ) : null}
             <div>
               <label htmlFor="ask" className="mb-2 block px-1 text-[15.5px] font-semibold text-fg">{t("Anything we should know?")}</label>
-              <textarea id="ask" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600} placeholder={t("For example: she’d love to talk about her garden")} className="field" />
+              <textarea id="ask" data-guide="note" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600} placeholder={t("For example: she’d love to talk about her garden")} className="field" />
             </div>
           </div>
         ) : null}
@@ -361,7 +363,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
               {offer?.after ? <p className="mt-2 text-[14px] leading-snug text-fg/70">{t("{price} every 4 weeks after your first {n} months.", { price: pounds(offer.after.price), n: offer.after.months })}</p> : null}
             </div>
             {offer && !office ? (
-              <label className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-card/60 p-4 text-[15px] leading-snug text-fg">
+              <label data-guide="agree" className="flex cursor-pointer items-start gap-3.5 rounded-[1.6rem] bg-card/60 p-4 text-[15px] leading-snug text-fg">
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-accent" />
                 <span>{withParts(t("{name} is happy with this, and I agree to the [terms].", { name: person.first }), (words) => <Outside href="/legal/terms" className="font-semibold underline">{words}</Outside>)}{isPlan ? ` ${t("I understand the plan renews every 4 weeks until I cancel it.")}` : ""}</span>
               </label>
@@ -374,11 +376,11 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
       {step !== "who" && !(step === "what" && !office) ? (
         <>
           <div className="cx-nav-fade !h-32" />
-          <div className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+1.1rem)]">
+          <div data-floor className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+1.1rem)]">
             {step === "check" ? (
-              <MainButton busy={busy} disabled={!!offer && !office && !agreed} onClick={send}>{offer && !office && pay === "now" ? t("Book and pay {price}", { price: pounds(offer.price) }) : t("Book it")}</MainButton>
+              <MainButton data-guide="send" busy={busy} disabled={!!offer && !office && !agreed} onClick={send}>{offer && !office && pay === "now" ? t("Book and pay {price}", { price: pounds(offer.price) }) : t("Book it")}</MainButton>
             ) : (
-              <Btn className="w-full" disabled={!ready} onClick={() => setStep(steps[steps.indexOf(step) + 1])}>
+              <Btn data-guide="next" className="w-full" disabled={!ready} onClick={() => setStep(steps[steps.indexOf(step) + 1])}>
                 {step === "when" && daysLeft > 0 ? (daysLeft === 1 ? t("Pick 1 more day") : t("Pick {n} more days", { n: daysLeft })) : step === "when" && !time ? t("Pick a time") : step === "camera" && !camera ? t("Pick one") : step === "extras" && !tasks.length && !ask && !staff ? t("Skip this") : t("Next")}
               </Btn>
             )}
@@ -395,7 +397,7 @@ function Line({ k, v, strong, change }: { k: string; v: string; strong?: boolean
   return (
     <div className="flex items-start justify-between gap-3 py-3">
       <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd dir="auto" className={cx("break-words text-fg rtl:text-right", strong ? "font-display text-[19px] font-semibold" : "text-[16px] font-medium")}>{v}</dd></div>
-      {change ? <button type="button" aria-label={`${t("Change")}: ${k}`} onClick={change} className="-me-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">{t("Change")}</button> : null}
+      {change ? <button type="button" data-guide="change" aria-label={`${t("Change")}: ${k}`} onClick={change} className="-me-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">{t("Change")}</button> : null}
     </div>
   );
 }

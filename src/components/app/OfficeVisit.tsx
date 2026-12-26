@@ -12,7 +12,7 @@ import { Avatar } from "./kit";
 /** Visitors who said they can go. One tap gives them the visit and tells everyone. */
 export function Offers({ id, choices, title = "They can do this visit" }: { id: string; choices: Choice[]; title?: string }) {
   return (
-    <section className="glass rounded-[2rem] p-4">
+    <section data-guide="offers" className="glass rounded-[2rem] p-4">
       <h2 className="px-1 text-[19px] font-semibold text-fg">{title}</h2>
       <p className="mb-3.5 mt-1 px-1 text-[15px] leading-snug text-fg/70">Approve one, and we’ll tell the family who’s coming.</p>
       <OfferRows id={id} choices={choices} />
@@ -41,11 +41,11 @@ export function AssignVisitor({ id, choices, current, asked }: { id: string; cho
   const { busy, act } = useAct();
   return (
     <>
-      {current ? <Btn tone="navy" className="w-full" icon="people" onClick={() => setOpen(true)}>Send someone else</Btn> : (
+      {current ? <Btn data-guide="assign" tone="navy" className="w-full" icon="people" onClick={() => setOpen(true)}>Send someone else</Btn> : (
         <section className="mist-navy rounded-[2rem] p-5">
           <h2 className="text-[19px] font-semibold">Who should go?</h2>
           <p className="mb-4 mt-1 text-[15px] text-white/80">{asked ? `The family asked for ${asked}.` : "The family is waiting to hear who’s coming."}</p>
-          <MainButton onClick={() => setOpen(true)}>Choose a visitor</MainButton>
+          <MainButton data-guide="assign" onClick={() => setOpen(true)}>Choose a visitor</MainButton>
         </section>
       )}
       <Sheet open={open} close={() => setOpen(false)} title="Choose a visitor">
@@ -84,7 +84,7 @@ export function CheckUpdate({ id, mood, note, shared, family, children }: { id: 
       <Chips options={moods.map((x) => ({ value: x.id, label: x.label }))} value={m} onChange={setM} />
       <textarea aria-label="Update for the family" value={text} onChange={(e) => setText(e.target.value)} className="field mt-4 !min-h-40" />
       {children}
-      <div className="mt-5"><MainButton variant="navy" icon="tick" busy={busy} onClick={() => act(() => approveUpdate(id, m[0], text))}>Share with family</MainButton></div>
+      <div className="mt-5"><MainButton data-guide="update" variant="navy" icon="tick" busy={busy} onClick={() => act(() => approveUpdate(id, m[0], text))}>Share with family</MainButton></div>
     </section>
   );
 }

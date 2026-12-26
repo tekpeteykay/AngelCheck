@@ -174,7 +174,7 @@ export function ChecksForm({ id, known, photo }: { id: string; known: Values; ph
         </SavedValuesProvider>
       </div>
       <div className="mt-6 space-y-2.5">
-        {at === last ? <MainButton key="send" type="submit" icon="tick" busy={busy}>{t("Send my details")}</MainButton> : <Btn key="next" type="submit" className="w-full" busy={adding}>{t("Next")}</Btn>}
+        {at === last ? <MainButton key="send" type="submit" icon="tick" busy={busy}>{t("Send my details")}</MainButton> : <Btn key="next" data-guide="next" type="submit" className="w-full" busy={adding}>{t("Next")}</Btn>}
         {at > 0 ? <Btn tone="line" className="w-full" disabled={busy} onClick={back}>{t("Back")}</Btn> : null}
         <p className="flex items-center justify-center gap-1.5 pt-1 text-[14px] text-fg/60"><AppIcon name="tick" size={15} /> {t("Saved on this phone as you go")}</p>
       </div>

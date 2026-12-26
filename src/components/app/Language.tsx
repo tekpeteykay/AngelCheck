@@ -68,7 +68,7 @@ export function LanguagePill({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" aria-haspopup="dialog" aria-label={`${t("Choose your language")}: ${now.name}`} onClick={() => setOpen(true)} className={cx("tap inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-[14px] font-semibold", className)}>
+      <button type="button" data-guide="language" aria-haspopup="dialog" aria-label={`${t("Choose your language")}: ${now.name}`} onClick={() => setOpen(true)} className={cx("tap inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-[14px] font-semibold", className)}>
         <Flag code={now.flag} className="h-[15px] w-[22px] shrink-0" />
         {now.code.toUpperCase()}
         <AppIcon name="chevronDown" size={15} />
@@ -85,7 +85,7 @@ export function LanguageRow() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="leaf tap flex min-h-16 w-full items-center gap-3.5 p-3 text-start">
+      <button type="button" data-guide="language" aria-haspopup="dialog" onClick={() => setOpen(true)} className="leaf tap flex min-h-16 w-full items-center gap-3.5 p-3 text-start">
         <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent"><AppIcon name="globe" size={21} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-[16px] font-semibold text-fg">{t("Language")}</span>

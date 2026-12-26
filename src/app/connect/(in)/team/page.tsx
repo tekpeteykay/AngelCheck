@@ -45,10 +45,10 @@ export default async function Team({ searchParams }: PageProps<"/connect/team">)
   return (
     <main className="cx-page">
       <Live every={20} />
-      <Top title="People" right={<Link href={clientsTab ? "/connect/clients/new" : "/connect/visitors/new"} className="btn btn-sm btn-lime"><AppIcon name="plus" size={18} /> {clientsTab ? "Client" : "Visitor"}</Link>} />
+      <Top title="People" right={<Link href={clientsTab ? "/connect/clients/new" : "/connect/visitors/new"} data-guide="add" className="btn btn-sm btn-lime"><AppIcon name="plus" size={18} /> {clientsTab ? "Client" : "Visitor"}</Link>} />
       <div className="cx-in space-y-4">
-        <nav aria-label="Visitors or clients" className="grid grid-cols-2 rounded-full bg-card/60 p-1"><Link href="/connect/team" aria-current={!clientsTab ? "page" : undefined} className={tab(!clientsTab)}>Visitors</Link><Link href="/connect/team?show=clients" aria-current={clientsTab ? "page" : undefined} className={tab(clientsTab)}>Clients</Link></nav>
-        <form className="relative">{clientsTab ? <input type="hidden" name="show" value="clients" /> : null}<input type="search" name="q" aria-label="Search by name" placeholder="Search by name" defaultValue={q} className="field !pl-12" /><AppIcon name="search" size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg/50" /></form>
+        <nav aria-label="Visitors or clients" data-guide="tabs" className="grid grid-cols-2 rounded-full bg-card/60 p-1"><Link href="/connect/team" aria-current={!clientsTab ? "page" : undefined} className={tab(!clientsTab)}>Visitors</Link><Link href="/connect/team?show=clients" aria-current={clientsTab ? "page" : undefined} className={tab(clientsTab)}>Clients</Link></nav>
+        <form data-guide="search" className="relative">{clientsTab ? <input type="hidden" name="show" value="clients" /> : null}<input type="search" name="q" aria-label="Search by name" placeholder="Search by name" defaultValue={q} className="field !pl-12" /><AppIcon name="search" size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg/50" /></form>
         {!clientsTab ? (
           shownStaff.length ? <div className="tray space-y-2">{shownStaff.map((u) => { const d = doing(u.id); return (
             <Link key={u.id} href={`/connect/visitors/${u.id}`} className={`leaf tap flex items-center gap-3.5 p-3.5 ${u.active ? "" : "opacity-60"}`}>

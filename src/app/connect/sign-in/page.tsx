@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AnimatedLogo } from "@/components/AnimatedLogo";
+import { Guide } from "@/components/app/Guide";
 import { InstallPopup } from "@/components/app/Install";
 import { SignIn } from "@/components/app/SignIn";
 import { WelcomeSlides } from "@/components/app/Slides";
@@ -37,6 +38,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/connect/s
         </div>
       </div>
       {ready && !invited ? <InstallPopup wait={5500} /> : null}
+      {ready ? <Guide role={null} who="new" seen={[]} /> : null}
     </main>
   );
 }

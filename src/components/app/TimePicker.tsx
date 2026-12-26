@@ -14,7 +14,7 @@ export function TimePicker({ value, onChange }: { value: string; onChange: (time
   const t = useT();
   const known = parts.some(([, times]) => times.includes(value));
   return (
-    <div className="space-y-4">
+    <div data-guide="time" className="space-y-4">
       {parts.map(([name, times], i) => (
         <div key={name}>
           <p className="mb-2 px-1 text-[14.5px] font-semibold text-fg">{t(name)}</p>

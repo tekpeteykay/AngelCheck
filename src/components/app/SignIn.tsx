@@ -66,7 +66,7 @@ export function SignIn({ ready, demo }: { ready: boolean; demo: boolean }) {
         <form noValidate className="cx-in" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <h1 className="text-[31px] font-semibold leading-[1.12]">{t("Someone you love, in good company.")}</h1>
           <p className="mt-2.5 text-[16px] leading-relaxed text-white/85">{t("Book visits, see how they’re going, and stay close from anywhere.")}</p>
-          <div className="mt-5">
+          <div data-guide="email" className="mt-5">
             <label htmlFor="email" className="mb-1.5 block px-1 text-[14.5px] font-semibold">{t("Your email")}</label>
             <input id="email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" dir="ltr" aria-invalid={!!error} className="field" />
           </div>

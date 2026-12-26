@@ -24,7 +24,7 @@ export default async function ClientPage({ params }: PageProps<"/connect/clients
       <div className="cx-in space-y-6">
         <div className="text-center"><Avatar who={c} size={100} className="ring-4 ring-white dark:ring-rim" /><h1 className="mt-4 text-[28px] font-semibold leading-tight text-fg">{c.name || c.email}</h1><p className="mt-1 text-[15px] text-fg/65">{c.last_seen_at ? `Last here: ${ago(c.last_seen_at).toLowerCase()}` : "Hasn’t signed in yet"}</p></div>
         <div className="grid grid-cols-2 gap-2.5">{c.phone ? <a href={`tel:${c.phone}`} className="btn btn-white"><AppIcon name="phone" size={19} /> Call</a> : null}<a href={`mailto:${c.email}`} className="btn btn-white"><AppIcon name="mail" size={19} /> Email</a></div>
-        <section><Heading>Looks after</Heading><div className="tray space-y-2">
+        <section><Heading>Looks after</Heading><div data-guide="people" className="tray space-y-2">
           {own.map((p) => <Link key={p.id} href={`/connect/family/${p.id}`} className="leaf tap flex items-center gap-3.5 p-3.5"><Avatar who={p} size={52} /><span className="min-w-0 flex-1"><span className="block truncate font-display text-[17px] font-semibold text-fg">{p.name}</span><span className="block text-[14.5px] text-fg/65">{[p.relationship, p.town].filter(Boolean).join(" · ")}</span></span><AppIcon name="chevronRight" size={19} className="text-fg/50" /></Link>)}
           <LinkRow href={`/connect/family/new?owner=${id}`} icon="plus" title="Add someone" />
         </div></section>

@@ -56,7 +56,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
           <h1 className="text-[29px] font-semibold leading-[1.12]">{v.title}</h1>
           <p className="mt-1.5 text-[16.5px] text-white/90">{t("{day}, {time}", { day: longDay(v.starts_at, t), time: clock(v.starts_at) })}</p>
           {me.role === "client" ? <span className="text-white"><YourTime at={v.starts_at} /></span> : null}
-          <div className="mt-5"><StepBars status={v.status} dark /></div>
+          <div data-guide="progress" className="mt-5"><StepBars status={v.status} dark /></div>
         </div>
       </div>
 
@@ -113,7 +113,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         {me.role === "office" && cam.spans.length ? <Recording cam={cam} settings={filming} first={v.person.first} /> : null}
 
         {v.staff && me.role !== "staff" ? (
-          <Link href={`/connect/visitors/${v.staff.id}`} className="glass tap flex items-center gap-4 rounded-[1.9rem] p-4">
+          <Link href={`/connect/visitors/${v.staff.id}`} data-guide="visitor" className="glass tap flex items-center gap-4 rounded-[1.9rem] p-4">
             <Avatar who={v.staff} size={62} />
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] text-fg/65">{me.role === "office" ? t("Visitor") : t("Your visitor")}</span>
@@ -135,7 +135,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         </Card>
 
         {me.role === "office" ? change : null}
-        <Link href={`/connect/messages/${person.id}`} className="btn btn-white w-full"><AppIcon name="chat" size={20} /> {t("Send a message")}</Link>
+        <Link href={`/connect/messages/${person.id}`} data-guide="message" className="btn btn-white w-full"><AppIcon name="chat" size={20} /> {t("Send a message")}</Link>
         {me.role === "client" ? <p className="px-3 text-center text-[13.5px] leading-snug text-fg/65">{withParts(t("AngelCheck isn’t an emergency service. If someone is in danger, [call 999]."), (words) => <a href="tel:999" className="font-semibold underline">{words}</a>)}</p> : null}
       </div>
     </main>
@@ -172,7 +172,7 @@ async function StaffFacts({ person, visit }: { person: Person; visit: Visit }) {
   return (
     <>
       {today ? (
-        <div className="flex flex-wrap gap-2 py-3">
+        <div data-guide="route" className="flex flex-wrap gap-2 py-3">
           <Outside href={map} className="btn btn-sm btn-navy"><AppIcon name="pinCheck" size={17} /> {t("Directions")}</Outside>
           {person.phone ? <a href={`tel:${person.phone}`} className="btn btn-sm btn-line"><AppIcon name="phone" size={17} /> {t("Call {name}", { name: firstName(person.name) })}</a> : null}
         </div>

@@ -8,6 +8,7 @@ import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, getAppT
 import { notify, notifyOffice, push, pushId } from "@/lib/app/notify";
 import { appSettings, deletePhotos, family, messages, newId, notices, now, offers, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
 import { langOf, tFor } from "@/lib/app/language";
+import { allTips } from "@/lib/app/guide";
 import { offerId, openVisitFor, takeOffers } from "@/lib/app/offers";
 import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
@@ -154,6 +155,18 @@ export async function savePrefs(prefs: { push?: boolean; email?: boolean }): Pro
   await users.update(me.id, { prefs: { ...me.prefs, ...(typeof prefs.push === "boolean" ? { push: prefs.push } : {}), ...(typeof prefs.email === "boolean" ? { email: prefs.email } : {}) } });
   refresh();
   return { ok: true };
+}
+
+/** Tips of the first-time guide they have now seen. Nothing on the screen changes, so nothing is refreshed. */
+export async function guideSeen(ids: string[]): Promise<void> {
+  const me = await getUser();
+  if (!me || !Array.isArray(ids)) return;
+  const guide = [...allTips].filter((id) => ids.includes(id) || me.prefs.guide?.includes(id));
+  if (guide.length !== (me.prefs.guide?.length ?? 0)) await users.update(me.id, { prefs: { ...me.prefs, guide } });
+}
+export async function forgetGuide(): Promise<void> {
+  const me = await getUser();
+  if (me) await users.update(me.id, { prefs: { ...me.prefs, guide: [] } });
 }
 
 export async function askToDelete(): Promise<Result> {

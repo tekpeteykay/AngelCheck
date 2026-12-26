@@ -14,7 +14,7 @@ export function EditMe({ name, phone }: { name: string; phone: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="glass-chip tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold"><AppIcon name="pencil" size={16} /> {t("Edit")}</button>
+      <button type="button" data-guide="me" onClick={() => setOpen(true)} className="glass-chip tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold"><AppIcon name="pencil" size={16} /> {t("Edit")}</button>
       <Sheet open={open} close={() => setOpen(false)} title={t("Your details")}>
         <ActForm action={saveMe} submit={t("Save")} onDone={() => setOpen(false)}>
           <div className="space-y-5"><Field name="name" label={t("Your name")} autoComplete="name" defaultValue={name} /><PhoneBox label={t("Phone number")} value={phone} /></div>

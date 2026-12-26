@@ -41,6 +41,8 @@ export type AppUser = {
     office?: boolean;
     /** A join link that hasn't been used yet. */
     invite?: { key: string; by: string; until: string };
+    /** Tips of the first-time guide they have seen (lib/app/guide.ts). */
+    guide?: string[];
   };
   active: boolean;
   session_version: number;

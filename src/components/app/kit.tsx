@@ -122,11 +122,11 @@ export function Empty({ icon, title, text, children }: { icon: AppIconName; titl
 }
 
 /** One visit in a list. */
-export function VisitRow({ v, show = "person", href }: { v: VisitView; show?: "person" | "both"; href?: string }) {
+export function VisitRow({ v, show = "person", href, guide = "visit" }: { v: VisitView; show?: "person" | "both"; href?: string; guide?: string }) {
   const t = useT();
   const face = show === "person" && v.staff ? v.staff : v.person;
   return (
-    <Link href={href ?? `/connect/visits/${v.id}`} className="leaf tap flex items-center gap-3.5 p-3.5">
+    <Link href={href ?? `/connect/visits/${v.id}`} data-guide={guide} className="leaf tap flex items-center gap-3.5 p-3.5">
       <Avatar who={face} size={50} />
       <span className="min-w-0 flex-1">
         <span className="block break-words font-display text-[16.5px] font-semibold leading-snug text-fg">{show === "both" ? v.person.name : v.title}</span>
@@ -246,9 +246,9 @@ export function Fact({ icon, label, children }: { icon: AppIconName; label: stri
   );
 }
 
-export function LinkRow({ href, icon, title, sub, right }: { href: string; icon?: AppIconName; title: string; sub?: string; right?: ReactNode }) {
+export function LinkRow({ href, icon, title, sub, right, guide }: { guide?: string; href: string; icon?: AppIconName; title: string; sub?: string; right?: ReactNode }) {
   return (
-    <Link href={href} className="leaf tap flex min-h-16 items-center gap-3.5 p-3">
+    <Link href={href} data-guide={guide} className="leaf tap flex min-h-16 items-center gap-3.5 p-3">
       {icon ? (
         <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-well text-accent">
           <AppIcon name={icon} size={21} />

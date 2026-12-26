@@ -123,6 +123,7 @@ export function SwipeRow({ id, open, setOpen, label, onBin, onTap, className, ch
             else if (isOpen) settle(false);
             else onTap();
           }}
+          data-guide="person"
           className={cx("w-full", className)}
         >
           {children}
