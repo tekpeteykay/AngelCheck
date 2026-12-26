@@ -313,7 +313,7 @@
  "The regular visits waiting to be paid for will be cancelled too.": "سيتم أيضًا إلغاء الزيارات المنتظمة التي تنتظر الدفع.",
  "This doesn’t stop your plan payments. You can use the plan for someone else, or change it under You.": "لا يوقف هذا مدفوعات باقتك. يمكنك استخدام الباقة لشخص آخر، أو تغييرها في صفحة حسابي.",
  "This doesn’t stop the plan payments. Whoever pays for the plan can change it under You.": "لا يوقف هذا مدفوعات الباقة. يمكن لمن يدفع ثمنها تغييرها في صفحة حسابي.",
- "To remove someone, press and hold their name.": "لإزالة شخص، اضغط مطولًا على اسمه.",
+ "To remove someone, swipe their name to the left.": "لإزالة شخص، اسحب اسمه إلى اليمين.",
  "Remove {name}": "إزالة {name}",
  "Add someone": "إضافة شخص",
  "Tell us about them": "أخبرنا عن هذا الشخص",
