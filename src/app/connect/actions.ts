@@ -318,16 +318,48 @@ export async function tellMeWhenYouVisit(rawPostcode: string): Promise<Result> {
   return { ok: true, message: say("Thank you. We’ll tell you when we reach you.") };
 }
 
-export async function archivePerson(id: string): Promise<Result> {
+/** Someone's repeating bookings that still matter: paid for, or waiting to be. */
+async function regularsOf(personId: string) {
+  const all = await Promise.all((await series.list({ eq: { person_id: personId } })).map(async (s) => ({ s, link: await getPaymentLink(s.pay_token) })));
+  return { all, unpaid: all.filter((r) => r.link?.status === "pending"), paid: all.filter((r) => r.link?.status === "paid" || r.link?.status === "past_due") };
+}
+
+/** What stands in the way of removing someone. Visits have to be cancelled first; `plan` and `unpaid` are only pointed out. */
+export type Leaving = { visits: { id: string; at: string }[]; plan: "" | "yours" | "theirs"; unpaid: boolean };
+
+/** Asked before "Remove", so nobody loses sight of a booked visit or a plan they are still paying for. */
+export async function beforeRemoving(id: string): Promise<{ ok: true; leaving: Leaving } | { ok: false; error: string }> {
   const me = await requireUser("client", "office");
   const a = await personFor(me, id);
-  if (!a || (!a.mine && me.role !== "office")) return no("You can’t remove this person.");
-  const open = await visits.list({ eq: { person_id: id }, in: { status: openStatuses } });
-  if (open.length) return no("Please cancel their upcoming visits first.");
-  for (const s of await series.list({ eq: { person_id: id } })) await series.update(s.id, { paused: true });
+  if (!a || (!a.mine && me.role !== "office")) return { ok: false, error: say("Only the person who added them can remove them.") };
+  const [open, { paid, unpaid }] = await Promise.all([visits.list({ eq: { person_id: id }, in: { status: openStatuses }, order: ["starts_at", "asc"] }), regularsOf(id)]);
+  const plan = !paid.length ? "" : paid.some((r) => r.link!.customer_email.toLowerCase() === me.email) ? "yours" : "theirs";
+  return { ok: true, leaving: { visits: open.map((v) => ({ id: v.id, at: v.starts_at })), plan, unpaid: unpaid.length > 0 } };
+}
+
+/** `stay` keeps them on the screen they're on, such as the list in the booking screen. */
+export async function archivePerson(id: string, stay = false): Promise<Result> {
+  const me = await requireUser("client", "office");
+  const a = await personFor(me, id);
+  if (!a || (!a.mine && me.role !== "office")) return no("Only the person who added them can remove them.");
+  const booked = async () => (await visits.list({ eq: { person_id: id }, in: { status: openStatuses }, limit: 1 })).length > 0;
+  if (await booked()) return no("Please cancel their upcoming visits first.");
+  const { all, unpaid, paid } = await regularsOf(id);
+  // A plan nobody has paid for yet is called off with them, or it could still be paid for with no one to visit.
+  for (const { s, link } of unpaid) {
+    const buyer = (s.booked_by && (await users.get(s.booked_by))) || me;
+    const stopped = await takeBack({ ...buyer, email: link!.customer_email.toLowerCase() }, link!.token);
+    if (stopped) return stopped.ok ? no("The regular visits have just been paid for. Please pause them first.") : stopped;
+  }
+  const running = paid.some((r) => !r.s.paused);
+  for (const { s } of all) await series.update(s.id, { paused: true, filled_to: null });
+  // The nightly top-up may have added visits a moment ago, before the pause.
+  if (await booked()) return no("Please cancel their upcoming visits first.");
   await people.update(id, { archived: true });
+  if (running) await notifyOffice({ title: "Regular visits stopped", body: `${a.person.name} was removed from the app. The plan is still being paid for.`, url: "/connect", icon: "calendarHeart", email: "yes" });
   refresh();
-  return { ok: true, go: "/connect" };
+  const done = { message: say("{name} has been removed"), vars: { name: firstName(a.person.name) } };
+  return stay ? { ok: true, ...done } : { ok: true, go: "/connect", swap: true, ...done };
 }
 
 export async function invite(personId: string, f: FormData): Promise<Result> {
