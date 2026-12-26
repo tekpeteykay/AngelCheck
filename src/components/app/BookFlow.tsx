@@ -15,7 +15,8 @@ import { CameraChoice } from "./Camera";
 import { CancelBooking } from "./ClientVisit";
 import { Btn, Chips, MainButton, Outside, useAct, useToast } from "./client";
 import { Avatar, Cover } from "./kit";
-import { RemoveSheet, useHold } from "./RemovePerson";
+import { RemoveSheet } from "./RemovePerson";
+import { SwipeRow } from "./SwipeRow";
 import { TimePicker } from "./TimePicker";
 import { DayPicker } from "./WeekStrip";
 import { useT } from "../Language";
@@ -24,7 +25,7 @@ import { withParts } from "./parts";
 
 export type Offer = { id: string; kind: PlanKind; name: string; summary: string; allowance: string; minutes: number; price: number; after: { price: number; months: number } | null; days: number; everyWeeks: number; weekdays: boolean; best: boolean };
 type Plan = { token: string; name: string; minutes: number; left: number; total: number };
-type Props = { draft: string; office: boolean; camera: boolean; people: (Mini & { me: boolean; /** They may take this person off the list. Holding anyone else says who can. */ mine: boolean; town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; /** Bookings still waiting to be paid. */ unpaid: string[]; /** Set when they have just left the payment page. */ left: Unpaid | null; pay: "now" | "test" | "later" };
+type Props = { draft: string; office: boolean; camera: boolean; people: (Mini & { me: boolean; /** They may take this person off the list. */ mine: boolean; town: string; address: string; cover: "covered" | "not-covered" | "invalid" })[]; offers: Offer[]; plans: Plan[]; visitors: Mini[]; start: { who: string; day: string; staff: string }; /** Bookings still waiting to be paid. */ unpaid: string[]; /** Set when they have just left the payment page. */ left: Unpaid | null; pay: "now" | "test" | "later" };
 
 /** Prices are in pounds and written the British way everywhere, as on the website. The invisible marks keep the £ in front in Arabic. */
 const pounds = (p: number) => `\u2066${new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: p % 100 ? 2 : 0 }).format(p / 100)}\u2069`;
@@ -69,7 +70,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   const [find, setFind] = useState("");
   const [booked, setBooked] = useState<Booked | null>(null);
   const [removing, setRemoving] = useState("");
-  const hold = useHold(setRemoving);
+  const [slid, setSlid] = useState("");
 
   const person = people.find((p) => p.id === who);
   const leaving = people.find((p) => p.id === removing);
@@ -215,15 +216,20 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
         {step === "who" ? (
           <div className="space-y-2.5">
             {people.length > 8 ? <input aria-label={t("Search by name")} placeholder={t("Search by name")} value={find} onChange={(e) => setFind(e.target.value)} className="field" /> : null}
-            {people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => (
-              <button key={p.id} type="button" {...hold(p.id)} onClick={() => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); if (p.id !== who) setAgreed(false); setWho(p.id); setStep("what"); }} className="glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-start">
-                <Avatar who={p} size={64} />
-                <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-fg">{p.name}</span><span className={cx("block text-[14.5px]", p.cover === "covered" ? "text-fg/65" : "font-medium text-bad")}>{p.cover === "covered" ? p.town : p.cover === "invalid" ? t("Please add the whole postcode") : t("We’re not visiting this area right now")}</span></span>
-                <AppIcon name="chevronRight" size={20} className="icon-directional me-2 text-fg/50" />
-              </button>
-            ))}
+            {people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => {
+              const pick = () => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); if (p.id !== who) setAgreed(false); setWho(p.id); setStep("what"); };
+              const look = "glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-start";
+              const inside = (
+                <>
+                  <Avatar who={p} size={64} />
+                  <span className="min-w-0 flex-1"><span className="block truncate font-display text-[19px] font-semibold text-fg">{p.name}</span><span className={cx("block text-[14.5px]", p.cover === "covered" ? "text-fg/65" : "font-medium text-bad")}>{p.cover === "covered" ? p.town : p.cover === "invalid" ? t("Please add the whole postcode") : t("We’re not visiting this area right now")}</span></span>
+                  <AppIcon name="chevronRight" size={20} className="icon-directional me-2 text-fg/50" />
+                </>
+              );
+              return p.mine ? <SwipeRow key={p.id} id={p.id} open={slid} setOpen={setSlid} label={t("Remove {name}", { name: p.first })} onBin={() => setRemoving(p.id)} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" onClick={pick} className={look}>{inside}</button>;
+            })}
             <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? t("New client") : t("Someone new")}</Link>
-            {people.some((p) => p.mine) ? <p className="px-1 pt-2 text-center text-[14px] text-fg/60">{t("To remove someone, press and hold their name.")}</p> : null}
+            {people.some((p) => p.mine) ? <p className="px-1 pt-2 text-center text-[14px] text-fg/60">{t("To remove someone, swipe their name to the left.")}</p> : null}
           </div>
         ) : null}
 
@@ -378,7 +384,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
           </div>
         </>
       ) : null}
-      {leaving ? <RemoveSheet key={leaving.id} person={leaving} stay close={() => setRemoving("")} onRemoved={() => removed(leaving.id)} /> : null}
+      {leaving ? <RemoveSheet key={leaving.id} person={leaving} stay close={() => { setRemoving(""); setSlid(""); }} onRemoved={() => removed(leaving.id)} /> : null}
     </main>
   );
 }

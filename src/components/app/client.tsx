@@ -122,18 +122,22 @@ export function Sheet({ open, close, title, children }: { open: boolean; close: 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser picks the close button, which on iPhone draws a ring round it. Start at the panel itself, unless a box asked for the cursor.
+      if (document.activeElement?.hasAttribute("data-close")) d.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   if (!open) return null;
   return (
-    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === ref.current) close(); }} className="cx-shade fixed inset-0 z-[70] m-0 h-full max-h-none w-full max-w-none bg-transparent backdrop:bg-navy-950/45 dark:backdrop:bg-black/60">
+    <dialog ref={ref} tabIndex={-1} aria-label={title} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === ref.current) close(); }} className="cx-shade fixed inset-0 z-[70] m-0 h-full max-h-none w-full max-w-none bg-transparent !outline-none backdrop:bg-navy-950/45 dark:backdrop:bg-black/60">
       <div onClick={(e) => { if (e.target === e.currentTarget) close(); }} className="flex h-full items-end justify-center">
         <div className="cx-sheet no-scrollbar max-h-[90svh] w-full max-w-[480px] overflow-y-auto rounded-t-[2.2rem] bg-sheet px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-3 text-fg">
           <span className="mx-auto block h-1.5 w-11 rounded-full bg-fg/15 dark:bg-fg/35" />
           <div className="mb-4 mt-4 flex items-start justify-between gap-4">
             <h2 className="text-[23px] font-semibold leading-tight text-fg">{title}</h2>
-            <button type="button" onClick={close} aria-label={t("Close")} className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fg/[0.07] text-fg">
+            <button type="button" data-close onClick={close} aria-label={t("Close")} className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fg/[0.07] text-fg">
               <AppIcon name="close" size={19} />
             </button>
           </div>

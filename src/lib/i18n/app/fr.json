@@ -313,7 +313,7 @@
  "The regular visits waiting to be paid for will be cancelled too.": "Les visites régulières en attente de paiement seront aussi annulées.",
  "This doesn’t stop your plan payments. You can use the plan for someone else, or change it under You.": "Cela n’arrête pas les paiements de votre formule. Vous pouvez utiliser la formule pour quelqu’un d’autre, ou la modifier dans Profil.",
  "This doesn’t stop the plan payments. Whoever pays for the plan can change it under You.": "Cela n’arrête pas les paiements de la formule. La personne qui la paie peut la modifier dans Profil.",
- "To remove someone, press and hold their name.": "Pour retirer quelqu’un, appuyez longuement sur son nom.",
+ "To remove someone, swipe their name to the left.": "Pour retirer quelqu’un, faites glisser son nom vers la gauche.",
  "Remove {name}": "Retirer {name}",
  "Add someone": "Ajouter une personne",
  "Tell us about them": "Parlez-nous de cette personne",

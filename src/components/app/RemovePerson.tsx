@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { archivePerson, beforeRemoving, type Leaving } from "@/app/connect/actions";
 import { friendlyTime } from "@/lib/app/time";
 import { say } from "@/lib/i18n/translate";
@@ -81,48 +81,4 @@ export function RemoveButton({ person }: { person: Who }) {
       {open ? <RemoveSheet person={person} close={() => setOpen(false)} /> : null}
     </>
   );
-}
-
-const HOLD = 500;
-/** Press and hold, on top of a normal tap. A right click or the keyboard's menu key does the same. Moving the finger, as when scrolling, calls it off. */
-export function useHold(held: (id: string) => void) {
-  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
-  const stop = () => {
-    if (press.current) clearTimeout(press.current.timer);
-    press.current = null;
-  };
-  useEffect(() => stop, []);
-  const fire = (id: string, finger: boolean) => {
-    stop();
-    if (finger) {
-      // Lifting the finger also counts as a tap. That one tap must not choose the person, or press something in the panel.
-      const swallow = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
-      const lifted = () => {
-        window.removeEventListener("pointerup", lifted, true);
-        window.removeEventListener("pointercancel", lifted, true);
-        setTimeout(() => window.removeEventListener("click", swallow, true), 80);
-      };
-      window.addEventListener("click", swallow, true);
-      window.addEventListener("pointerup", lifted, true);
-      window.addEventListener("pointercancel", lifted, true);
-      navigator.vibrate?.(12);
-    }
-    held(id);
-  };
-  return (id: string) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      stop();
-      if (e.button !== 0 || !e.isPrimary) return;
-      press.current = { timer: setTimeout(() => fire(id, true), HOLD), x: e.clientX, y: e.clientY };
-    },
-    onPointerMove: (e: React.PointerEvent) => { if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 10) stop(); },
-    onPointerUp: stop,
-    onPointerCancel: stop,
-    onPointerLeave: stop,
-    onContextMenu: (e: React.MouseEvent) => {
-      e.preventDefault();
-      // On Android a long press sends this too, sometimes before the timer.
-      fire(id, !!press.current);
-    },
-  });
 }

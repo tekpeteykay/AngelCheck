@@ -245,6 +245,40 @@ html:has(.cx-welcome) .cx-mesh::after {
 .tap {
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* A row that slides aside to uncover a round bin (SwipeRow.tsx). --slide and --shown follow the finger. */
+.cx-swipe {
+  position: relative;
+}
+.cx-slide {
+  position: relative;
+  touch-action: pan-y;
+  transform: translateX(var(--slide, 0));
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cx-bin {
+  position: absolute;
+  inset-inline-end: 0.35rem;
+  top: calc(50% - 1.85rem);
+  display: inline-flex;
+  width: 3.7rem;
+  height: 3.7rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #e5383b;
+  color: #fff;
+  opacity: var(--shown, 0);
+  transform: scale(calc(0.5 + var(--shown, 0) * 0.5));
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s;
+}
+.cx-swipe[data-moving] :is(.cx-slide, .cx-bin) {
+  transition: none;
+}
+.cx-swipe[data-moving] .tap:active {
+  transform: none;
+}
 .btn:disabled {
   opacity: 0.6;
 }
