@@ -1062,11 +1062,41 @@ export async function markRead(personId: string) {
   await reads.put({ id: `${me.id}:${personId}`, user_id: me.id, person_id: personId, read_at: now() });
 }
 
-// ---------- notifications ----------
-export async function readNotices() {
+/** Swiping a chat. Marking it unread goes back to just before the last message someone else wrote. */
+export async function markChat(personId: string, unread: boolean): Promise<Result> {
   const me = await requireUser();
-  for (const n of await notices.list({ eq: { user_id: me.id, read_at: null }, limit: 100 })) await notices.update(n.id, { read_at: now() });
+  const id = clean(personId, 40);
+  if (!(await personFor(me, id))) return no("We couldn’t find that person.");
+  if (!unread) await markRead(id);
+  else {
+    const heard = (await messages.list({ eq: { person_id: id }, order: ["created_at", "desc"], limit: 600 })).find((m) => m.from_id !== me.id);
+    if (heard) await reads.put({ id: `${me.id}:${id}`, user_id: me.id, person_id: id, read_at: new Date(Date.parse(heard.created_at) - 1).toISOString() });
+  }
   refresh();
+  return { ok: true };
+}
+
+// ---------- notifications ----------
+/** One that was opened, or all of them. */
+export async function readNotices(id?: string): Promise<Result> {
+  const me = await requireUser();
+  const eq = { user_id: me.id, read_at: null };
+  if (id) await notices.update(clean(id, 40), { read_at: now() }, { eq });
+  else await Promise.all((await notices.list({ eq })).map((n) => notices.update(n.id, { read_at: now() })));
+  refresh();
+  return { ok: true };
+}
+
+/** What swiping a notification does. Archiving one also counts as having read it. */
+export async function tidyNotice(id: string, how: "archive" | "back" | "delete"): Promise<Result> {
+  const me = await requireUser();
+  const mine = { user_id: me.id };
+  const n = await notices.get(clean(id, 40));
+  if (n?.user_id !== me.id) return no("We couldn’t find that notification.");
+  if (how === "delete") await notices.remove({ eq: { id: n.id, ...mine } });
+  else await notices.update(n.id, how === "archive" ? { archived_at: now(), read_at: n.read_at ?? now() } : { archived_at: null }, { eq: mine });
+  refresh();
+  return { ok: true, message: how === "delete" ? say("Notification deleted") : how === "archive" ? say("Moved to Archived") : say("Back in your notifications") };
 }
 
 export async function savePush(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<Result> {

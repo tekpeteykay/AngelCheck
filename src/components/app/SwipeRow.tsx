@@ -1,20 +1,37 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import Link from "next/link";
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../ui";
-import { AppIcon } from "./AppIcon";
+import { AppIcon, type AppIconName } from "./AppIcon";
 
-const WIDE = 84; // how far a row slides to uncover its button
-const FULL = 0.6; // pulled past this much of its width, letting go does what the bin does
+const ONE = 84; // how far a row slides to uncover one button
+const MORE = 67; // and how much further for each button after that
+const FULL = 0.6; // pulled past this much of its width, letting go does what the button at the edge does
 const HOLD = 500;
 
+const Group = createContext<[string, (id: string) => void] | null>(null);
+/** Put this round a list of rows, so that only one of them is open at a time. */
+export function SwipeGroup({ children }: { children: ReactNode }) {
+  return <Group.Provider value={useState("")}>{children}</Group.Provider>;
+}
+
+/** `run` is given a function that slides the row back. Call it once the action, or the panel it opened, is finished with. */
+export type SwipeAction = { label: string; icon: AppIconName; tone: "red" | "blue"; run: (close: () => void) => void };
+
 /**
- * A row that slides aside to uncover a round red bin, as in the phone's own messages.
- * The bin pours out of the row like a drop and grows longer as the row is pulled. Letting go after a full pull
- * does the same as tapping the bin. A short swipe, or pressing and holding, only shows it.
- * One row is open at a time: `open` is that row's id, kept by the list.
+ * A row that slides aside to uncover one or more round buttons, as in the phone's own messages.
+ * They pour out of the row like drops, and the last one, at the edge, grows longer as the row is pulled. Letting go
+ * after a full pull does the same as tapping that one. A short swipe, or pressing and holding, only shows them.
+ * The row itself is a link when it has an `href`, and otherwise a button.
  */
-export function SwipeRow({ id, open, setOpen, label, onBin, onTap, className, children }: { id: string; open: string; setOpen: (id: string) => void; label: string; onBin: () => void; onTap: () => void; className?: string; children: ReactNode }) {
+export function SwipeRow({ actions, href, onTap, guide, className, children }: { actions: SwipeAction[]; href?: string; onTap?: () => void; guide?: string; className?: string; children: ReactNode }) {
+  const id = useId();
+  const own = useState("");
+  const [open, setOpen] = useContext(Group) ?? own;
+  const extra = actions.length - 1;
+  const wide = ONE + MORE * extra;
+  const edge = actions[extra];
   const row = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; at: number; from: number; dx: number; sliding: boolean; hold: ReturnType<typeof setTimeout> } | null>(null);
   /** Lifting the finger after a swipe or a hold also counts as a tap, which must not choose the row. */
@@ -33,25 +50,31 @@ export function SwipeRow({ id, open, setOpen, label, onBin, onTap, className, ch
     el.toggleAttribute("data-moving", moving);
     el.toggleAttribute("data-armed", armed.current);
     el.style.setProperty("--by", `${by}px`);
-    el.style.setProperty("--shown", String(Math.min(1, Math.max(0, by / WIDE))));
-    // The liquid edge is only needed while the drop is joined to the row. Without it the bin is perfectly sharp.
+    el.style.setProperty("--shown", String(Math.min(1, Math.max(0, by / wide))));
+    // The liquid edge is only needed while the drops are joined to the row. Without it the buttons are perfectly sharp.
     clearTimeout(still.current);
     if (!moving) still.current = setTimeout(() => el.removeAttribute("data-liquid"), 600);
-    else el.toggleAttribute("data-liquid", by < WIDE);
+    else el.toggleAttribute("data-liquid", by < wide);
   };
   const width = () => row.current?.offsetWidth ?? 0;
   const settle = (show: boolean) => {
     armed.current = full.current = false;
     if (!show || !isOpen) row.current?.setAttribute("data-liquid", "");
-    place(show ? WIDE : 0, false);
+    place(show ? wide : 0, false);
     if (show !== isOpen) setOpen(show ? id : "");
   };
-  /** The same as tapping the bin. */
+  // Draws it too: after a full pull the row may be told to come back before it ever counted as open.
+  const close = () => {
+    armed.current = full.current = false;
+    place(0, false);
+    setOpen("");
+  };
+  /** The same as tapping the button at the edge. */
   const pullOut = () => {
     full.current = true;
     place(width(), false);
     setOpen(id);
-    onBin();
+    edge.run(close);
   };
   const letGo = () => {
     if (press.current) clearTimeout(press.current.hold);
@@ -60,36 +83,54 @@ export function SwipeRow({ id, open, setOpen, label, onBin, onTap, className, ch
 
   useEffect(() => {
     if (!isOpen) armed.current = full.current = false;
-    place(full.current ? width() : isOpen ? WIDE : 0, false);
+    place(full.current ? width() : isOpen ? wide : 0, false);
     if (!isOpen) return;
     const away = (e: PointerEvent) => { if (!row.current?.contains(e.target as Node) && !(e.target as Element).closest?.("dialog")) setOpen(""); };
     window.addEventListener("pointerdown", away);
     return () => window.removeEventListener("pointerdown", away);
-  }, [isOpen, setOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- place only draws, and is made afresh each time
+  }, [isOpen, setOpen, wide]);
+  const wasOpen = useRef(false);
+  useEffect(() => { wasOpen.current = isOpen; }, [isOpen]);
+  useEffect(() => () => { if (wasOpen.current) setOpen(""); }, [setOpen]); // the row was removed while open
   useEffect(() => () => { letGo(); clearTimeout(still.current); }, []);
 
-  const end = (cancelled: boolean) => {
+  const end = (cancelled: boolean, at: number) => {
     const p = press.current;
     letGo();
     setTimeout(() => { skip.current = false; }, 400);
     if (!p?.sliding) return;
     if (armed.current && !cancelled) return pullOut();
-    const flick = p.dx / Math.max(1, performance.now() - p.at);
-    settle(cancelled ? isOpen : Math.abs(flick) > 0.45 ? flick > 0 : p.from + p.dx > WIDE / 2);
+    const flick = p.dx / Math.max(1, at - p.at);
+    settle(cancelled ? isOpen : Math.abs(flick) > 0.45 ? flick > 0 : p.from + p.dx > wide / 2);
+  };
+
+  /** Says whether a tap was meant for the row, and not the end of a swipe or a way to close it. */
+  const tapped = () => {
+    if (skip.current) return (skip.current = false);
+    if (isOpen) {
+      settle(false);
+      return false;
+    }
+    onTap?.();
+    return true;
   };
 
   return (
-    <div ref={row} className="cx-swipe">
-      <span aria-hidden className="cx-pour"><span className="cx-pour-in"><span className="cx-neck" /><span className="cx-drop" /></span></span>
-      <button type="button" aria-label={label} onClick={onBin} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) settle(true); }} className="cx-bin"><span><AppIcon name="bin" size={25} /></span></button>
+    <div ref={row} data-guide="swipe" className="cx-swipe" style={{ "--extra": extra } as CSSProperties}>
+      <span aria-hidden className="cx-pour"><span className="cx-pour-in"><span className="cx-neck" data-tone={actions[0].tone} />{actions.map((a, i) => <span key={a.label} className="cx-drop" data-tone={a.tone} data-edge={i === extra || undefined} style={{ "--from-edge": extra - i } as CSSProperties} />)}</span></span>
+      {actions.map((a, i) => (
+        <button key={a.label} type="button" aria-label={a.label} title={a.label} onClick={() => a.run(close)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) settle(true); }} className="cx-bin" data-edge={i === extra || undefined} style={{ "--from-edge": extra - i } as CSSProperties}><span><AppIcon name={a.icon} size={25} /></span></button>
+      ))}
       <div
         className="cx-slide"
+        onDragStart={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           letGo();
           skip.current = !!open && !isOpen; // another row is open: this touch only closes it
           if (e.button !== 0 || !e.isPrimary || skip.current) return;
           press.current = {
-            x: e.clientX, y: e.clientY, at: performance.now(), from: isOpen ? WIDE : 0, dx: 0, sliding: false,
+            x: e.clientX, y: e.clientY, at: e.timeStamp, from: isOpen ? wide : 0, dx: 0, sliding: false,
             hold: setTimeout(() => { letGo(); skip.current = true; navigator.vibrate?.(12); settle(true); }, HOLD),
           };
         }}
@@ -112,22 +153,15 @@ export function SwipeRow({ id, open, setOpen, label, onBin, onTap, className, ch
           armed.current = ready;
           place(by < 0 ? by / 8 : Math.min(by, width()), true);
         }}
-        onPointerUp={() => end(false)}
-        onPointerCancel={() => end(true)}
+        onPointerUp={(e) => end(false, e.timeStamp)}
+        onPointerCancel={(e) => end(true, e.timeStamp)}
         onContextMenu={(e) => { e.preventDefault(); if (press.current) skip.current = true; letGo(); settle(true); }}
       >
-        <button
-          type="button"
-          onClick={() => {
-            if (skip.current) skip.current = false;
-            else if (isOpen) settle(false);
-            else onTap();
-          }}
-          data-guide="person"
-          className={cx("w-full", className)}
-        >
-          {children}
-        </button>
+        {href ? (
+          <Link href={href} data-guide={guide} className={cx("w-full", className)} onClick={(e) => { if (!tapped()) e.preventDefault(); }}>{children}</Link>
+        ) : (
+          <button type="button" data-guide={guide} className={cx("w-full", className)} onClick={tapped}>{children}</button>
+        )}
       </div>
     </div>
   );

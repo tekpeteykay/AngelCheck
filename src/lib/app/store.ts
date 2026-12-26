@@ -130,7 +130,7 @@ export type Visit = {
 export type Offer = { id: string; visit_id: string; user_id: string; created_at: string };
 export type Message = { id: string; person_id: string; from_id: string | null; text: string; created_at: string };
 export type Read = { id: string; user_id: string; person_id: string; read_at: string };
-export type Notice = { id: string; user_id: string; title: string; body: string; url: string; icon: string; read_at: string | null; created_at: string };
+export type Notice = { id: string; user_id: string; title: string; body: string; url: string; icon: string; read_at: string | null; /** Missing until migration 0015 has been run. */ archived_at?: string | null; created_at: string };
 export type Push = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; created_at: string };
 export type Code = { id: string; code_hash: string; tries: number; expires_at: string };
 

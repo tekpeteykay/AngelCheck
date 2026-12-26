@@ -245,8 +245,9 @@ html:has(.cx-welcome) .cx-mesh::after {
 .tap {
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* A row that slides aside to uncover a bin (SwipeRow.tsx). Everything is worked out from --by, how far the row has moved:
-   the drop grows inside the gap, a neck joins it to the row until it pulls free, and after that it stretches with the row. */
+/* A row that slides aside to uncover its buttons (SwipeRow.tsx). Everything is worked out from --by, how far the row has moved:
+   the drops grow inside the gap, a neck joins them to the row until they pull free, and after that the one at the edge
+   stretches with the row. --extra is how many buttons there are besides that one, and --pull is --by as if there were none. */
 @property --by {
   syntax: "<length>";
   inherits: true;
@@ -264,7 +265,9 @@ html:has(.cx-welcome) .cx-mesh::after {
 }
 .cx-swipe {
   --gap: 25px;
-  --drop: max(min(59px, 12px + var(--by) * 0.56), var(--by) - var(--gap));
+  --pull: calc(var(--by) * 84 / (84 + 67 * var(--extra, 0)));
+  --small: min(59px, 12px + var(--pull) * 0.56);
+  --drop: max(var(--small), var(--by) - var(--gap) - 67px * var(--extra, 0));
   position: relative;
   transition:
     --by 0.55s cubic-bezier(0.3, 1.35, 0.5, 1),
@@ -282,8 +285,11 @@ html:has(.cx-welcome) .cx-mesh::after {
   position: relative;
   touch-action: pan-y;
   transform: translateX(calc(var(--by) * -1 * var(--flow)));
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-/* Only the uncovered part shows, so no red shines through the glass row. */
+/* Only the uncovered part shows, so no colour shines through the glass row. */
 .cx-pour {
   position: absolute;
   inset-block: 0;
@@ -307,23 +313,32 @@ html:has(.cx-welcome) .cx-mesh::after {
   background: #e5383b;
   transform: translateY(-50%);
 }
+.cx-drop[data-tone="blue"],
+.cx-neck[data-tone="blue"] {
+  background: #4b5fd0;
+}
+/* The buttons besides the one at the edge stay round and keep their place next to it. */
 .cx-drop {
+  inset-inline-end: calc(36px + var(--drop) + 8px + (var(--from-edge) - 1) * 67px);
+  width: var(--small);
+  height: var(--small);
+}
+.cx-drop[data-edge] {
   inset-inline-end: 36px;
   width: var(--drop);
-  height: min(59px, var(--drop));
 }
 .cx-neck {
-  --neck: clamp(0px, 62px - var(--by) * 0.75, min(38px, var(--by) * 1.5));
+  --neck: clamp(0px, 62px - var(--pull) * 0.75, min(38px, var(--pull) * 1.5));
   inset-inline-start: calc(30px - var(--neck) / 2);
   width: var(--neck);
   height: var(--neck);
 }
 .cx-bin {
   position: absolute;
-  inset-inline-end: 6px;
+  inset-inline-end: calc(6px + var(--drop) + 8px + (var(--from-edge) - 1) * 67px);
   top: calc(50% - 29.5px);
   display: inline-flex;
-  width: var(--drop);
+  width: var(--small);
   height: 59px;
   align-items: center;
   justify-content: center;
@@ -331,6 +346,10 @@ html:has(.cx-welcome) .cx-mesh::after {
   border-radius: 999px;
   color: #fff;
   opacity: var(--shown);
+}
+.cx-bin[data-edge] {
+  inset-inline-end: 6px;
+  width: var(--drop);
 }
 .cx-bin svg {
   flex-shrink: 0;
@@ -340,14 +359,36 @@ html:has(.cx-welcome) .cx-mesh::after {
   display: inline-flex;
   transition: transform 0.35s cubic-bezier(0.34, 1.7, 0.64, 1);
 }
-.cx-swipe[data-armed] .cx-bin span {
+.cx-swipe[data-armed] .cx-bin[data-edge] span {
   transform: scale(1.25);
 }
 .cx-swipe[data-moving] .tap:active {
   transform: none;
 }
+/* A row that has been dealt with closes up, and the ones below move into its place. */
+.cx-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.12s,
+    opacity 0.25s;
+}
+.cx-fold > * {
+  min-height: 0;
+  padding-block: 0.25rem;
+}
+.cx-fold[data-gone] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.cx-fold[data-gone] > * {
+  overflow: hidden;
+  padding-block: 0;
+}
 @media (prefers-reduced-motion: reduce) {
   .cx-swipe,
+  .cx-fold,
   .cx-bin span {
     transition: none;
   }

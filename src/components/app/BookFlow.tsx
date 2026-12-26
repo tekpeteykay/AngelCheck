@@ -17,7 +17,7 @@ import { Btn, Chips, MainButton, Outside, useAct, useToast } from "./client";
 import { Avatar, Cover } from "./kit";
 import { RemoveSheet } from "./RemovePerson";
 import { GuidePart } from "./Guide";
-import { SwipeRow } from "./SwipeRow";
+import { SwipeGroup, SwipeRow } from "./SwipeRow";
 import { TimePicker } from "./TimePicker";
 import { DayPicker } from "./WeekStrip";
 import { useT } from "../Language";
@@ -70,12 +70,10 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   const [agreed, setAgreed] = useState(false);
   const [find, setFind] = useState("");
   const [booked, setBooked] = useState<Booked | null>(null);
-  const [removing, setRemoving] = useState("");
-  const [slid, setSlid] = useState("");
+  const [removing, setRemoving] = useState<{ id: string; close: () => void } | null>(null);
 
   const person = people.find((p) => p.id === who);
-  const slidNow = people.some((p) => p.id === slid) ? slid : ""; // the row may have been removed
-  const leaving = people.find((p) => p.id === removing);
+  const leaving = people.find((p) => p.id === removing?.id);
   const offer = offers.find((o) => o.id === offerId);
   const plan = plans.find((p) => p.token === token);
   const isPlan = !!offer && offer.kind !== "one-off";
@@ -219,7 +217,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
         {step === "who" ? (
           <div className="space-y-2.5">
             {people.length > 8 ? <input aria-label={t("Search by name")} placeholder={t("Search by name")} value={find} onChange={(e) => setFind(e.target.value)} className="field" /> : null}
-            {people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => {
+            <SwipeGroup>{people.filter((p) => p.name.toLowerCase().includes(find.toLowerCase())).map((p) => {
               const pick = () => { if (p.cover !== "covered") return router.push(`/connect/family/${p.id}?edit=1&next=book`); if (p.id !== who) setAgreed(false); setWho(p.id); setStep("what"); };
               const look = "glass tap flex w-full items-center gap-4 rounded-[1.8rem] p-3.5 text-start";
               const inside = (
@@ -229,8 +227,8 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                   <AppIcon name="chevronRight" size={20} className="icon-directional me-2 text-fg/50" />
                 </>
               );
-              return p.mine ? <SwipeRow key={p.id} id={p.id} open={slidNow} setOpen={setSlid} label={t("Remove {name}", { name: p.first })} onBin={() => setRemoving(p.id)} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" data-guide="person" onClick={pick} className={look}>{inside}</button>;
-            })}
+              return p.mine ? <SwipeRow key={p.id} guide="person" actions={[{ label: t("Remove {name}", { name: p.first }), icon: "bin", tone: "red", run: (close) => setRemoving({ id: p.id, close }) }]} onTap={pick} className={look}>{inside}</SwipeRow> : <button key={p.id} type="button" data-guide="person" onClick={pick} className={look}>{inside}</button>;
+            })}</SwipeGroup>
             <Link href={office ? "/connect/clients/new" : "/connect/family/new?next=book"} data-guide="new" className="tap flex min-h-16 items-center justify-center gap-2 rounded-[1.8rem] border-2 border-dashed border-fg/20 dark:border-fg/40 text-[16px] font-semibold text-fg"><AppIcon name="plus" size={20} /> {office ? t("New client") : t("Someone new")}</Link>
             {people.some((p) => p.mine) ? <p className="px-1 pt-2 text-center text-[14px] text-fg/60">{t("To remove someone, swipe their name to the left.")}</p> : null}
           </div>
@@ -387,7 +385,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
           </div>
         </>
       ) : null}
-      {leaving ? <RemoveSheet key={leaving.id} person={leaving} stay close={() => { setRemoving(""); setSlid(""); }} onRemoved={() => { setRemoving(""); removed(leaving.id); }} /> : null}
+      {leaving ? <RemoveSheet key={leaving.id} person={leaving} stay close={() => { removing?.close(); setRemoving(null); }} onRemoved={() => { setRemoving(null); removed(leaving.id); }} /> : null}
     </main>
   );
 }

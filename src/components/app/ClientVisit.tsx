@@ -32,10 +32,24 @@ export function CancelBooking({ token, sm, done = (r) => r }: { token: string; s
   );
 }
 
-export function ClientVisitButtons({ id, date, time, office, name, payment }: { id: string; date: string; time: string; office: boolean; name: string; payment: VisitView["payment"] }) {
+type Changing = { id: string; date: string; time: string; office: boolean; name: string; payment: VisitView["payment"] };
+
+export function ClientVisitButtons(v: Changing) {
+  const t = useT();
+  const [open, setOpen] = useState<"" | "move" | "cancel">("");
+  return (
+    <div data-guide="change" className="grid grid-cols-2 gap-2.5">
+      <Btn tone="line" onClick={() => setOpen("move")}>{t("Change time")}</Btn>
+      <Btn tone="line" className="!text-danger" onClick={() => setOpen("cancel")}>{t("Cancel visit")}</Btn>
+      <ChangeVisit {...v} open={open} close={() => setOpen("")} />
+    </div>
+  );
+}
+
+/** The two panels for changing a visit, opened from its page or by swiping it in a list. */
+export function ChangeVisit({ id, date, time, office, name, payment, open, close }: Changing & { open: "" | "move" | "cancel"; close: () => void }) {
   const t = useT();
   const { busy, act } = useAct();
-  const [open, setOpen] = useState<"" | "move" | "cancel">("");
   const [day, setDay] = useState(date);
   const [at, setAt] = useState(time);
   const [why, setWhy] = useState<string[]>([]);
@@ -43,25 +57,23 @@ export function ClientVisitButtons({ id, date, time, office, name, payment }: { 
   const reasons = [say("Plans have changed"), say("Not feeling well"), say("In hospital"), say("Family is visiting"), say("Something else")];
   const money = office ? "" : { paid: t("This visit is already paid for. Our team will be in touch about the payment."), due: t("This visit hasn’t been paid for, so there’s nothing to pay."), plan: t("Only this visit will be cancelled. The plan carries on."), none: "" }[payment];
   return (
-    <div data-guide="change" className="grid grid-cols-2 gap-2.5">
-      <Btn tone="line" onClick={() => setOpen("move")}>{t("Change time")}</Btn>
-      <Btn tone="line" className="!text-danger" onClick={() => setOpen("cancel")}>{t("Cancel visit")}</Btn>
-      <Sheet open={open === "move"} close={() => setOpen("")} title={t("Pick a new time")}>
+    <>
+      <Sheet open={open === "move"} close={close} title={t("Pick a new time")}>
         <DayPicker value={day} onChange={setDay} min={min} />
         <div className="mt-4"><TimePicker value={at} onChange={setAt} /></div>
         {!office ? <p className="mt-4 text-[14.5px] leading-snug text-fg/70">{t("We’ll check your visitor is free and let you know.")}</p> : null}
-        <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => moveVisit(id, day, at), () => setOpen(""))}>{t("Save new time")}</MainButton></div>
+        <div className="mt-5"><MainButton variant="navy" busy={busy} onClick={() => act(() => moveVisit(id, day, at), close)}>{t("Save new time")}</MainButton></div>
       </Sheet>
-      <Sheet open={open === "cancel"} close={() => setOpen("")} title={t("Cancel this visit?")}>
+      <Sheet open={open === "cancel"} close={close} title={t("Cancel this visit?")}>
         {money ? <p className="mb-3 text-[15.5px] font-medium leading-relaxed text-fg">{money}</p> : null}
         <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">{t("We’ll let everyone know. Would you like to tell us why?")}</p>
         <Chips options={reasons.map((r) => ({ value: r, label: t(r) }))} value={why} onChange={setWhy} />
         <div className="mt-6 grid gap-2.5">
-          <Btn tone="red" busy={busy} onClick={() => act(() => cancelVisit(id, why[0] ?? ""), () => setOpen(""))}>{t("Yes, cancel {name}’s visit", { name })}</Btn>
-          <Btn tone="line" onClick={() => setOpen("")}>{t("Keep the visit")}</Btn>
+          <Btn tone="red" busy={busy} onClick={() => act(() => cancelVisit(id, why[0] ?? ""), close)}>{t("Yes, cancel {name}’s visit", { name })}</Btn>
+          <Btn tone="line" onClick={close}>{t("Keep the visit")}</Btn>
         </div>
       </Sheet>
-    </div>
+    </>
   );
 }
 

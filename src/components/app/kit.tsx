@@ -2,13 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Mini, VisitView } from "@/lib/app/visits";
-import { clock, friendlyTime } from "@/lib/app/time";
+import { clock, dayKey, friendlyTime } from "@/lib/app/time";
 import { initials, minutesLabel, photoUrl, statusLabel, type VisitStatus } from "@/lib/app/words";
 import { photoFocus } from "@/lib/photo-focus";
 import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { ChangeVisit } from "./ClientVisit";
+import { SwipeRow } from "./SwipeRow";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 
@@ -121,12 +123,15 @@ export function Empty({ icon, title, text, children }: { icon: AppIconName; titl
   );
 }
 
-/** One visit in a list. */
+/** One visit in a list. While it can still be moved or cancelled, swiping it uncovers a button for each. */
 export function VisitRow({ v, show = "person", href, guide = "visit" }: { v: VisitView; show?: "person" | "both"; href?: string; guide?: string }) {
   const t = useT();
   const face = show === "person" && v.staff ? v.staff : v.person;
-  return (
-    <Link href={href ?? `/connect/visits/${v.id}`} data-guide={guide} className="leaf tap flex items-center gap-3.5 p-3.5">
+  const [panel, setPanel] = useState<{ open: "move" | "cancel"; close: () => void } | null>(null);
+  const to = href ?? `/connect/visits/${v.id}`;
+  const look = "leaf tap flex items-center gap-3.5 p-3.5";
+  const inside = (
+    <>
       <Avatar who={face} size={50} />
       <span className="min-w-0 flex-1">
         <span className="block break-words font-display text-[16.5px] font-semibold leading-snug text-fg">{show === "both" ? v.person.name : v.title}</span>
@@ -142,7 +147,24 @@ export function VisitRow({ v, show = "person", href, guide = "visit" }: { v: Vis
       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-well text-fg">
         <AppIcon name="chevronRight" size={18} className="icon-directional" />
       </span>
-    </Link>
+    </>
+  );
+  if (!v.change) return <Link href={to} data-guide={guide} className={look}>{inside}</Link>;
+  return (
+    <>
+      <SwipeRow
+        href={to}
+        guide={guide}
+        className={look}
+        actions={[
+          { label: t("Change time"), icon: "clock", tone: "blue", run: (close) => setPanel({ open: "move", close }) },
+          { label: t("Cancel visit"), icon: "close", tone: "red", run: (close) => setPanel({ open: "cancel", close }) },
+        ]}
+      >
+        {inside}
+      </SwipeRow>
+      {panel ? <ChangeVisit id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={v.change === "office"} name={v.person.first} payment={v.payment} open={panel.open} close={() => { panel.close(); setPanel(null); }} /> : null}
+    </>
   );
 }
 

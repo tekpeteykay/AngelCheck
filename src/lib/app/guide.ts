@@ -14,6 +14,7 @@ export type Tip = {
 };
 
 const day: Tip = { at: "day", title: say("Look at any day"), text: say("Tap a day to see its visits. A dot means there’s one that day.") };
+const swipeVisit: Tip = { at: "swipe", title: say("Swipe to change it"), text: say("Slide a visit to the left to move it or cancel it.") };
 const visit: Tip = { at: "visit", title: say("Open a visit"), text: say("Tap a visit to see everything about it."), go: true };
 const bell: Tip = { at: "bell", title: say("Your news"), text: say("Tap the bell to see what’s happened. A number means there’s something new."), go: true };
 const start = say("Start here");
@@ -42,7 +43,7 @@ export const guides: Record<string, Tip[]> = {
     { at: "person", title: say("Your people"), text: say("Tap someone to see their page, change their details or share their visits with family."), go: true },
     bell,
   ],
-  "client:visits": [day, visit, { at: "start", title: say("Book a visit"), text: say("Tap here to book your first one."), go: true }],
+  "client:visits": [day, visit, swipeVisit, { at: "start", title: say("Book a visit"), text: say("Tap here to book your first one."), go: true }],
   "client:visit": [
     { at: "progress", title: say("How it’s going"), text: say("This line fills up as the visit goes from booked to finished.") },
     { at: "pay", title: say("Pay for the visit"), text: say("Tap Pay now when you’re ready. You’ll come straight back here afterwards.") },
@@ -93,12 +94,12 @@ export const guides: Record<string, Tip[]> = {
   checks: [steady],
 
   // ---------- everyone ----------
-  messages: [{ at: "chat", title: say("Open a chat"), text: say("Tap a name to read and write messages."), go: true }],
+  messages: [{ at: "chat", title: say("Open a chat"), text: say("Tap a name to read and write messages."), go: true }, { at: "swipe", title: say("Swipe a chat"), text: say("Slide a chat to the left to mark it as read or unread.") }],
   chat: [
     { at: "ideas", title: say("Not sure what to say?"), text: say("Tap one of these to put it in the box. You can change it before you send it.") },
     { at: "write", title: say("Write your message"), text: say("Type here, then tap the green button to send it.") },
   ],
-  notices: [{ at: "notice", title: say("What’s new"), text: say("Tap one to go straight to it."), go: true }],
+  notices: [{ at: "notice", title: say("What’s new"), text: say("Tap one to go straight to it."), go: true }, { at: "swipe", title: say("Swipe to tidy up"), text: say("Slide a notification to the left to archive it or delete it.") }],
   you: settings,
 
   // ---------- visitors ----------
@@ -137,7 +138,7 @@ export const guides: Record<string, Tip[]> = {
     { at: "follow-ups", title: "Follow-ups", text: "Every worry and missed visit is kept here, with what was done about it.", go: true },
     bell,
   ],
-  "office:visits": [{ at: "new", title: "Book for a client", text: "Tap here to add a visit yourself.", go: true }, day, visit],
+  "office:visits": [{ at: "new", title: "Book for a client", text: "Tap here to add a visit yourself.", go: true }, day, visit, swipeVisit],
   "office:visit": [
     { at: "take", title: "Deal with it", text: "Tap this so the team knows you’re on it. Then call, and add a note of what you did." },
     { at: "done", title: "When it’s sorted", text: "Tap here to say what was done. It stays on record." },
