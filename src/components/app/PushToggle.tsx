@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { savePrefs, savePush, signOut } from "@/app/connect/actions";
 import { AppIcon } from "./AppIcon";
-import { Btn, Sheet, Switch, useToast } from "./client";
+import { Btn, MainButton, Sheet, Switch, useToast } from "./client";
 import { clearDraft } from "../forms/draft";
 import { StepsFor } from "./Install";
-import { installed, useOnPhone, whichPhone, type Phone } from "./useInstall";
+import { installed, PUSH_LATER, useOnPhone, whichPhone, type Phone } from "./useInstall";
 import { useT } from "../Language";
 
 const bytes = (b64: string) => Uint8Array.from(atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -24,36 +24,61 @@ export function StartHelper() {
 
 type State = "loading" | "on" | "off" | "blocked" | "install" | "none";
 
+async function readState(): Promise<State> {
+  // iPhones only allow pop-ups for apps on the home screen.
+  if (!("PushManager" in window) || !("serviceWorker" in navigator)) return whichPhone().startsWith("ios") && !installed() ? "install" : "none";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await navigator.serviceWorker.getRegistration("/connect");
+  return (await reg?.pushManager.getSubscription()) && Notification.permission === "granted" ? "on" : "off";
+}
+
+/** Tells every notification button on the screen that the answer has changed. */
+const CHANGED = "ac-push";
+const changed = () => window.dispatchEvent(new Event(CHANGED));
+
+const later = () => { try { sessionStorage.setItem(PUSH_LATER, "1"); } catch {} };
+const putOff = () => { try { return !!sessionStorage.getItem(PUSH_LATER); } catch { return false; } };
+
 function usePush(publicKey: string) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const toast = useToast();
   const t = useT();
   useEffect(() => {
     let live = true;
-    (async () => {
-      // iPhones only allow pop-ups for apps on the home screen.
-      if (!("PushManager" in window) || !("serviceWorker" in navigator)) return whichPhone().startsWith("ios") && !installed() ? "install" : "none";
-      if (Notification.permission === "denied") return "blocked";
-      const reg = await navigator.serviceWorker.getRegistration("/connect");
-      return (await reg?.pushManager.getSubscription()) && Notification.permission === "granted" ? "on" : "off";
-    })().then((s) => live && setState(s as State), () => live && setState("none"));
-    return () => { live = false; };
+    const read = () => void readState().then((s) => live && setState(s), () => live && setState("none"));
+    // Someone may come back from their phone's settings, where they allowed or blocked notifications.
+    const back = () => { if (document.visibilityState === "visible") read(); };
+    read();
+    window.addEventListener(CHANGED, read);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      live = false;
+      window.removeEventListener(CHANGED, read);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, []);
 
+  const failed = (text: string) => {
+    setError(text);
+    toast(text, true);
+  };
   const turnOn = async () => {
     setBusy(true);
+    setError("");
     try {
       if ((await Notification.requestPermission()) !== "granted") return setState(Notification.permission === "denied" ? "blocked" : "off");
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) }));
       const r = await savePush(JSON.parse(JSON.stringify(sub)));
-      if (!r.ok) return toast(t(r.error, r.vars), true);
+      if (!r.ok) return failed(t(r.error, r.vars));
       setState("on");
+      changed();
       toast(t("Notifications are on"));
     } catch (e) {
       console.warn("[connect] push", e);
-      toast(t("We couldn’t switch on notifications. Please try again."), true);
+      failed(t("We couldn’t switch on notifications. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -63,29 +88,116 @@ function usePush(publicKey: string) {
     const sub = await (await navigator.serviceWorker.getRegistration("/connect"))?.pushManager.getSubscription();
     await sub?.unsubscribe();
     await savePrefs({ push: false });
+    later(); // they have just chosen this, so the pop-up waits for the next opening
     setState("off");
+    changed();
     setBusy(false);
   };
-  return { state, busy, turnOn, turnOff };
+  return { state, busy, error, turnOn, turnOff };
 }
 
-const LATER = "ac-updates-later";
-const hidden = () => { try { return !!localStorage.getItem(LATER); } catch { return false; } };
+/** Nobody is signed in on this phone, so its notifications stop and the next person is asked afresh. */
+export async function forgetPush() {
+  try {
+    sessionStorage.removeItem(PUSH_LATER);
+    await (await (await navigator.serviceWorker?.getRegistration("/connect"))?.pushManager?.getSubscription())?.unsubscribe();
+  } catch {}
+}
 
-/** A gentle card until notifications are switched on. With `title`, "Not now" puts it away for good; the switch stays under You. */
+const AWAY = 30 * 60_000;
+
+/**
+ * Asks for notifications in the middle of the screen, with the app blurred behind. It comes back at every sign-in and
+ * every time the app is opened (or picked up again after half an hour) until they are on. Only "Not now" closes it, and
+ * then the card on the home screen and the switch under You are still there.
+ * `mayInstall` is false for people who shouldn't be asked to put the app on their iPhone yet.
+ */
+export function PushPopup({ publicKey, text, mayInstall = true }: { publicKey: string; text: string; mayInstall?: boolean }) {
+  const t = useT();
+  const { state, busy, error, turnOn } = usePush(publicKey);
+  const phone = useOnPhone<Phone>(whichPhone, "android");
+  const [open, setOpen] = useState(false);
+  const [steps, setSteps] = useState(false);
+  const [opening, setOpening] = useState(0); // goes up each time the app is picked up again
+  const ref = useRef<HTMLDialogElement>(null);
+  const wanted = state === "off" || state === "blocked" || (state === "install" && mayInstall);
+  const show = open && wanted;
+  if (open && state === "on") setOpen(false);
+
+  useEffect(() => {
+    if (!wanted) return;
+    // Someone who came to install the app is already being shown how.
+    if (state === "install" && new URLSearchParams(window.location.search).has("install")) return;
+    // Waits for the opening logo, and for any other panel to close.
+    const timer = setInterval(() => {
+      if (document.documentElement.dataset.splash || document.querySelector("dialog[open]")) return;
+      clearInterval(timer);
+      if (!putOff()) setOpen(true);
+    }, 700);
+    return () => clearInterval(timer);
+  }, [wanted, state, opening]);
+
+  useEffect(() => {
+    let left = 0;
+    const look = () => {
+      if (document.visibilityState === "hidden") {
+        left = Date.now();
+        return;
+      }
+      // Not over the top of a half-typed message.
+      if (!left || Date.now() - left < AWAY || document.activeElement?.matches("input, textarea")) return;
+      try { sessionStorage.removeItem(PUSH_LATER); } catch {}
+      setOpening((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+
+  useEffect(() => {
+    if (show && ref.current && !ref.current.open) ref.current.showModal();
+  }, [show]);
+
+  const notNow = useCallback(() => {
+    later();
+    setOpen(false);
+    setSteps(false);
+  }, []);
+
+  if (!show) return null;
+  const title = steps ? t("First, add the app to your phone") : t("Get updates on your phone");
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); notNow(); }} onClose={notNow} className="cx-focus cx-shade fixed inset-0 z-[70] m-0 h-full max-h-none w-full max-w-none text-fg backdrop:bg-transparent">
+      <div className="flex min-h-full items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)]">
+        <div className="cx-pop w-full max-w-[400px] rounded-[2.4rem] bg-sheet p-3 text-center shadow-2xl">
+          {steps ? null : (
+            <div className="mist-navy flex h-44 items-center justify-center rounded-[1.9rem]" aria-hidden>
+              <span className="cx-ring inline-flex h-[5.5rem] w-[5.5rem] items-center justify-center rounded-full bg-lime-500 text-navy-900"><AppIcon name="bell" size={44} /></span>
+            </div>
+          )}
+          <div className="px-3 pb-2 pt-6">
+            <h2 className="text-balance text-[26px] font-semibold leading-tight text-fg">{title}</h2>
+            <p className="mt-2.5 text-balance text-[16px] leading-relaxed text-fg/75">
+              {steps ? t("iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.") : state === "blocked" ? t("Blocked. Allow notifications for AngelCheck in your phone’s settings.") : text}
+            </p>
+            {steps ? <div className="mt-5 text-start"><StepsFor phone={phone} /></div> : null}
+            {error && !steps ? <p role="alert" className="mt-4 rounded-2xl bg-bad-soft px-4 py-2.5 text-[14.5px] font-medium text-bad">{error}</p> : null}
+            {steps || state === "blocked" ? null : <div className="mt-6"><MainButton icon="tick" busy={busy} onClick={() => (state === "install" ? setSteps(true) : void turnOn())}>{t("Turn on")}</MainButton></div>}
+            <button type="button" onClick={notNow} className="mt-2.5 min-h-12 w-full text-[15.5px] font-semibold text-fg/70">{t("Not now")}</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** A gentle card that stays on the screen until notifications are switched on. */
 export function PushCard({ publicKey, text, title }: { publicKey: string; text: string; title?: string }) {
   const t = useT();
   const { state, busy, turnOn } = usePush(publicKey);
   const phone = useOnPhone<Phone>(whichPhone, "android");
   const [steps, setSteps] = useState(false);
-  const putAway = useOnPhone(hidden, true);
-  const [closed, setClosed] = useState(false);
-  if ((state !== "off" && state !== "install") || (title && (putAway || closed))) return null;
+  if (state !== "off" && state !== "install") return null;
   const start = () => (state === "install" ? setSteps(true) : void turnOn());
-  const notNow = () => {
-    setClosed(true);
-    try { localStorage.setItem(LATER, "1"); } catch {}
-  };
   const how = (
     <Sheet open={steps} close={() => setSteps(false)} title={t("First, add the app to your phone")}>
       <p className="mb-4 text-[15.5px] leading-relaxed text-fg/75">{t("iPhones only allow notifications from apps on the Home Screen. Open AngelCheck from its new icon, then tap Turn on again.")}</p>
@@ -99,7 +211,7 @@ export function PushCard({ publicKey, text, title }: { publicKey: string; text: 
           <span className="mist-lime inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-fg"><AppIcon name="bell" size={22} /></span>
           <div className="min-w-0 flex-1"><h2 className="text-[18px] font-semibold leading-tight text-fg">{title}</h2><p className="mt-1 text-[14.5px] leading-snug text-fg/70">{text}</p></div>
         </div>
-        <div className="mt-4 flex gap-2.5"><Btn sm tone="navy" className="flex-1" busy={busy} onClick={start}>{t("Turn on")}</Btn><Btn sm tone="line" className="flex-1" onClick={notNow}>{t("Not now")}</Btn></div>
+        <Btn sm tone="navy" className="mt-4 w-full" busy={busy} onClick={start}>{t("Turn on")}</Btn>
         {how}
       </section>
     );

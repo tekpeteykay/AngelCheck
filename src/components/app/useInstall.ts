@@ -9,6 +9,9 @@ export const useOnPhone = <T,>(read: () => T, server: T) => useSyncExternalStore
 /** True when the app was opened from its icon rather than in a browser tab. */
 export const installed = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
+/** Set while the app stays open once someone says "Not now" to the notifications pop-up (PushToggle.tsx). */
+export const PUSH_LATER = "ac-push-later";
+
 type Prompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 declare global {
   interface Window {

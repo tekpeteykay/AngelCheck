@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { askForCode, demoSignIn, signIn, signInWithAuthenticator } from "@/app/connect/actions";
 import { MainButton, Outside } from "./client";
+import { forgetPush } from "./PushToggle";
 import { useT } from "../Language";
 import { withParts } from "./parts";
 
@@ -18,6 +19,8 @@ export function SignIn({ ready, demo }: { ready: boolean; demo: boolean }) {
   const [ticket, setTicket] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => void forgetPush(), []);
 
   const trouble = t("We couldn’t reach AngelCheck. Please check your signal and try again.");
 
