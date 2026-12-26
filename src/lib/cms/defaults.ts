@@ -328,8 +328,8 @@ export const defaults = {
       computer: "On a computer? Point your phone’s camera here.",
     },
     phones: {
-      familyImage: "/connect-app/screen-home.jpg",
-      staffImage: "/connect-app/screen-visit.jpg",
+      familyImage: "/connect-app/screens/home-en.jpg",
+      staffImage: "/connect-app/screens/visit-en.jpg",
       familyApp: "AngelCheck Connect",
       familyTitle: "Margaret’s wellbeing",
       familyCards: [

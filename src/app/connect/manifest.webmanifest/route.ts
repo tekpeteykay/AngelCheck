@@ -2,7 +2,7 @@
 export const dynamic = "force-static";
 
 export function GET() {
-  const shot = (n: string, label: string) => ({ src: `/connect-app/${n}.jpg`, sizes: "780x1688", type: "image/jpeg", form_factor: "narrow", label });
+  const shot = (n: string, label: string) => ({ src: `/connect-app/screens/${n}-en.jpg`, sizes: "780x1688", type: "image/jpeg", form_factor: "narrow", label });
   const icon = (n: string, sizes: string, purpose = "any") => ({ src: `/connect-app/${n}.png`, sizes, type: "image/png", purpose });
   return Response.json(
     {
@@ -24,7 +24,7 @@ export function GET() {
         { name: "My visits", url: "/connect/visits", icons: [icon("icon-192", "192x192")] },
         { name: "Messages", url: "/connect/messages", icons: [icon("icon-192", "192x192")] },
       ],
-      screenshots: [shot("screen-home", "Everything at a glance"), shot("screen-visit", "Follow a visit as it happens"), shot("screen-book", "Book in a minute")],
+      screenshots: [shot("home", "Everything at a glance"), shot("visit", "Follow a visit as it happens"), shot("book", "Book in a minute")],
     },
     { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } },
   );
