@@ -19,10 +19,11 @@ import { appKeys, appReady, codes, countCodeTry, localIsEmpty, newId, now, users
  * - Visitors: the office adds them first, in the app or in Admin > Team. They get a join link by email.
  * - Office: anyone with an active login in the website admin, with the same email, and anyone an owner invited
  *   as office in Admin > Team (they can't open the website admin).
+ * - Organisations: the office adds them on the organisation's page.
  */
 
 const COOKIE = "ac_connect";
-const DAYS: Record<Role, number> = { client: 180, staff: 90, office: 30 };
+const DAYS: Record<Role, number> = { client: 180, staff: 90, office: 30, org: 30 };
 const CODE_MINUTES = 15;
 const MAX_TRIES = 5;
 
@@ -166,10 +167,15 @@ export const getAppLang = cache(async (): Promise<Lang> => {
 });
 export const getAppT = cache(async (): Promise<T> => tFor(await getAppLang()));
 
+/** For the few things under "You" that are the same for everyone. */
+export const everyone: Role[] = ["client", "staff", "office", "org"];
+
 export async function requireUser(...roles: Role[]): Promise<AppUser> {
   const user = await getUser();
   if (!user) redirect("/connect/sign-in");
   if (!user.name) redirect("/connect/hello");
+  // Organisations have screens of their own, so everything else has to name them before they get in.
+  if (user.role === "org" && !roles.includes("org")) redirect("/connect/org");
   if (roles.length && !roles.includes(user.role)) redirect("/connect");
   return user;
 }

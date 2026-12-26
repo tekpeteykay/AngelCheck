@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/app/auth";
-import { cameraOf, changeCamera, closeSpans, isOn, openAsks, wishForSeries } from "@/lib/app/camera";
+import { askedFor, cameraCheckOf, cameraOf, changeCamera, checkState, closeSpans, isOn, openAsks, saveCheck, wishForSeries } from "@/lib/app/camera";
 import { notify, notifyOffice } from "@/lib/app/notify";
-import { cameras, cameraSettings, now, saveCameraSettings, visits } from "@/lib/app/store";
+import { cameras, cameraSettings, now, people, saveCameraSettings, visits } from "@/lib/app/store";
 import { addDays, dayKey, friendlyTime, longDay } from "@/lib/app/time";
 import { followers, visitFor } from "@/lib/app/visits";
-import { cameraKeep, cameraReady, cameraWhy, firstName, openStatuses } from "@/lib/app/words";
+import { cameraKeep, cameraReady, cameraWhy, checkMonths, checkTicks, checkWhy, firstName, openStatuses } from "@/lib/app/words";
 import { ignoreMissingApp } from "@/lib/db";
 import { say, type Vars } from "@/lib/i18n/translate";
 import { rateLimited } from "@/lib/spam";
@@ -21,6 +21,7 @@ const no = (error: string) => ({ ok: false as const, error });
 const refuse = no;
 const refresh = () => revalidatePath("/connect", "layout");
 const url = (id: string) => `/connect/visits/${id}`;
+const NOT_YET = say("The office hasn’t said yes to a camera at this home. Please keep it off.");
 const OFF = say("Body cameras are switched off at the moment.");
 
 // ---------- the family's choice ----------
@@ -34,6 +35,8 @@ export async function chooseCamera(id: string, wanted: boolean, all = false): Pr
   const want = wanted === true;
   if (want && !(await cameraSettings()).on) return no(OFF);
   const before = await cameraOf(v);
+  // Until the office has done its risk assessment, the visitor isn't told to bring one.
+  const state = checkState(await cameraCheckOf(v.person_id));
   const problem = await changeCamera(v, me, (c) => ({ patch: { wanted: want, ...(want || isOn(c) ? {} : { said: null }) }, what: want ? "Asked for a camera" : "Asked for no camera" }));
   if (problem) return no(problem);
   const who = firstName(access.person.name);
@@ -49,14 +52,16 @@ export async function chooseCamera(id: string, wanted: boolean, all = false): Pr
     }
   }
   if (!want && isOn(before)) await notify([v.staff_id], (t) => ({ title: t("Please turn the camera off now"), body: t("{name}’s family has asked for no camera.", { name: who }), url: url(v.id), icon: "camera", tag: v.id }));
-  else if (before.wanted !== want || all)
+  else if (want && state === "waiting") {
+    if (me.role === "client") await notifyOffice({ title: "Body camera: check needed", body: `${access.person.name}’s family would like a camera. Please do the risk assessment.`, url: `/connect/cameras/check/${v.person_id}`, icon: "camera", email: "daily", visitAt: v.starts_at });
+  } else if (state === "ok" && (before.wanted !== want || all))
     await notify([...team], (t) => {
       const when = friendlyTime(v.starts_at, t);
       const body = [all && v.series_id ? t("{when}, and the regular visits after it.", { when }) : `${when}.`, want ? t("Ask {name} at the door before you turn it on.", { name: who }) : ""];
       return { title: want ? t("Camera wanted: {name}", { name: who }) : t("No camera now: {name}", { name: who }), body: body.filter(Boolean).join(" "), url: url(v.id), icon: "camera" };
     });
   refresh();
-  return { ok: true, message: want ? say("Camera added") : say("No camera") };
+  return { ok: true, message: !want ? say("No camera") : state === "ok" ? say("Camera added") : state === "no" ? say("We looked into this before, and a camera isn’t right for this home. Please message us to talk about it.") : say("Thank you. We’ll check it’s right for the home first.") };
 }
 
 /** A family asks about a recording. The office answers in the app, within a month. */
@@ -94,6 +99,7 @@ export async function cameraAnswer(id: string, yes: boolean, rawCamera = ""): Pr
   const camera = clean(rawCamera, 40);
   const agreed = yes === true;
   if (agreed && !s.on) return no(OFF);
+  if (agreed && checkState(await cameraCheckOf(c.v.person_id)) !== "ok") return no(NOT_YET);
   if (agreed && !s.cameras.includes(camera)) return no("Please choose which camera you’re wearing.");
   let news = false;
   let vars: Vars | undefined;
@@ -122,6 +128,7 @@ export async function cameraPause(id: string, on: boolean): Promise<Result> {
   if (!c) return no("You can do this during the visit.");
   const back = on === true;
   if (back && !(await cameraSettings()).on) return no(OFF);
+  if (back && checkState(await cameraCheckOf(c.v.person_id)) !== "ok") return no(NOT_YET);
   const problem = await changeCamera(c.v, c.me, (x) => {
     // Turned off because the family changed their mind: if they change it back, the visitor asks again.
     if (!back) return { patch: { spans: closeSpans(x), ...(x.wanted ? {} : { said: null }) }, what: "Camera off" };
@@ -135,6 +142,37 @@ export async function cameraPause(id: string, on: boolean): Promise<Result> {
 }
 
 // ---------- the office ----------
+/** The risk assessment for one person's home. It covers all their visits until it runs out. */
+export async function assessCamera(personId: string, ok: boolean, a: { why: string[]; ticks: string[]; note: string; months: number }): Promise<Result> {
+  const me = await requireUser("office");
+  const person = await people.get(clean(personId, 40));
+  if (!person) return refuse("We couldn’t find that person.");
+  const yes = ok === true;
+  const why = checkWhy.filter((w) => Array.isArray(a.why) && a.why.includes(w));
+  const note = cleanMultiline(a.note, 1000);
+  if (!why.length) return refuse("Please choose why a camera was asked for.");
+  if (note.length < 10) return refuse("Please write a sentence or two about what you decided and why.");
+  if (yes && !checkTicks.every((x) => Array.isArray(a.ticks) && a.ticks.includes(x.key))) return refuse("Please tick everything on the list before you say yes.");
+  if (!checkMonths.includes(a.months)) return refuse("Please choose when to look at it again.");
+  const problem = await saveCheck(person.id, { ok: yes, why, note, by: me.name, at: now(), until: addDays(dayKey(), Math.round(a.months * 30.4)) });
+  if (problem) return refuse(problem);
+  // Everyone who has been waiting to hear.
+  const first = firstName(person.name);
+  const ahead = await visits.list({ eq: { person_id: person.id }, in: { status: openStatuses }, gte: { starts_at: new Date(Date.now() - 12 * 3600_000).toISOString() }, order: ["starts_at", "asc"] });
+  const asked = await askedFor(ahead);
+  const theirs = ahead.filter((v) => asked.has(v.id));
+  if (theirs.length) {
+    const to = url(theirs[0].id);
+    await notify(await followers(person), (t) => ({ title: yes ? t("Yes to a camera for {name}", { name: first }) : t("No camera for {name}", { name: first }), body: yes ? t("We’ve checked it’s right for their home. The visitor will still ask at the door each time.") : t("We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it."), url: to, icon: "camera", email: "quiet" }));
+    for (const v of theirs) if (v.staff_id) {
+      if (yes) await notify([v.staff_id], (t) => ({ title: t("Camera wanted: {name}", { name: first }), body: `${friendlyTime(v.starts_at, t)}. ${t("Ask {name} at the door before you turn it on.", { name: first })}`, url: url(v.id), icon: "camera" }));
+      else if (isOn(await cameraOf(v))) await notify([v.staff_id], (t) => ({ title: t("Please turn the camera off now"), body: t("There should be no camera at this visit."), url: url(v.id), icon: "camera", tag: v.id }));
+    }
+  }
+  refresh();
+  return { ok: true, go: "/connect/cameras", swap: true, message: yes ? "Saved. The visitor will be asked to bring a camera" : "Saved. No camera will be used" };
+}
+
 async function recorded(id: string) {
   const me = await requireUser("office");
   const found = await visitFor(me, clean(id, 40));

@@ -9,7 +9,7 @@ import { AppIcon, type AppIconName } from "./AppIcon";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 
-type Tab = { href: string; label: string; icon: AppIconName; also?: string[]; main?: boolean };
+type Tab = { href: string; label: string; icon: AppIconName; also?: string[]; main?: boolean; /** Only this very address, not the ones under it. */ exact?: boolean };
 const tabs: Record<Role, Tab[]> = {
   client: [
     { href: "/connect", label: say("Home"), icon: "home", also: ["/connect/family"] },
@@ -28,9 +28,17 @@ const tabs: Record<Role, Tab[]> = {
   office: [
     { href: "/connect", label: say("Today"), icon: "home" },
     { href: "/connect/visits", label: say("Visits"), icon: "diary" },
-    { href: "/connect/team", label: "People", icon: "people", also: ["/connect/visitors", "/connect/family", "/connect/clients"] },
+    { href: "/connect/team", label: "People", icon: "people", also: ["/connect/visitors", "/connect/family", "/connect/clients", "/connect/orgs", "/connect/referrals"] },
     { href: "/connect/messages", label: say("Messages"), icon: "chat" },
     { href: "/connect/you", label: say("You"), icon: "person" },
+  ],
+  // Organisations only see English, so these words aren't translated.
+  org: [
+    { href: "/connect/org", label: "Overview", icon: "home", exact: true },
+    { href: "/connect/org/people", label: "People", icon: "people" },
+    { href: "/connect/org/refer", label: "Refer", icon: "plus", main: true },
+    { href: "/connect/org/statement", label: "Bills", icon: "card" },
+    { href: "/connect/org/you", label: "You", icon: "person" },
   ],
 };
 
@@ -47,7 +55,7 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
       router.push(to);
     });
   };
-  const isOn = (tab: Tab, at: string) => at === tab.href || (tab.href !== "/connect" && at.startsWith(`${tab.href}/`)) || !!tab.also?.some((a) => at.startsWith(a));
+  const isOn = (tab: Tab, at: string) => at === tab.href || (tab.href !== "/connect" && !tab.exact && at.startsWith(`${tab.href}/`)) || !!tab.also?.some((a) => at.startsWith(a));
   const list = tabs[role];
   const at = list.findIndex((tab) => !tab.main && isOn(tab, showing));
   // Where the pill rests. On a screen that isn't in the menu it fades out where it was, rather than sliding off somewhere.
@@ -69,12 +77,12 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
           const on = i === at;
           if (tab.main)
             return (
-              <Link key={tab.href} href={tab.href} data-guide="book" onNavigate={go(tab.href)} aria-label={t("Book a visit")} className="tap relative mx-auto inline-flex h-[3.6rem] w-[3.6rem] items-center justify-center rounded-full bg-lime-500 text-navy-900 shadow-[0_10px_24px_-8px_rgba(120,160,0,0.8)]">
+              <Link key={tab.href} href={tab.href} data-guide={role === "org" ? "refer" : "book"} onNavigate={go(tab.href)} aria-label={role === "org" ? "Refer someone" : t("Book a visit")} className="tap relative mx-auto inline-flex h-[3.6rem] w-[3.6rem] items-center justify-center rounded-full bg-lime-500 text-navy-900 shadow-[0_10px_24px_-8px_rgba(120,160,0,0.8)]">
                 <AppIcon name={tab.icon} size={27} />
               </Link>
             );
           return (
-            <Link key={tab.href} href={tab.href} data-guide={tab.href.split("/")[2]} onNavigate={go(tab.href)} aria-current={isOn(tab, path) ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold transition-[color,transform] duration-300", on ? "text-fg" : "text-fg/60")}>
+            <Link key={tab.href} href={tab.href} data-guide={tab.href.split("/").slice(2).at(-1)} onNavigate={go(tab.href)} aria-current={isOn(tab, path) ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold transition-[color,transform] duration-300", on ? "text-fg" : "text-fg/60")}>
               <span className={cx("relative inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-300", on && "text-lime-400")}>
                 <AppIcon name={tab.icon} size={22} />
                 {tab.icon === "chat" && unread ? <span className="absolute -end-0.5 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white dark:border-rim bg-[#c22f35] px-1 text-[11px] font-bold text-white">{unread > 9 ? "9+" : unread}</span> : null}

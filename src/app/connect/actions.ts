@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
-import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, getAppT, getUser, prepare, readJoinToken, requireUser, sendCode, startSession, withLang } from "@/lib/app/auth";
+import { checkAuthenticator, checkCode, demoMode, endSession, blankUser, everyone, getAppT, getUser, prepare, readJoinToken, requireUser, sendCode, startSession, withLang } from "@/lib/app/auth";
 import { notify, notifyOffice, push, pushId } from "@/lib/app/notify";
 import { appSettings, deletePhotos, family, messages, newId, notices, now, offers, people, pushes, reads, saveAppSettings, savePhoto, series, users, visits, type AppUser, type Person, type Profile, type Visit } from "@/lib/app/store";
 import { langOf, tFor } from "@/lib/app/language";
@@ -17,6 +17,7 @@ import { extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, t
 import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
 import { isCleared } from "@/lib/app/vetting";
 import { followUp, settle } from "@/lib/app/followups";
+import { billTo, referralOf } from "@/lib/app/orgs";
 import { createCheckoutSession, isBookable, simulationAllowed } from "@/lib/checkout";
 import { getContent } from "@/lib/cms";
 import { checkVisitPostcode, fullPostcode } from "@/lib/coverage";
@@ -121,7 +122,7 @@ export async function signOut(endpoint?: string) {
 }
 
 export async function signOutEverywhere() {
-  const me = await requireUser();
+  const me = await requireUser(...everyone);
   await users.update(me.id, { session_version: me.session_version + 1 });
   await pushes.remove({ eq: { user_id: me.id } });
   await endSession();
@@ -152,7 +153,7 @@ export async function saveMe(f: FormData): Promise<Result> {
 }
 
 export async function savePrefs(prefs: { push?: boolean; email?: boolean }): Promise<Result> {
-  const me = await requireUser();
+  const me = await requireUser(...everyone);
   await users.update(me.id, { prefs: { ...me.prefs, ...(typeof prefs.push === "boolean" ? { push: prefs.push } : {}), ...(typeof prefs.email === "boolean" ? { email: prefs.email } : {}) } });
   refresh();
   return { ok: true };
@@ -171,7 +172,7 @@ export async function forgetGuide(): Promise<void> {
 }
 
 export async function askToDelete(): Promise<Result> {
-  const me = await requireUser();
+  const me = await requireUser(...everyone);
   await notifyOffice({ title: "Someone asked to delete their account", body: `${me.name} would like their account and details deleted. An owner can do this in the website admin, under Privacy.`, url: "/connect", icon: "lockHeart", email: "yes" });
   return { ok: true, message: say("Thank you. Our team will delete your details and email you when it’s done.") };
 }
@@ -206,14 +207,14 @@ export async function setPhoto(kind: "u" | "p", id: string, f: FormData): Promis
 }
 
 // ---------- people receiving visits ----------
-type PersonCheck = { ok: true; owner: string; old: Person | null; row: Partial<Person> & { name: string; postcode: string }; area: string } | { ok: false; error: string; vars?: Vars; outside?: string };
+type PersonCheck = { ok: true; owner: string | null; old: Person | null; row: Partial<Person> & { name: string; postcode: string }; area: string } | { ok: false; error: string; vars?: Vars; outside?: string };
 
 async function readPerson(me: AppUser, f: FormData): Promise<PersonCheck> {
   const bad = (error: string, vars?: Vars, outside?: string) => ({ ok: false as const, error, vars, outside });
   const id = str(f, "id", 40);
   const old = id ? await personFor(me, id) : null;
   if (id && (!old || (!old.mine && me.role !== "office"))) return bad(say("You can’t change these details."));
-  let owner = old?.person.owner_id ?? me.id;
+  let owner: string | null = old ? old.person.owner_id : me.id;
   if (!id && me.role === "office") {
     const client = await users.get(str(f, "owner", 40));
     if (client?.role !== "client") return bad(say("Please choose the client first."));
@@ -356,6 +357,7 @@ export async function archivePerson(id: string, stay = false): Promise<Result> {
   const me = await requireUser("client", "office");
   const a = await personFor(me, id);
   if (!a || (!a.mine && me.role !== "office")) return no("Only the person who added them can remove them.");
+  if (await referralOf(a.person)) return refuse("An organisation referred them. Please end the referral instead, on the organisation’s page.");
   const booked = async () => (await visits.list({ eq: { person_id: id }, in: { status: openStatuses }, limit: 1 })).length > 0;
   if (await booked()) return no("Please cancel their upcoming visits first.");
   const { all, unpaid, paid } = await regularsOf(id);
@@ -437,7 +439,8 @@ export async function book(b: Booking): Promise<Result> {
 
   // 1. The office books on someone's behalf. Payment is arranged by the team.
   if (me.role === "office") {
-    const v = await visits.insert(newVisit({ ...base, minutes: [30, 60, 90, 120].includes(Number(b.minutes)) ? Number(b.minutes) : 60 }));
+    const minutes = [30, 60, 90, 120].includes(Number(b.minutes)) ? Number(b.minutes) : 60;
+    const v = await visits.insert(newVisit({ ...base, minutes, ...(await billTo(person, minutes)) }));
     await wishAtBooking(b.camera, v, me);
     await notify(await followers(person), (t) => ({ title: t("A visit is booked for {name}", { name: who }), body: t("{when}. We’ll tell you who is coming.", { when: friendlyTime(starts_at, t) }), url: visitUrl(v), icon: "calendarHeart", email: "quiet" }));
     refresh();
@@ -1100,7 +1103,7 @@ export async function tidyNotice(id: string, how: "archive" | "back" | "delete")
 }
 
 export async function savePush(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<Result> {
-  const me = await requireUser();
+  const me = await requireUser(...everyone);
   const endpoint = clean(sub?.endpoint, 1000);
   let url: URL;
   try {

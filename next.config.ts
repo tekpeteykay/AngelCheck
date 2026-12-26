@@ -60,6 +60,9 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
   },
   poweredByHeader: false,
+  // The PDFs an organisation downloads are drawn with these files, read from the disk.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: { "/connect/org/download": ["./src/lib/app/fonts/*.ttf", "./public/brand/ac-logo-v2-light.png"] },
   async redirects() {
     // Someone who chose another language gets it again when they come back or follow an English link.
     const has = [{ type: "cookie" as const, key: LANG_COOKIE, value: `(?<lang>${others})` }];

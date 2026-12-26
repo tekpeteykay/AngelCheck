@@ -497,7 +497,6 @@
  "We’re looking into it.": "نحن نتابع الأمر.",
  "Bring a body camera.": "أحضر كاميرا جسم.",
  "Keep it off until you’ve asked {name} at the door.": "أبقها متوقفة حتى تسأل {name} عند الباب.",
- "The family has asked for no camera.": "طلبت العائلة عدم استخدام الكاميرا.",
  "It’s off": "الكاميرا متوقفة",
  "[Turn it off] for the bathroom, dressing and private calls.": "[أوقفها] في الحمام وعند تبديل الملابس وأثناء المكالمات الخاصة.",
  "Ask about the camera": "السؤال عن الكاميرا",
@@ -1159,5 +1158,16 @@
  "Swipe a chat": "اسحب محادثة",
  "Slide a chat to the left to mark it as read or unread.": "اسحب المحادثة إلى اليمين لوضع علامة مقروءة أو غير مقروءة عليها.",
  "Swipe to tidy up": "اسحب للترتيب",
- "Slide a notification to the left to archive it or delete it.": "اسحب الإشعار إلى اليمين لأرشفته أو حذفه."
+ "Slide a notification to the left to archive it or delete it.": "اسحب الإشعار إلى اليمين لأرشفته أو حذفه.",
+ "The office hasn’t said yes to a camera at this home. Please keep it off.": "لم يوافق المكتب على استخدام كاميرا في هذا المنزل. يرجى إبقاؤها متوقفة.",
+ "We looked into this before, and a camera isn’t right for this home. Please message us to talk about it.": "درسنا الأمر من قبل، والكاميرا غير مناسبة لهذا المنزل. يرجى مراسلتنا للتحدث عن ذلك.",
+ "Thank you. We’ll check it’s right for the home first.": "شكرًا لك. سنتأكد أولًا من أنها مناسبة للمنزل.",
+ "Yes to a camera for {name}": "نعم للكاميرا من أجل {name}",
+ "No camera for {name}": "لا كاميرا من أجل {name}",
+ "We’ve checked it’s right for their home. The visitor will still ask at the door each time.": "تأكدنا من أنها مناسبة للمنزل. وسيسأل الزائر عند الباب في كل مرة أيضًا.",
+ "We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it.": "درسنا الأمر، والكاميرا غير مناسبة لهذا المنزل. يرجى مراسلتنا إذا أردت التحدث عن ذلك.",
+ "There should be no camera at this visit.": "يجب ألا تكون هناك كاميرا في هذه الزيارة.",
+ "Our team checks a camera is right for your home first.": "يتأكد فريقنا أولًا من أن الكاميرا مناسبة لمنزلك.",
+ "Our team checks a camera is right for their home first.": "يتأكد فريقنا أولًا من أن الكاميرا مناسبة لمنزل الشخص.",
+ "We’re checking that a camera is right for this home. We’ll let you know.": "نتأكد من أن الكاميرا مناسبة لهذا المنزل. سنخبرك بالنتيجة."
 }

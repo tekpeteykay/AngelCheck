@@ -45,6 +45,7 @@ export async function addTeamMember(input: { role: TeamRole; email: string; name
   if ((await getAdminUserByEmail(email))?.active) return { error: "That email has a website login, so it already opens the app as the office. Please use a different one." };
   const old = await users.first({ eq: { email } });
   if (old && isTeam(old)) return { error: old.active ? `${old.name || "That person"} is already on the team.` : `${old.name || "That person"} is on the team but switched off. Switch them back on instead.` };
+  if (old?.role === "org") return { error: "Someone at an organisation is already using that email in the app." };
   // Someone who only looked round the app can join the team; a real client can't.
   if (old?.role === "client" && (await people.list({ eq: { owner_id: old.id }, limit: 1 })).length) return { error: "A client is already using that email in the app." };
   const set = { role, name, phone: input.phone ?? null, profile: input.profile ?? {} };

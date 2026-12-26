@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AppIcon } from "@/components/app/AppIcon";
 import { Live } from "@/components/app/client";
-import { Avatar, Empty, Top } from "@/components/app/kit";
+import { Avatar, Empty, LinkRow, Top } from "@/components/app/kit";
 import { requireUser } from "@/lib/app/auth";
+import { allOrgs } from "@/lib/app/orgs";
 import { people, users, visits } from "@/lib/app/store";
 import { addDays, clock, dayKey, ukTime } from "@/lib/app/time";
 import { vetLabel, vetState, vettingFor } from "@/lib/app/vetting";
@@ -18,11 +19,12 @@ export default async function Team({ searchParams }: PageProps<"/connect/team">)
   const clientsTab = sp.show === "clients";
   const q = (typeof sp.q === "string" ? sp.q : "").trim().toLowerCase();
   const today = dayKey();
-  const [staff, day, clients, folk] = await Promise.all([
+  const [staff, day, clients, folk, bodies] = await Promise.all([
     users.list({ eq: { role: "staff" }, order: ["name", "asc"] }),
     visits.list({ gte: { starts_at: ukTime(today, "00:00").toISOString() }, lt: { starts_at: ukTime(addDays(today, 1), "00:00").toISOString() }, order: ["starts_at", "asc"] }),
     users.list({ eq: { role: "client" }, order: ["name", "asc"] }),
     people.list({ eq: { archived: false }, order: ["name", "asc"] }),
+    allOrgs(),
   ]);
   const vets = await vettingFor(staff.map((u) => u.id));
   const doing = (id: string) => {
@@ -64,6 +66,7 @@ export default async function Team({ searchParams }: PageProps<"/connect/team">)
             <AppIcon name="chevronRight" size={19} className="text-fg/50" />
           </Link>
         ); })}</div> : <Empty icon="people" title={q ? "Nobody found" : "No clients yet"} text={q ? "Try a different name." : "Families show here when they sign in, or you can add one."} />}
+        <div className="tray"><LinkRow guide="orgs" href="/connect/orgs" icon="shieldLeaf" title="Organisations" sub={bodies.length ? `${bodies.length} that ${bodies.length === 1 ? "refers" : "refer"} people to us` : "Councils, charities and others that refer people to us"} /></div>
       </div>
     </main>
   );

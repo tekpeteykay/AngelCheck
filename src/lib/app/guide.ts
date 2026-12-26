@@ -172,6 +172,32 @@ export const guides: Record<string, Tip[]> = {
   client: [{ at: "people", title: "Who they look after", text: "Tap a name to open it, or add someone new." }],
   "new-visitor": [{ at: "submit", title: "Send their invite", text: "Fill this in, then tap here. They’ll get an email with a link to join." }],
   "new-client": [{ at: "submit", title: "Then tap here", text: "We’ll email them how to sign in. Next you’ll add who we’re visiting." }],
+  orgs: [
+    { at: "add", title: "Add an organisation", text: "Tap here for a council, charity or anyone else who’ll refer people to you.", go: true },
+    { at: "demo", title: "Showing someone?", text: "This opens what an organisation would see, with made-up people." },
+  ],
+  "office:org": [
+    { at: "invite", title: "Let them in", text: "Tap here to invite the people who work there. They only see their own organisation." },
+    { at: "settings", title: "How it works for them", text: "Set their prices, how often they pay and what they can see." },
+  ],
+  referral: [
+    { at: "answer", title: "Can we visit?", text: "Read the details below, then answer here. The organisation gets an email." },
+    { at: "plan", title: "Plan their visits", text: "Tap here to put a run of visits in the diary." },
+  ],
+  "camera-check": [{ at: "assess", title: "Before any camera", text: "Go through this with them. A camera is only used if you say yes here, and they say yes at the door." }],
+
+  // ---------- organisations, in English only ----------
+  "org-home": [
+    { at: "tiles", title: "How it’s going", text: "The main numbers, for the dates you choose." },
+    { at: "range", title: "Choose the dates", text: "Tap one, and everything on the page changes to match." },
+    { at: "copies", title: "Keep a copy", text: "Download a PDF or a spreadsheet, or print the page." },
+    { at: "refer", title: "Refer someone", text: "Tap the green plus to tell us about someone who’d like visits.", go: true },
+  ],
+  "org-people": [{ at: "person", title: "See how someone is doing", text: "Tap a name for their visits, and to change what they share with you.", go: true }],
+  "org-refer": [{ at: "agree", title: "Ask them first", text: "Tell us what they agreed to. They can change their mind whenever they like." }],
+  "org-bills": [{ at: "bill", title: "Your bill", text: "What’s due for these dates. The arrows show earlier ones." }],
+  "org-you": [{ at: "me", title: "Your details", text: "Tap Edit to change your name or phone number.", go: true }, { at: "push", title: "Phone notifications", text: "Switch these on to hear when we answer a referral." }],
+
   cameras: [{ at: "switch", title: "Switch cameras on or off", text: "Families are only asked about cameras while this is on." }],
 };
 
@@ -188,6 +214,15 @@ const paths: [RegExp, string][] = [
   [/^\/connect\/checks$/, "checks"],
   [/^\/connect\/team$/, "team"],
   [/^\/connect\/cameras$/, "cameras"],
+  [/^\/connect\/cameras\/check\/[^/]+$/, "camera-check"],
+  [/^\/connect\/orgs$/, "orgs"],
+  [/^\/connect\/orgs\/(?!new$)[^/]+$/, "org"],
+  [/^\/connect\/referrals\/[^/]+$/, "referral"],
+  [/^\/connect\/org$/, "org-home"],
+  [/^\/connect\/org\/people$/, "org-people"],
+  [/^\/connect\/org\/refer$/, "org-refer"],
+  [/^\/connect\/org\/statement$/, "org-bills"],
+  [/^\/connect\/org\/you$/, "org-you"],
   [/^\/connect\/follow-ups$/, "follow-ups"],
   [/^\/connect\/visitors\/new$/, "new-visitor"],
   [/^\/connect\/clients\/new$/, "new-client"],

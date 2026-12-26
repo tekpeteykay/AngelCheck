@@ -497,7 +497,6 @@
  "We’re looking into it.": "Estamos a tratar disso.",
  "Bring a body camera.": "Leve uma câmara corporal.",
  "Keep it off until you’ve asked {name} at the door.": "Mantenha-a desligada até perguntar a {name} à porta.",
- "The family has asked for no camera.": "A família pediu para não haver câmara.",
  "It’s off": "Está desligada",
  "[Turn it off] for the bathroom, dressing and private calls.": "[Desligue-a] na casa de banho, ao vestir e em chamadas privadas.",
  "Ask about the camera": "Perguntar sobre a câmara",
@@ -1159,5 +1158,16 @@
  "Swipe a chat": "Deslize uma conversa",
  "Slide a chat to the left to mark it as read or unread.": "Deslize uma conversa para a esquerda para a marcar como lida ou não lida.",
  "Swipe to tidy up": "Deslize para arrumar",
- "Slide a notification to the left to archive it or delete it.": "Deslize uma notificação para a esquerda para a arquivar ou eliminar."
+ "Slide a notification to the left to archive it or delete it.": "Deslize uma notificação para a esquerda para a arquivar ou eliminar.",
+ "The office hasn’t said yes to a camera at this home. Please keep it off.": "O escritório não autorizou uma câmara nesta casa. Mantenha-a desligada.",
+ "We looked into this before, and a camera isn’t right for this home. Please message us to talk about it.": "Já analisámos isto antes e uma câmara não é adequada para esta casa. Escreva-nos para falarmos.",
+ "Thank you. We’ll check it’s right for the home first.": "Obrigado. Primeiro vamos verificar se é adequada para a casa.",
+ "Yes to a camera for {name}": "Sim a uma câmara para {name}",
+ "No camera for {name}": "Sem câmara para {name}",
+ "We’ve checked it’s right for their home. The visitor will still ask at the door each time.": "Verificámos que é adequada para a casa. O visitante continuará a perguntar à porta de cada vez.",
+ "We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it.": "Analisámos e uma câmara não é adequada para esta casa. Escreva-nos se quiser falar sobre isso.",
+ "There should be no camera at this visit.": "Não deve haver câmara nesta visita.",
+ "Our team checks a camera is right for your home first.": "A nossa equipa verifica primeiro se uma câmara é adequada para a sua casa.",
+ "Our team checks a camera is right for their home first.": "A nossa equipa verifica primeiro se uma câmara é adequada para a casa da pessoa.",
+ "We’re checking that a camera is right for this home. We’ll let you know.": "Estamos a verificar se uma câmara é adequada para esta casa. Avisamos em breve."
 }

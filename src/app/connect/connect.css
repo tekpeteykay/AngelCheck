@@ -1040,3 +1040,97 @@ html:has(.cx-guide[open]) {
 .cx :is(h1, h2, h3):lang(zh) {
   text-wrap: balance;
 }
+
+/* ---------- organisations: wider pages for a computer, charts, and paper ---------- */
+.cx-wide {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+:root {
+  /* Checked for colour blindness and contrast on their own backgrounds, light and dark. */
+  --chart-1: #2347c4;
+  --chart-1-soft: #b9c8f7;
+  --chart-2: #d9660f;
+  --chart-quiet: #98a1b8;
+}
+[data-theme="dark"] {
+  --chart-1: #5b82f5;
+  --chart-1-soft: #33488f;
+  --chart-2: #d0671f;
+  --chart-quiet: #7f8bb5;
+}
+.cx-bar {
+  transition: filter 0.2s;
+}
+.cx-column:is(:hover, :focus-visible) .cx-bar {
+  filter: brightness(1.12);
+}
+.only-print {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  /* Always the light colours on paper, whatever the screen was showing. */
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --color-fg: #081540;
+    --color-card: #fff;
+    --color-well: #eef1f8;
+    --color-link: #081540;
+    --color-accent: #0c1f5b;
+    --color-ok: #dff58a;
+    --color-ok-fg: #081540;
+    --color-warn: #fff1cf;
+    --color-warn-fg: #5a3e00;
+    --chart-1: #2347c4;
+    --chart-1-soft: #b9c8f7;
+    --chart-2: #d9660f;
+    --chart-quiet: #98a1b8;
+  }
+  .cx,
+  [data-theme="dark"] .cx {
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .cx-mesh,
+  .cx-nav,
+  .cx-nav-fade,
+  .cx-splash,
+  .no-print {
+    display: none !important;
+  }
+  .only-print {
+    display: block;
+  }
+  .cx table {
+    font-size: 12.5px;
+  }
+  .cx-page {
+    padding: 0 !important;
+  }
+  .cx-in > * {
+    animation: none;
+  }
+  .glass,
+  .leaf,
+  .tray,
+  .mist-navy,
+  [data-theme="dark"] :is(.glass, .leaf, .tray, .mist-navy) {
+    background: #fff;
+    color: #081540;
+    border: 1px solid #d5dbea;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    break-inside: avoid;
+  }
+  .tray {
+    break-inside: auto !important;
+  }
+}

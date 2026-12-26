@@ -21,6 +21,7 @@ export type Access = { person: Person; mine: boolean; canBook: boolean };
 
 /** Everyone this user may see: their own people and ones shared with them, a visitor's current clients, or all for the office. */
 export const peopleFor = cache(async (user: AppUser): Promise<Access[]> => {
+  if (user.role === "org") return []; // organisations never come through here (see orgs.ts)
   if (user.role === "office") return (await people.list({ eq: { archived: false }, order: ["name", "asc"] })).map((person) => ({ person, mine: false, canBook: true }));
   if (user.role === "staff") {
     if (!(await isCleared(user.id))) return [];
@@ -42,7 +43,7 @@ export async function personFor(user: AppUser, id: string): Promise<Access | nul
 }
 
 /** Everyone who follows this person's visits: whoever added them, plus family who have joined. */
-export async function followers(person: Person): Promise<string[]> {
+export async function followers(person: Person): Promise<(string | null)[]> {
   const shared = await family.list({ eq: { person_id: person.id } });
   const joined = await users.list({ in: { email: shared.map((s) => s.email) } });
   return [person.owner_id, ...joined.map((u) => u.id)];
@@ -138,6 +139,7 @@ export async function viewVisits(list: Visit[], user: AppUser): Promise<VisitVie
 }
 
 export async function visitsFor(user: AppUser, range: { from?: number; to?: number; desc?: boolean; limit?: number; personId?: string } = {}): Promise<Visit[]> {
+  if (user.role === "org") return [];
   const when = {
     ...(range.from !== undefined ? { gte: { starts_at: iso(range.from) } } : {}),
     ...(range.to !== undefined ? { lt: { starts_at: iso(range.to) } } : {}),

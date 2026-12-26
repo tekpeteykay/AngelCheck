@@ -497,7 +497,6 @@
  "We’re looking into it.": "Wir kümmern uns darum.",
  "Bring a body camera.": "Bringen Sie eine Körperkamera mit.",
  "Keep it off until you’ve asked {name} at the door.": "Lassen Sie sie aus, bis Sie {name} an der Tür gefragt haben.",
- "The family has asked for no camera.": "Die Familie möchte keine Kamera.",
  "It’s off": "Sie ist aus",
  "[Turn it off] for the bathroom, dressing and private calls.": "[Schalten Sie sie aus] im Bad, beim Umziehen und bei privaten Gesprächen.",
  "Ask about the camera": "Nach der Kamera fragen",
@@ -1159,5 +1158,16 @@
  "Swipe a chat": "Einen Chat wischen",
  "Slide a chat to the left to mark it as read or unread.": "Wischen Sie einen Chat nach links, um ihn als gelesen oder ungelesen zu markieren.",
  "Swipe to tidy up": "Zum Aufräumen wischen",
- "Slide a notification to the left to archive it or delete it.": "Wischen Sie eine Benachrichtigung nach links, um sie zu archivieren oder zu löschen."
+ "Slide a notification to the left to archive it or delete it.": "Wischen Sie eine Benachrichtigung nach links, um sie zu archivieren oder zu löschen.",
+ "The office hasn’t said yes to a camera at this home. Please keep it off.": "Das Büro hat einer Kamera in diesem Zuhause nicht zugestimmt. Bitte lassen Sie sie aus.",
+ "We looked into this before, and a camera isn’t right for this home. Please message us to talk about it.": "Wir haben das schon geprüft, und eine Kamera passt nicht zu diesem Zuhause. Schreiben Sie uns, um darüber zu sprechen.",
+ "Thank you. We’ll check it’s right for the home first.": "Danke. Wir prüfen zuerst, ob es für das Zuhause passt.",
+ "Yes to a camera for {name}": "Ja zu einer Kamera für {name}",
+ "No camera for {name}": "Keine Kamera für {name}",
+ "We’ve checked it’s right for their home. The visitor will still ask at the door each time.": "Wir haben geprüft, dass es für das Zuhause passt. Der Besucher fragt trotzdem jedes Mal an der Tür.",
+ "We looked into it, and a camera isn’t right for this home. Please message us if you’d like to talk about it.": "Wir haben es geprüft, und eine Kamera passt nicht zu diesem Zuhause. Schreiben Sie uns, wenn Sie darüber sprechen möchten.",
+ "There should be no camera at this visit.": "Bei diesem Besuch soll es keine Kamera geben.",
+ "Our team checks a camera is right for your home first.": "Unser Team prüft zuerst, ob eine Kamera zu Ihrem Zuhause passt.",
+ "Our team checks a camera is right for their home first.": "Unser Team prüft zuerst, ob eine Kamera zu dem Zuhause passt.",
+ "We’re checking that a camera is right for this home. We’ll let you know.": "Wir prüfen, ob eine Kamera zu diesem Zuhause passt. Wir sagen Ihnen Bescheid."
 }

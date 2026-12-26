@@ -123,6 +123,16 @@ export const cameraReady = [
   { key: "notice", label: "Our privacy notice says who we film, why, how long we keep it and how to ask for it" },
   { key: "team", label: "Our visitors know how to use the camera, when to ask, and when to turn it off" },
 ] as const;
+/** What the office thinks through before a camera is used in someone's home. Every tick is needed for a yes. */
+export const checkWhy = ["The family asked for it", "The person asked for it", "Past falls or accidents", "To keep the visitor safe", "A worry was raised before"];
+export const checkTicks = [
+  { key: "person", label: "They know what a camera records, and that they can say no at any visit" },
+  { key: "home", label: "Anyone else who lives there, or is often there, knows about it too" },
+  { key: "less", label: "Something simpler, such as a phone call to the family, wouldn’t do the job" },
+  { key: "private", label: "The visitor knows when it must be off: the bathroom, dressing and private calls" },
+] as const;
+/** How many months an assessment lasts before it has to be done again. */
+export const checkMonths = [3, 6, 12];
 /** How many days a recording can be kept. */
 export const cameraKeep = [7, 14, 30, 60, 90];
 export const cameraWhy = ["A family asked about it", "A worry or complaint", "An accident or injury", "The police or council asked", "To delete it"];
