@@ -4,6 +4,7 @@ import { DoneMark } from "@/components/app/DoneMark";
 import { AppIcon } from "@/components/app/AppIcon";
 import { Live, Outside, YourTime } from "@/components/app/client";
 import { FamilyCameraCard, OfficeCameraCard, StaffCamera } from "@/components/app/Camera";
+import { MapView } from "@/components/app/MapView";
 import { LiveRing } from "@/components/app/LiveRing";
 import { ThankYou } from "@/components/app/ThankYou";
 import { BackToCard } from "@/components/app/VisitCard";
@@ -47,6 +48,9 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
   const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
   const ring = me.role === "staff" ? null : ringOf(v);
+  // A visitor keeps the address until the day after the visit. The map goes with it, and only while there is still a way to find.
+  const showsWhere = me.role !== "staff" || dayKey(v.starts_at) >= addDays(dayKey(), -1);
+  const spot = showsWhere && (open || live) && person.lat !== null && person.lng !== null ? { lat: person.lat, lng: person.lng } : null;
   const doneTasks = v.tasks.filter((x) => x.done_at).length;
   const change = me.role !== "staff" && open && access.canBook ? <ClientVisitButtons id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={me.role === "office"} name={v.person.first} payment={v.payment} /> : null;
 
@@ -168,9 +172,10 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
         ) : null}
 
         <Card>
+          {spot ? <MapView guide="map" className="-mx-2 -mt-2 mb-2" label={t("Where {name} lives", { name: v.person.first })} pins={[{ id: person.id, at: spot, label: v.person.first }]} /> : null}
           <div className="divide-y divide-fg/[0.07]">
+            {showsWhere ? <Fact icon="pin" label={t("Where")}>{[person.address_line, person.town, person.postcode].filter(Boolean).join(", ")}{spot && me.role === "staff" ? <span className="mt-1 block text-[14px] text-fg/65">{t("The pin shows the postcode, so look for the house number.")}</span> : null}</Fact> : null}
             <Fact icon="clock" label={t("How long")}>{listed([minutesLabel(v.minutes, t), v.repeats ? t("part of regular visits") : ""], t)}</Fact>
-            {me.role !== "staff" || dayKey(v.starts_at) >= addDays(dayKey(), -1) ? <Fact icon="pin" label={t("Where")}>{[person.address_line, person.town, person.postcode].filter(Boolean).join(", ")}</Fact> : null}
             {v.ask ? <Fact icon="chat" label={me.role === "client" ? t("Your note") : t("Note from the family")}>{v.ask}</Fact> : null}
             {me.role === "staff" ? <StaffFacts person={person} visit={visit} /> : null}
             {me.role !== "staff" ? <Fact icon="badge" label={t("Booking number")}>{[v.ref, v.payment === "paid" ? t("Paid") : v.payment === "plan" ? t("Part of a plan") : v.payment === "due" ? t("Not paid yet") : ""].filter(Boolean).join(" · ")}</Fact> : null}

@@ -1273,5 +1273,13 @@
  "On": "Activé",
  "Off": "Désactivé",
  "Simple effects": "Effets simples",
- "Less blur and movement, smoother on older phones": "Moins de flou et de mouvement, plus fluide sur les anciens téléphones"
+ "Less blur and movement, smoother on older phones": "Moins de flou et de mouvement, plus fluide sur les anciens téléphones",
+ "Where {name} lives": "Où habite {name}",
+ "The pin shows the postcode, so look for the house number.": "Le repère indique le code postal, cherchez donc le numéro de la maison.",
+ "Move the map with the arrow keys, and zoom with plus and minus.": "Déplacez la carte avec les flèches, et zoomez avec plus et moins.",
+ "The map isn’t loading just now.": "La carte ne se charge pas pour le moment.",
+ "Closer": "Plus près",
+ "Further out": "Plus loin",
+ "Look around": "Regardez autour",
+ "Slide the map sideways, or with two fingers, to see the streets nearby.": "Faites glisser la carte sur le côté, ou avec deux doigts, pour voir les rues voisines."
 }

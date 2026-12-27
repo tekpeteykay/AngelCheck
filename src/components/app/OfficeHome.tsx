@@ -17,6 +17,7 @@ import { HomeTop } from "./HomeTop";
 import { Avatar, Heading, LinkRow, Status, StepBars } from "./kit";
 import { VisitRow } from "./VisitCard";
 import { OfferRows } from "./OfficeVisit";
+import { MapView, type Pin } from "./MapView";
 import { PushCard } from "./PushToggle";
 
 export async function OfficeHome({ me }: { me: AppUser }) {
@@ -66,6 +67,16 @@ export async function OfficeHome({ me }: { me: AppUser }) {
   const soon = team.filter((p) => p.v.status === "approved" && p.v.work_until && p.v.work_until <= addDays(today, 28));
   const toVet = team.filter((p) => p.v.status === "sent" || p.v.status === "collecting").sort((a, b) => Number(b.v.status === "sent") - Number(a.v.status === "sent"));
   const [filmed, toAssess] = await Promise.all([cameraJobs(), peopleToAssess()]);
+  // One pin for each person: the visit happening now, or else their next one, or else their last.
+  const ended = (v: (typeof day)[number]) => v.status === "finished" || v.status === "no_answer";
+  const pins = [...new Set(day.map((v) => v.person.id))].flatMap((id): Pin[] => {
+    const home = clients.find((c) => c.id === id);
+    if (home?.lat == null || home.lng == null) return [];
+    const theirs = day.filter((v) => v.person.id === id);
+    const v = theirs.find((x) => liveStatuses.includes(x.status)) ?? theirs.find((x) => !ended(x)) ?? theirs.at(-1)!;
+    const now = liveStatuses.includes(v.status);
+    return [{ id, at: { lat: home.lat, lng: home.lng }, who: v.person, note: now ? "Now" : clock(v.starts_at), quiet: ended(v), href: `/connect/visits/${v.id}`, label: `${v.person.name}, ${now ? "happening now" : ended(v) ? "finished" : clock(v.starts_at)}${v.staff ? `, with ${v.staff.first}` : ", no visitor yet"}` }];
+  });
   const stats: [string, number, string, AppIconName][] = [
     ["Visits today", day.length, "/connect/visits", "diary"],
     ["Done", done, "/connect/visits", "heartCheck"],
@@ -154,6 +165,12 @@ export async function OfficeHome({ me }: { me: AppUser }) {
           <Heading action={{ href: "/connect/visits", text: "All visits" }}>Today</Heading>
           <div className="tray space-y-2">{day.length ? day.map((v) => <VisitRow key={v.id} v={v} show="both" />) : <p className="leaf p-4 text-[15px] text-fg/70">No visits today.</p>}</div>
         </section>
+        {pins.length ? (
+          <section>
+            <Heading>Today on the map</Heading>
+            <div className="glass rounded-[1.9rem] p-2"><MapView guide="map" className="!h-72" label="Where today’s visits are" pins={pins} /></div>
+          </section>
+        ) : null}
         <div className="tray"><LinkRow guide="follow-ups" href="/connect/follow-ups" icon="shieldLeaf" title="Follow-ups" sub={follow.length ? `${follow.length} still to deal with` : "Worries and what was done about them"} /></div>
         </div>
         </div>

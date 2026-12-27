@@ -1828,6 +1828,132 @@ html:has(> .cx) {
   }
 }
 
+/* ---------- maps ----------
+   MapView.tsx. The squares are drawn in the app's colours by src/lib/app/map-tiles.ts, with their own light and dark. */
+.cx-map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 15rem;
+  border-radius: 1.5rem;
+  background: #eef1ec;
+}
+[data-theme="dark"] .cx-map {
+  background: #13205a;
+}
+.cx-map-land {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  direction: ltr;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.cx-map-land:active {
+  cursor: grabbing;
+}
+.cx-map-land:focus-visible {
+  outline-offset: -4px;
+}
+.cx-map-land > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.cx-map-land li {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.cx-map-pin {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 5rem;
+  transform: translate(-50%, -1.45rem);
+}
+.cx-map-pin:has(.cx-map-drop) {
+  transform: translate(-50%, calc(-100% + 2px));
+}
+.cx-map-face {
+  border: 3px solid var(--color-lime-500);
+  box-shadow: 0 6px 14px -4px rgba(8, 21, 64, 0.55);
+}
+.cx-map-note {
+  margin-top: -0.45rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 99px;
+  background: var(--color-pick);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.cx-map-drop {
+  fill: var(--color-pick);
+  stroke: #fff;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 5px 6px rgba(8, 21, 64, 0.35));
+}
+.cx-map-drop circle {
+  fill: var(--color-lime-500);
+  stroke: none;
+}
+.cx-map-zoom {
+  position: absolute;
+  top: 0.65rem;
+  inset-inline-end: 0.65rem;
+  display: grid;
+  overflow: hidden;
+  border-radius: 1.2rem;
+  background: var(--color-card);
+  color: var(--color-fg);
+  box-shadow: 0 6px 16px -8px rgba(8, 21, 64, 0.5);
+}
+.cx-map-zoom button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.cx-map-zoom button + button {
+  border-top: 1px solid color-mix(in srgb, var(--color-fg) 12%, transparent);
+}
+.cx-map-zoom svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.cx-map-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.2rem 0.9rem 0.25rem 0.6rem;
+  border-top-left-radius: 0.6rem;
+  background: color-mix(in srgb, var(--color-card) 88%, transparent);
+  color: var(--color-fg);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.cx-map-down {
+  position: absolute;
+  inset-inline: 1rem 4rem;
+  top: 1rem;
+  color: var(--color-fg);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 /* ---------- simple effects ----------
    For older phones, and anyone who chooses them under You (Effects.tsx puts data-lite on <html>). The same layout and
    colours, with solid cards where there was glass, and no blur. Whatever blurs, or moves for ever, needs a line here. */
@@ -1848,6 +1974,9 @@ html:has(> .cx) {
 }
 [data-lite] .glass-chip {
   background: rgba(8, 21, 64, 0.8);
+}
+[data-lite] .cx-map-drop {
+  filter: none;
 }
 [data-lite] :is(.cx-focus, .cx-guide-veil) {
   background: rgba(8, 21, 64, 0.88);
