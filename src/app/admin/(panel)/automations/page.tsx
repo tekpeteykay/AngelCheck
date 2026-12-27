@@ -3,22 +3,27 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { finishedReports, type ReportDays } from "@/lib/app/office-report";
 import { count } from "@/lib/app/org-words";
 import { allOrgs } from "@/lib/app/orgs";
-import { automationSettings, type AutomationSettings } from "@/lib/app/store";
+import { automationSettings, type AutomationSwitch } from "@/lib/app/store";
 import { friendlyTime } from "@/lib/app/time";
 import { getContent } from "@/lib/cms";
 import { AUTOMATION, listActivity } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
-import { emailReportNow, switchAutomation } from "../../automation-actions";
-import { Notice, PageTitle, btnGhost, card, param } from "../../_components/bits";
+import { emailReportNow, saveKeeping, saveRenewals, switchAutomation } from "../../automation-actions";
+import { Notice, PageTitle, btnGhost, btnNavy, label, card, param } from "../../_components/bits";
+import { keepChoices } from "../../keep-choices";
 
 export const dynamic = "force-dynamic";
 
 // The switches people can use here. Everything else on the page is set somewhere else, or always on.
-const jobs: { key: keyof AutomationSettings; title: string; text: string; edit?: [string, string] }[] = [
+const jobs: { key: AutomationSwitch; title: string; text: string; edit?: [string, string] }[] = [
   { key: "autoReply", title: "Reply to emails", text: "Anyone who emails one of your AngelCheck addresses is told it arrived, with a link or two that fits what they asked. One a day to each person. Never to spam, other automatic emails, or people already talking to you.", edit: ["Change the wording", "/admin/content/settings?section=autoReply"] },
   { key: "weekly", title: "Weekly report", text: "Emailed to the team every Monday morning, with a PDF." },
   { key: "monthly", title: "Monthly report", text: "Emailed to the team on the 1st of each month, with a PDF." },
-  { key: "chase", title: "Remind the team about website requests", text: "Requests still marked as new after a day are listed in the team’s daily summary, for up to two weeks." },
+  { key: "chase", title: "Remind the team about website requests", text: "Requests still marked as new after a day are listed in the team’s daily summary, for up to two weeks. After 2 days the office gets a pop-up, and after 4 and 7 days an email too.", edit: ["See the requests", "/admin/requests"] },
+  { key: "suggest", title: "Ask visitors who are free", text: "When a visit has nobody after an hour, up to three visitors who are free and nearby are asked if they can go. Everyone who’s free is asked once it’s less than two days away. The office still decides who goes, and can see how far away each visitor lives." },
+  { key: "renewals", title: "DBS and training reminders", text: "The office and the visitor are told 8 weeks, 4 weeks and 1 week before one is due again, on the day, and then once a month. It never stops anyone’s visits by itself." },
+  { key: "hours", title: "Visitor hours", text: "On the 1st of each month the office is told that last month’s hours and miles are ready.", edit: ["See the hours", "/admin/hours"] },
+  { key: "followUp", title: "Follow-up messages", text: "The day after someone’s first visit, whoever booked it is asked how it went, unless a worry was raised. Anyone who books and doesn’t pay gets one reminder to finish." },
 ];
 
 function Switch({ job, on, can }: { job: (typeof jobs)[number]; on: boolean; can: boolean }) {
@@ -30,6 +35,20 @@ function Switch({ job, on, can }: { job: (typeof jobs)[number]; on: boolean; can
       <input type="hidden" name="on" value={on ? "no" : "yes"} />
       <button role="switch" aria-checked={on} aria-label={job.title} className="cursor-pointer p-1">{look}</button>
     </form>
+  );
+}
+
+const monthsLabel = (m: number) => (m < 12 ? `${m} months` : count(m / 12, "year"));
+
+function Years({ name, title, value }: { name: string; title: string; value: number }) {
+  return (
+    <label className={label}>
+      {title}
+      <select name={name} defaultValue={value} className="field mt-1.5">
+        {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>After {count(n, "year")}</option>)}
+        <option value={0}>Don’t remind us</option>
+      </select>
+    </label>
   );
 }
 
@@ -89,6 +108,29 @@ export default async function Automations({ searchParams }: PageProps<"/admin/au
         </ul>
         {owner ? null : <p className="mt-4 text-[13.5px] text-navy-900/65">Only owners can switch these on or off.</p>}
       </section>
+
+      {owner ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className={card}>
+            <h2 className="text-[19px] font-semibold text-navy-900">When checks are due again</h2>
+            <p className="mt-1 text-[14px] text-navy-900/65">The law sets no end date for a DBS certificate, so this is your choice. Counted from the date on the certificate, or the day the training was finished.</p>
+            <form action={saveRenewals} key={`${s.dbsYears}-${s.trainingYears}`} className="mt-4 space-y-4">
+              <Years name="dbsYears" title="DBS check" value={s.dbsYears} />
+              <Years name="trainingYears" title="Safeguarding training" value={s.trainingYears} />
+              <button className={btnNavy}>Save</button>
+            </form>
+          </section>
+          <section className={card}>
+            <h2 className="text-[19px] font-semibold text-navy-900">Clear out old records</h2>
+            <p className="mt-1 text-[14px] text-navy-900/65">{s.keepMonths ? `On. Every night, visit notes, photos and messages more than ${monthsLabel(s.keepMonths)} old are deleted.` : "Off. Nothing is deleted until you choose how long to keep records."} The day, length and rating of each visit stay. So does everything about a visit where a worry was raised or nobody answered, with that person’s messages.</p>
+            <form action={saveKeeping} key={s.keepMonths} className="mt-4 space-y-4">
+              <label className={label}>Delete visit notes, photos and messages after<select name="months" defaultValue={s.keepMonths} className="field mt-1.5">{keepChoices.map((m) => <option key={m} value={m}>{m ? monthsLabel(m) : "Never"}</option>)}</select></label>
+              <label className="flex cursor-pointer items-start gap-2 text-[14px] text-navy-900"><input type="checkbox" name="sure" className="mt-0.5 h-4 w-4 shrink-0" /> I know that deleted records can’t be brought back.</label>
+              <button className={btnNavy}>Save</button>
+            </form>
+          </section>
+        </div>
+      ) : null}
 
       <section className={card}>
         <h2 className="text-[19px] font-semibold text-navy-900">Reports</h2>

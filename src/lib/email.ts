@@ -598,6 +598,23 @@ export async function sendAppEmail(m: AppMail & { to: string; name: string; butt
   }
 }
 
+/** For someone who booked on the website and never paid. Returns whether it was sent. */
+export async function sendFinishBooking(m: { to: string; name: string | null; url: string; key: string }): Promise<boolean> {
+  const c = await getContent();
+  const replyTo = c.settings.contact.emails[0]?.email;
+  const sign = teamSignoff(c, inEnglish, replyTo);
+  const hello = helloTo(m.name, inEnglish);
+  const words = ["Thank you for choosing AngelCheck. Your booking is saved, but it hasn’t been paid for yet, so we haven’t arranged a visitor.", "You can carry on from where you stopped. If you’ve changed your mind, you don’t need to do anything, and we won’t remind you again."];
+  return send({
+    to: [m.to],
+    subject: "Your AngelCheck booking isn’t finished yet",
+    html: layout(`<p style="margin:0 0 14px">${esc(hello)}</p>${words.map((w) => `<p style="margin:0 0 14px">${esc(w)}</p>`).join("")}${button(m.url, "Finish booking")}<p style="margin:20px 0 0">${rich(sign.signoff, siteBase())}</p>${sign.html}`, rich(c.settings.emails.footerNote, siteBase())),
+    text: [hello, ...words, m.url, plain(sign.signoff), sign.text].filter(Boolean).join("\n\n"),
+    replyTo,
+    idempotencyKey: m.key,
+  });
+}
+
 /** App news for the office, sent to the bookings addresses in Settings › Emails. Never throws. */
 export async function sendAppTeamEmail(m: AppMail) {
   try {

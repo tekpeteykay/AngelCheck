@@ -40,6 +40,15 @@ export function addDays(key: string, n: number) {
   return x.toISOString().slice(0, 10);
 }
 
+/** Moves a "2026-12-24" date by whole months. The 31st becomes the last day of a shorter month. */
+export function addMonths(key: string, n: number) {
+  const [y, m, day] = key.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m + n, 0, 12)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(day, last), 12)).toISOString().slice(0, 10);
+}
+/** Whole days from today until a date. Negative once it has passed. */
+export const daysUntil = (key: string) => Math.round((Date.parse(key) - Date.parse(dayKey())) / 86400_000);
+
 /** 1 = Monday … 7 = Sunday. */
 export const weekday = (key: string) => new Date(`${key}T12:00:00Z`).getUTCDay() || 7;
 export const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

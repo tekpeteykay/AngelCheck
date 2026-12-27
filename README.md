@@ -195,9 +195,14 @@ Admin → **Automations** has a switch for each job, the last reports to downloa
 
 - **Replies to emails:** someone who writes to an inbox in Resend (see `RESEND_WEBHOOK_SECRET`) gets a reply once the team has been alerted. Wording and the helpful answers are under **Website content → Site settings → Automatic replies to emails**. At most one a day to each person and 25 a day in all, to stay inside Resend's free limit. Machines, spam, fake senders, possible scams and replies to the team are left alone: the rules are `noAutoReply` in `src/lib/email.ts`.
 - **Weekly and monthly reports** go to the "Online booking" addresses soon after 8 in the morning UK time, on Mondays and on the 1st. Totals only, never names. Numbers are in `src/lib/app/office-report.ts`.
-- **Website requests** still marked as new after a day are listed in the team's daily summary, for up to two weeks.
+- **Website requests** still marked as new after a day are listed in the team's daily summary, for up to two weeks. After 2 days the office gets a pop-up, and after 4 and 7 days an email too.
+- **Visits that nobody has:** an hour after booking, up to three visitors who are free and live within 15 miles are asked if they can go (someone the family asked for is asked first, by themselves). Everyone who's free is asked once it's less than 2 days away. They answer by offering, and the office decides. The office sees the distance beside each name, worked out from the visitor's postcode by postcodes.io.
+- **DBS and training:** reminders 8, 4 and 1 weeks before a check is due again, on the day, then monthly. How many years that is can be changed on the page. It never stops anyone's visits.
+- **Visitor hours:** Admin → **Visitor hours** adds up finished visits, time there and estimated miles by month, with spreadsheets to download. The office is told on the 1st. No pay amounts.
+- **Follow-up messages:** the day after a first visit, whoever booked it is asked how it went, unless a worry was raised. An unpaid booking gets one reminder, from 3 hours later.
+- **Clearing out old records:** off until an owner chooses a period on the page. Then each night `/api/cron/daily` deletes old visit notes, photos and messages for good. The rules for what always stays are in `src/lib/app/clear-out.ts`.
 
-The jobs are in `src/lib/automations.ts`. They run on the database's 5-minute timer (migration 0014), and again with the afternoon reminders in case that has stopped. Each finished job leaves a mark in `app_config` (`auto:…`), so nothing is sent twice. No migration is needed.
+The jobs are in `src/lib/automations.ts` and `src/lib/app/jobs.ts`. They run on the database's 5-minute timer (migration 0014), and again with the afternoon reminders in case that has stopped. Each finished job leaves a mark in `app_config` (`auto:…`), so nothing is sent twice. No migration is needed.
 
 ## Client feedback markers
 

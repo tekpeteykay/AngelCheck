@@ -162,6 +162,8 @@ export type VetDetails = {
   dbs?: string;
   referees?: { name: string; how: string; contact: string }[];
   sent_at?: string;
+  /** Where their postcode is, looked up once they're approved. Empty when nobody knows. */
+  spot?: { lat: number; lng: number } | null;
 };
 export type Vetting = {
   id: string;
@@ -408,11 +410,13 @@ function table<K extends keyof Tables>(name: K) {
         return !!row;
       });
     },
-    async remove(q: Query<T> & { eq: Partial<T> }): Promise<void> {
+    async remove(q: Pick<Query<T>, "in" | "gte"> & { eq: Partial<T> }): Promise<void> {
+      if (!Object.keys(q.eq).length && !Object.keys(q.in ?? {}).length) throw new Error(`${name}: say which rows to delete`);
       const client = sb();
       if (client) {
         let sel = client.from(name).delete();
         for (const [k, v] of Object.entries(q.eq)) sel = sel.eq(k, v as string);
+        for (const [k, v] of Object.entries(q.in ?? {})) sel = sel.in(k, v as string[]);
         for (const [k, v] of Object.entries(q.gte ?? {})) sel = sel.gte(k, v as string);
         const { error } = await sel;
         if (error) throw new Error(`${name}: ${error.message}`);
@@ -532,9 +536,16 @@ export async function watchStopped(url: string): Promise<boolean> {
 }
 
 /** Jobs the system does by itself. The office switches them on and off in Admin > Automations. */
-export type AutomationSettings = { autoReply: boolean; weekly: boolean; monthly: boolean; chase: boolean };
+export type AutomationSwitch = "autoReply" | "weekly" | "monthly" | "chase" | "suggest" | "renewals" | "hours" | "followUp";
+export type AutomationSettings = Record<AutomationSwitch, boolean> & {
+  /** How many years until a DBS check or safeguarding training is due again. 0 means never. */
+  dbsYears: number;
+  trainingYears: number;
+  /** Old visit notes, photos and messages are deleted after this many months. 0, as it starts, means never. */
+  keepMonths: number;
+};
 export async function automationSettings(): Promise<AutomationSettings> {
-  return { autoReply: true, weekly: true, monthly: true, chase: true, ...(await readConfig<Partial<AutomationSettings>>("automations")) };
+  return { autoReply: true, weekly: true, monthly: true, chase: true, suggest: true, renewals: true, hours: true, followUp: true, dbsYears: 3, trainingYears: 3, keepMonths: 0, ...(await readConfig<Partial<AutomationSettings>>("automations")) };
 }
 export const saveAutomationSettings = async (s: Partial<AutomationSettings>) => writeConfig("automations", { ...(await automationSettings()), ...s });
 
@@ -603,12 +614,14 @@ export async function readPhoto(name: string): Promise<Buffer | null> {
   }
   return fs.readFile(path.join(photoDir, name)).catch(() => null);
 }
-export async function deletePhotos(names: (string | null | undefined)[]) {
+/** Returns whether they're gone. */
+export async function deletePhotos(names: (string | null | undefined)[]): Promise<boolean> {
   const list = names.filter((n): n is string => !!n && PHOTO_NAME.test(n));
-  if (!list.length) return;
+  if (!list.length) return true;
   const client = sb();
-  if (client) await client.storage.from(BUCKET).remove(list);
-  else await Promise.all(list.map((n) => fs.rm(path.join(photoDir, n), { force: true })));
+  if (client) return !(await client.storage.from(BUCKET).remove(list)).error;
+  await Promise.all(list.map((n) => fs.rm(path.join(photoDir, n), { force: true })));
+  return true;
 }
 
 // ---------- personal data requests and backups ----------

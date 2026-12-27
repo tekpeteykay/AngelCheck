@@ -1,21 +1,20 @@
 import "server-only";
-import { AUTOMATION, enquiriesBetween, ignoreMissingApp, logActivity } from "./db";
+import { ignoreMissingApp } from "./db";
 import { sendAutoReply, sendOfficeReport, siteBase, type Incoming } from "./email";
+import { askVisitors, chaseRequests, findHomes, followUpMessages, note, once, remindRenewals, tellHours } from "./app/jobs";
 import { notify, notifyOffice } from "./app/notify";
-import { finishedReports, needAnswer, officeReportFile, type ReportDays } from "./app/office-report";
+import { finishedReports, officeReportFile, type ReportDays } from "./app/office-report";
 import { billData } from "./app/org-bill";
 import { billOf, edges, outcomeOf } from "./app/org-report";
 import { allOrgs, orgPeople, orgVisits, visitsBetween } from "./app/orgs";
-import { automationSettings, claimJob, releaseJob, tidyJobs, type Org } from "./app/store";
-import { ago, addDays, clock, dayKey, weekday } from "./app/time";
+import { automationSettings, claimJob, tidyJobs, type Org } from "./app/store";
+import { addDays, clock, dayKey, weekday } from "./app/time";
 
 /**
  * Jobs the system does by itself: replies to emails, the office's reports, and telling organisations that something is
- * ready. The office switches them on and off in Admin > Automations, where what they did is listed. That list never
+ * ready. The jobs that look after visits, visitors and bookings are in app/jobs.ts. The office switches them on and off in Admin > Automations, where what they did is listed. That list never
  * holds anyone's name or email address.
  */
-
-const note = (what: string, detail: Record<string, unknown> = {}) => logActivity("Automation", what, AUTOMATION, detail);
 
 // ---------- replies ----------
 export async function replyToEmail(m: Incoming) {
@@ -28,33 +27,10 @@ export async function replyToEmail(m: Incoming) {
   }
 }
 
-// ---------- website requests nobody has answered ----------
-/** Requests from the last two weeks that have been waiting for more than a day, for the team's daily summary. */
-export async function waitingRequests(): Promise<string[]> {
-  if (!(await automationSettings()).chase) return [];
-  const before = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();
-  return (await enquiriesBetween(before(14), before(1)))
-    .filter((e) => needAnswer[e.type] && (e.status === "new" || (e.type === "welfare" && e.status === "screening")))
-    .map((e) => `${needAnswer[e.type]} from ${e.full_name || e.email}, ${ago(e.created_at)} (${e.ref})`);
-}
-
 // ---------- reports ----------
 export async function emailReport(days: ReportDays, key?: string): Promise<boolean> {
   const { pdf, filename, title, label, rows, look } = await officeReportFile(days);
   return sendOfficeReport({ title, label, rows, look, url: `${siteBase()}/admin/automations`, pdf: { filename, content: pdf.toString("base64") }, key });
-}
-
-/** Does a job once. If it fails, it is tried again the next hour rather than every few minutes. */
-async function once(job: string, run: () => Promise<boolean>): Promise<number> {
-  if (!(await claimJob(job))) return 0;
-  try {
-    // One try an hour. The mark stays while this hour's try is used up.
-    if ((await claimJob(`${job}:try:${dayKey()}T${clock(new Date()).slice(0, 2)}`)) && (await run())) return 1;
-  } catch (e) {
-    console.error(`[automation] ${job} failed`, e);
-  }
-  await releaseJob(job);
-  return 0;
 }
 
 async function tellOrg(org: Org, title: string, body: string, url: string, button: string): Promise<boolean> {
@@ -125,6 +101,20 @@ export async function runAutomations(at = new Date()): Promise<number> {
         return ok;
       });
     if (await claimJob(`orgs:${today}T${hour}`)) {
+      const jobs: [boolean, string, () => Promise<number>][] = [
+        [true, "where visitors live", findHomes],
+        [s.suggest, "asking visitors", askVisitors],
+        [s.renewals, "renewals", () => remindRenewals(s)],
+        [s.chase, "website requests", chaseRequests],
+        [s.hours, "hours", () => tellHours(today)],
+        [s.followUp, "follow-up messages", followUpMessages],
+      ];
+      for (const [on, name, run] of jobs)
+        if (on)
+          done += await run().catch((e) => {
+            console.error(`[automation] ${name} failed`, e); // the others still run
+            return 0;
+          });
       for (const org of await allOrgs()) {
         if (!org.active || !(org.settings.tell_report || org.settings.tell_bill)) continue;
         // A problem with one organisation mustn't stop the others.

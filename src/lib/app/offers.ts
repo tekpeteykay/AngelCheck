@@ -5,7 +5,7 @@ import { getAppT } from "./auth";
 import { offers, people, users, visits, type AppUser, type Offer, type Visit } from "./store";
 import { addDays, clock, dayKey, ukTime, weekday } from "./time";
 import { clearedOn, isCleared, vettingFor, vettingOf } from "./vetting";
-import { mini, type Mini } from "./visits";
+import { metresBetween, mini, type Mini } from "./visits";
 
 // Visits that nobody has yet: what visitors may see of them, and who has offered to go.
 
@@ -92,29 +92,39 @@ export async function openVisitFor(me: AppUser, id: string) {
   return { visit, person, clash: clashFor(visit, me.id, await visitsOn([dayOf(visit)], me.id)) ?? null };
 }
 
-export type Choice = Mini & { note: string; ok: boolean; asked: boolean; offered: boolean };
+export type Choice = Mini & { note: string; ok: boolean; asked: boolean; offered: boolean; /** From their home to the visit, in a straight line. Null when either place isn't known. */ miles: number | null; /** Not too far to be suggested. Someone whose home isn’t known counts as near, so nobody is left out by mistake. */ near: boolean };
+/** Miles. Further than this and we never suggest or ask someone by ourselves. The office still can. */
+const NEAR = 15;
+const awayLabel = (miles: number) => (miles < 1 ? "less than a mile away" : `about ${Math.round(miles)} ${Math.round(miles) === 1 ? "mile" : "miles"} away`);
 
 /** For the office: every approved visitor, how well each visit suits them, and who has offered. Best first. */
 export async function choicesFor(list: Visit[]): Promise<Map<string, Choice[]>> {
   if (!list.length) return new Map();
-  const [team, diary, given] = await Promise.all([users.list({ eq: { role: "staff", active: true }, order: ["name", "asc"] }), visitsOn(daysOf(list)), offerList({ in: { visit_id: list.map((v) => v.id) } })]);
+  const [team, diary, given, homes] = await Promise.all([users.list({ eq: { role: "staff", active: true }, order: ["name", "asc"] }), visitsOn(daysOf(list)), offerList({ in: { visit_id: list.map((v) => v.id) } }), people.list({ in: { id: [...new Set(list.map((v) => v.person_id))] } })]);
   const checked = await vettingFor(team.map((u) => u.id));
   return new Map(
     list.map((v) => {
       const day = dayOf(v);
+      const home = homes.find((p) => p.id === v.person_id);
       const row = team.filter((u) => clearedOn(checked.get(u.id)!) && clearedOn(checked.get(u.id)!, day)).map((u) => {
         const clash = clashFor(v, u.id, diary);
         const busy = diary.filter((x) => x.staff_id === u.id && x.id !== v.id && x.status !== "cancelled" && dayOf(x) === day).length;
         const offered = !!given?.some((o) => o.visit_id === v.id && o.user_id === u.id);
         // Offering for a day they don't usually work means that they can.
         const off = !offered && !!u.profile.days?.length && !u.profile.days.includes(weekday(day));
-        return { ...mini(u), note: clash ? `Has a visit at ${clock(clash.starts_at)}` : off ? "Doesn’t usually work this day" : busy ? `${busy} other ${busy === 1 ? "visit" : "visits"} that day` : "Free all day", ok: !clash && !off, asked: u.id === v.want_staff_id, offered };
+        const spot = checked.get(u.id)!.details.spot;
+        const miles = spot && home?.lat != null && home.lng != null ? metresBetween(spot, { lat: home.lat, lng: home.lng }) / 1609.344 : null;
+        const note = clash ? `Has a visit at ${clock(clash.starts_at)}` : off ? "Doesn’t usually work this day" : busy ? `${busy} other ${busy === 1 ? "visit" : "visits"} that day` : "Free all day";
+        return { ...mini(u), note: miles === null ? note : `${note}, ${awayLabel(miles)}`, miles, near: miles === null || miles <= NEAR, ok: !clash && !off, asked: u.id === v.want_staff_id, offered };
       });
       const rank = (c: Choice) => Number(c.asked) * 4 + Number(c.offered) * 2 + Number(c.ok);
-      return [v.id, row.sort((a, b) => rank(b) - rank(a))];
+      return [v.id, row.sort((a, b) => rank(b) - rank(a) || (a.miles ?? NEAR) - (b.miles ?? NEAR))];
     }),
   );
 }
+
+/** "Amara (about 2 miles away) or Tom" for a visit nobody has: up to three people who are free, best first. Empty when nobody is. */
+export const suggestion = (choices: Choice[] = []) => new Intl.ListFormat("en-GB", { type: "disjunction" }).format(choices.filter((c) => c.ok && c.near).slice(0, 3).map((c) => (c.miles === null ? c.first : `${c.first} (${awayLabel(c.miles)})`)));
 
 export const offerId = (visitId: string, userId: string) => `${visitId}:${userId}`;
 

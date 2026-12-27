@@ -1,11 +1,11 @@
 import "server-only";
 import { sendAppSummary } from "../email";
 import { siteUrl } from "../stripe";
-import { waitingRequests } from "../automations";
 import { cameraJobs } from "./camera";
 import { openFollowUps } from "./followups";
 import { followUpTitle } from "./followup-words";
-import { choicesFor, stillOpen } from "./offers";
+import { waitingRequests } from "./jobs";
+import { choicesFor, stillOpen, suggestion } from "./offers";
 import { people, users, vetting, visits, type Visit } from "./store";
 import { waitingNotes } from "./visit-notes";
 import { addDays, dayKey, friendlyTime, longDay, ukTime } from "./time";
@@ -45,7 +45,7 @@ export async function teamSummary(): Promise<boolean> {
     { title: "Website requests to answer, or to mark as dealt with in the admin", lines: some(unanswered) },
     { title: "Still to follow up", lines: some(follow.map((f) => `${followUpTitle(f.kind, names.find((p) => p.id === f.person_id)?.name)}, ${friendlyTime(f.created_at)}${f.owner_id ? "" : ". Nobody has this yet"}`)) },
     { title: "Visitors ready for you to approve", lines: some(offered.map((v) => `${line(v)}: ${offersOn(v).join(", ")}`)) },
-    { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map(line)) },
+    { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map((v) => { const free = suggestion(choices.get(v.id)); return `${line(v)}${free ? `. Free to go: ${free}` : ""}`; })) },
     { title: "New visitors to check", lines: some(waiting.map((u) => u.name)) },
     { title: "Visit updates and notes to check", lines: some(toCheck.map(line)) },
     { title: "Body cameras", lines: [filmed.asked.length ? `Questions about recordings to answer: ${filmed.asked.length}` : "", filmed.due.length ? `Recordings to delete: ${filmed.due.length}` : ""].filter(Boolean) },
