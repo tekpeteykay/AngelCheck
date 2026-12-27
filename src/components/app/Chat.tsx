@@ -9,7 +9,7 @@ import { Spinner, useAct } from "./client";
 import { Avatar } from "./kit";
 import { useT } from "../Language";
 
-export type Bubble = { id: string; text: string; mine: boolean; day: string; time: string; who: Mini | null; role: string };
+export type Bubble = { id: string; text: string; mine: boolean; /** Theirs: someone on the other side has seen it. */ read?: boolean; day: string; time: string; who: Mini | null; role: string };
 
 export function Chat({ personId, bubbles, ideas }: { personId: string; bubbles: Bubble[]; ideas: string[] }) {
   const t = useT();
@@ -17,6 +17,8 @@ export function Chat({ personId, bubbles, ideas }: { personId: string; bubbles: 
   const { busy, act } = useAct();
   const end = useRef<HTMLDivElement>(null);
   const last = bubbles.at(-1)?.id;
+  // What was already here when the chat was opened stays still. Only what happens after that moves.
+  const [old] = useState(() => ({ here: new Set(bubbles.map((b) => b.id)), read: new Set(bubbles.filter((b) => b.read).map((b) => b.id)) }));
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
     void markRead(personId).catch(() => {});
@@ -32,13 +34,13 @@ export function Chat({ personId, bubbles, ideas }: { personId: string; bubbles: 
           return (
             <div key={b.id}>
               {before?.day !== b.day ? <p className="my-4 text-center text-[13px] font-medium text-fg/60">{b.day}</p> : null}
-              <div className={cx("flex items-end gap-2", b.mine && "flex-row-reverse", same ? "mt-1" : "mt-4")}>
+              <div className={cx("flex items-end gap-2", b.mine && "flex-row-reverse", !old.here.has(b.id) && "cx-float", same ? "mt-1" : "mt-4")}>
                 {!b.mine ? (b.who && !same ? <Avatar who={b.who} size={32} className="self-start" /> : <span className="w-8 shrink-0" />) : null}
                 <div className="max-w-[78%]">
                   {!b.mine && !same ? <p className="mb-1 px-1 text-[13px] text-fg/65"><strong className="font-semibold text-fg">{b.who?.first ?? t("Someone who left")}</strong> · {b.role}</p> : null}
                   <div className={cx("rounded-[1.4rem] px-4 py-2.5 text-[16px] leading-snug", b.mine ? "rounded-ee-md bg-pick text-white" : "glass rounded-es-md text-fg")}>
                     <p dir="auto" className="whitespace-pre-line break-words select-text">{b.text}</p>
-                    <p className={cx("mt-0.5 text-end text-[11.5px]", b.mine ? "text-white/65 dark:text-white/85" : "text-fg/55")}>{b.time}</p>
+                    <p className={cx("mt-0.5 text-end text-[11.5px]", b.mine ? "text-white/65 dark:text-white/85" : "text-fg/55")}>{b.time}{b.mine ? <Ticks read={!!b.read} draw={!old.read.has(b.id)} /> : null}</p>
                   </div>
                 </div>
               </div>
@@ -55,5 +57,16 @@ export function Chat({ personId, bubbles, ideas }: { personId: string; bubbles: 
         </form>
       </div>
     </>
+  );
+}
+
+/** One tick once a message is sent. The second draws itself in lime when someone on the other side has read it. */
+function Ticks({ read, draw }: { read: boolean; draw: boolean }) {
+  const t = useT();
+  return (
+    <svg role="img" aria-label={read ? t("Read") : t("Sent")} viewBox="0 0 20 12" width={18} height={11} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={cx("ms-1 inline-block align-[-0.06em] transition-colors duration-500", read && "text-lime-400")}>
+      <path d="m1.5 6.6 3.3 3.4L11.6 2" />
+      {read ? <path d="m9.3 9.1.9.9L17.8 2" pathLength={1} className={draw ? "cx-read" : undefined} /> : null}
+    </svg>
   );
 }

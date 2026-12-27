@@ -8,29 +8,32 @@ import { cx } from "../ui";
 import { installed, useOnPhone } from "./useInstall";
 import { rememberPlace } from "./ComeBack";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { DoneMark } from "./DoneMark";
 import { useLang, useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 import { dateLocale, localePath } from "@/lib/i18n/config";
 
 // ---------- short messages at the top of the screen ----------
-const ToastCtx = createContext<(text: string, bad?: boolean) => void>(() => {});
+/** True for something that went wrong. "done" is for a moment worth marking, with the logo's tick drawing itself. */
+type ToastKind = boolean | "done";
+const ToastCtx = createContext<(text: string, kind?: ToastKind) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 export function Toasts({ children }: { children: ReactNode }) {
-  const [now, setNow] = useState<{ text: string; bad?: boolean; id: number } | null>(null);
+  const [now, setNow] = useState<{ text: string; kind?: ToastKind; id: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const show = useCallback((text: string, bad?: boolean) => {
+  const show = useCallback((text: string, kind?: ToastKind) => {
     clearTimeout(timer.current);
-    setNow({ text, bad, id: Date.now() });
-    timer.current = setTimeout(() => setNow(null), bad ? 6000 : 3200);
+    setNow({ text, kind, id: Date.now() });
+    timer.current = setTimeout(() => setNow(null), kind === true ? 6000 : kind ? 4200 : 3200);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[80] flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         {now ? (
-          <p key={now.id} className={cx("cx-shade flex max-w-[26rem] items-center gap-2.5 rounded-[1.4rem] px-4 py-3 text-[15px] font-medium shadow-xl", now.bad ? "bg-alarm text-white" : "bg-navy-900 text-white dark:bg-pick")}>
-            <AppIcon name={now.bad ? "alert" : "tick"} size={19} className={cx("shrink-0", !now.bad && "text-lime-400")} />
+          <p key={now.id} className={cx("cx-shade flex max-w-[26rem] items-center gap-2.5 rounded-[1.4rem] px-4 py-3 text-[15px] font-medium shadow-xl", now.kind === true ? "bg-alarm text-white" : "bg-navy-900 text-white dark:bg-pick")}>
+            {now.kind === "done" ? <DoneMark id={`toast:${now.id}`} size={40} /> : <span className={cx("inline-flex shrink-0", now.kind !== true && "draw-tick text-lime-400")}><AppIcon name={now.kind ? "alert" : "tick"} size={19} /></span>}
             {now.text}
           </p>
         ) : null}

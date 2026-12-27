@@ -1200,6 +1200,214 @@ html:has(> .cx) {
   }
 }
 
+/* ---------- small animations ----------
+   Each plays once and then stays still, apart from the loading shine. All of them are switched off below for people who asked for less movement. */
+
+/* The logo's tick draws itself and the halo glows once (DoneMark.tsx) */
+.cx-done {
+  overflow: visible;
+}
+.cx-done-light {
+  opacity: 0.35;
+}
+.cx-done-beat {
+  transform-origin: 245px 300px;
+}
+/* Behind the heart's tick: nothing at rest, so the tick shows. It starts full and is wiped away along the tick. */
+.cx-done-tick {
+  stroke-dasharray: 1 2;
+}
+.cx-done[data-play] .cx-done-tick {
+  animation: cx-done-tick 0.75s 0.35s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+}
+@keyframes cx-done-tick {
+  from { stroke-dashoffset: 1.02; }
+}
+.cx-done-gap {
+  opacity: 0;
+}
+.cx-done[data-play] .cx-done-gap {
+  animation: cx-done-gap 1.15s linear;
+}
+@keyframes cx-done-gap {
+  0%, 98% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.cx-done[data-play] .cx-done-beat {
+  animation: cx-done-beat 0.6s 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes cx-done-beat {
+  40% { transform: scale(1.1); }
+}
+.cx-done[data-play] .cx-done-light {
+  transform-origin: 214px 49px;
+  animation: cx-done-light 1.5s 1s ease-out backwards;
+}
+@keyframes cx-done-light {
+  0% { opacity: 0; transform: scale(0.4); }
+  30% { opacity: 1; transform: scale(1.15); }
+}
+
+/* The bell swings when something new arrives, and the calendar bounces when a visit is added */
+.cx-swing > svg {
+  transform-origin: 50% 12%;
+  animation: cx-swing 1.3s 0.5s ease-in-out;
+}
+@keyframes cx-swing {
+  15% { transform: rotate(16deg); }
+  35% { transform: rotate(-13deg); }
+  55% { transform: rotate(9deg); }
+  75% { transform: rotate(-5deg); }
+}
+.cx-bounce {
+  animation: cx-bounce 0.8s ease-out;
+}
+@keyframes cx-bounce {
+  25% { transform: translateY(-7px) scale(1.12); }
+  50% { transform: translateY(0) scale(1.08, 0.9); }
+  70% { transform: translateY(-3px); }
+}
+
+/* Numbers that roll (Roll.tsx): each digit is a strip of 0 to 9 behind a small window */
+.cx-roll {
+  font-variant-numeric: tabular-nums;
+}
+.cx-roll-number {
+  display: inline-flex;
+  vertical-align: baseline;
+}
+.cx-roll-digit {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(-0.08em 0);
+}
+.cx-roll-strip {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  transform: translateY(calc(var(--digit) * -10%));
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cx-roll-strip > span {
+  display: block;
+  text-align: center;
+}
+.cx-roll[data-first] .cx-roll-strip {
+  animation: cx-roll 1s 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes cx-roll {
+  from { transform: none; }
+}
+
+/* The soft shapes while a screen loads */
+.cx-soft {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-card) 60%, transparent);
+}
+.cx-soft::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.75) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: cx-soft 1.7s ease-in-out infinite;
+}
+[data-theme="dark"] .cx-soft::after {
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.13) 50%, transparent 80%);
+}
+@keyframes cx-soft {
+  70%, 100% { transform: translateX(100%); }
+}
+
+/* Chats: a new message floats up into place, and the second tick draws itself once it has been read */
+.cx-float {
+  animation: cx-float 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes cx-float {
+  from { opacity: 0; transform: translateY(34px) scale(0.94); }
+}
+.cx-read {
+  stroke-dasharray: 1;
+  animation: cx-read 0.45s 0.15s ease-out backwards;
+}
+@keyframes cx-read {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  10% { opacity: 1; }
+}
+
+/* The sun or moon beside the greeting. It comes up from behind the photo. */
+.cx-sky {
+  position: absolute;
+  top: -11px;
+  inset-inline-end: -12px;
+}
+.cx-sky[data-play] {
+  animation: cx-sky 1.3s 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes cx-sky {
+  from { transform: translate(calc(-15px * var(--flow)), 22px); }
+}
+.cx-sky-rays,
+.cx-sky-star {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cx-sky[data-play] .cx-sky-rays {
+  animation: cx-sky-rays 1.4s 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes cx-sky-rays {
+  from { transform: rotate(-60deg) scale(0.5); }
+}
+.cx-sky[data-play] .cx-sky-star {
+  animation: cx-art-pop 0.5s 1.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+/* The drawings on empty screens (EmptyArt.tsx). --i is the order they appear in. */
+.cx-art-line {
+  stroke-dasharray: 1;
+  animation: cx-art-line 0.7s calc(0.25s + var(--i) * 0.16s) ease-out backwards;
+}
+@keyframes cx-art-line {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  8% { opacity: 1; }
+}
+.cx-art-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cx-art-pop 0.55s calc(0.25s + var(--i) * 0.16s) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes cx-art-pop {
+  from { opacity: 0; transform: scale(0.3); }
+}
+.cx-art-swing {
+  transform-origin: 60px 30px;
+  animation: cx-swing 1.6s 1.1s ease-in-out;
+}
+.cx-art-look {
+  animation: cx-art-look 1.8s 0.9s ease-in-out;
+}
+@keyframes cx-art-look {
+  30% { transform: translate(-9px, 4px); }
+  65% { transform: translate(9px, -4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-done *,
+  .cx-swing > svg,
+  .cx-bounce,
+  .cx-roll-strip,
+  .cx-soft::after,
+  .cx-float,
+  .cx-read,
+  .cx-sky,
+  .cx-sky *,
+  .cx-art *,
+  .draw-tick path {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* ---------- dark mode ----------
    Midnight navy with the same lime and royal light. Only colours change here, never layout.
    Colours by job are listed in globals.css; ThemeSetup (Theme.tsx) puts data-theme on <html>. */

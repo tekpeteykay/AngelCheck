@@ -210,7 +210,7 @@ function Finish({ v, cameraOn, open, close }: { v: VisitView; cameraOn: boolean;
         <textarea id="secret" value={secret} onChange={(e) => setSecret(e.target.value)} maxLength={1500} placeholder={t("Anything we should know?")} className="field !min-h-20" />
         <label className="mt-3 flex cursor-pointer items-center gap-3 text-[15px] font-medium text-fg"><input type="checkbox" checked={concern} onChange={(e) => setConcern(e.target.checked)} className="h-6 w-6 shrink-0 accent-danger" /> {t("I’m worried about something")}</label>
       </div>
-      <div className="mt-6"><MainButton variant="navy" icon="tick" busy={busy} disabled={adding} onClick={() => act(() => finishVisit(v.id, { mood, note, photos: photos.map((p) => p.name), private_note: secret, concern }), close)}>{t("Finish and send")}</MainButton></div>
+      <div className="mt-6"><MainButton variant="navy" icon="tick" busy={busy} disabled={adding} onClick={() => act(() => finishVisit(v.id, { mood, note, photos: photos.map((p) => p.name), private_note: secret, concern }), () => { close(); toast(t("Visit finished. Thank you for being there."), "done"); })}>{t("Finish and send")}</MainButton></div>
     </Sheet>
   );
 }

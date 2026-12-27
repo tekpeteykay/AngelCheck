@@ -10,6 +10,7 @@ import { addDays, dayKey, dayName, listOf, longDay, weekday } from "@/lib/app/ti
 import { minutesLabel, taskIdeas, unpaidUrl, type Unpaid } from "@/lib/app/words";
 import { clearDraft, readDraft, writeDraft } from "../forms/draft";
 import { cx } from "../ui";
+import { Roll } from "./Roll";
 import { AppIcon } from "./AppIcon";
 import { CameraChoice } from "./Camera";
 import { CancelBooking } from "./ClientVisit";
@@ -355,7 +356,7 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
                 {ask ? <Line k={t("Your note")} v={ask} change={() => setStep("extras")} /> : null}
                 {filming && camera ? <Line k={t("Body camera")} v={camera === "no" ? t("No") : person.me ? t("Yes, and we’ll ask you at the door") : t("Yes, if {name} is happy with it at the door", { name: person.first })} change={() => setStep("camera")} /> : null}
                 {chosen ? <Line k={t("You asked for")} v={chosen.first} change={() => setStep("extras")} /> : null}
-                {offer && !office ? <Line k={t("Price")} v={isPlan ? t("{price} every 4 weeks", { price: pounds(offer.price) }) : pounds(offer.price)} strong /> : null}
+                {offer && !office ? <Line k={t("Price")} v={isPlan ? t("{price} every 4 weeks", { price: pounds(offer.price) }) : pounds(offer.price)} roll /> : null}
                 {plan ? <Line k={t("Price")} v={t("Part of your plan")} strong /> : null}
               </dl>
               {offer?.after ? <p className="mt-2 text-[14px] leading-snug text-fg/70">{t("{price} every 4 weeks after your first {n} months.", { price: pounds(offer.after.price), n: offer.after.months })}</p> : null}
@@ -376,10 +377,10 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
           <div className="cx-nav-fade !h-32" />
           <div data-floor className="cx-foot fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-[1.15rem] pb-[calc(env(safe-area-inset-bottom)+1.1rem)]">
             {step === "check" ? (
-              <MainButton data-guide="send" busy={busy} disabled={!!offer && !office && !agreed} onClick={send}>{offer && !office && pay === "now" ? t("Book and pay {price}", { price: pounds(offer.price) }) : t("Book it")}</MainButton>
+              <MainButton data-guide="send" busy={busy} disabled={!!offer && !office && !agreed} onClick={send}>{offer && !office && pay === "now" ? <Roll id="pay" text={t("Book and pay {price}", { price: pounds(offer.price) })} /> : t("Book it")}</MainButton>
             ) : (
               <Btn data-guide="next" className="w-full" disabled={!ready} onClick={() => setStep(steps[steps.indexOf(step) + 1])}>
-                {step === "when" && daysLeft > 0 ? (daysLeft === 1 ? t("Pick 1 more day") : t("Pick {n} more days", { n: daysLeft })) : step === "when" && !time ? t("Pick a time") : step === "camera" && !camera ? t("Pick one") : step === "extras" && !tasks.length && !ask && !staff ? t("Skip this") : t("Next")}
+                {step === "when" && daysLeft > 0 ? (daysLeft === 1 ? t("Pick 1 more day") : <Roll text={t("Pick {n} more days", { n: daysLeft })} />) : step === "when" && !time ? t("Pick a time") : step === "camera" && !camera ? t("Pick one") : step === "extras" && !tasks.length && !ask && !staff ? t("Skip this") : t("Next")}
               </Btn>
             )}
           </div>
@@ -390,11 +391,11 @@ export function BookFlow({ draft, office, camera: filming, people, offers, plans
   );
 }
 
-function Line({ k, v, strong, change }: { k: string; v: string; strong?: boolean; change?: () => void }) {
+function Line({ k, v, strong, roll, change }: { k: string; v: string; strong?: boolean; /** A price, which rolls when they pick another. */ roll?: boolean; change?: () => void }) {
   const t = useT();
   return (
     <div className="flex items-start justify-between gap-3 py-3">
-      <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd dir="auto" className={cx("break-words text-fg rtl:text-right", strong ? "font-display text-[19px] font-semibold" : "text-[16px] font-medium")}>{v}</dd></div>
+      <div className="min-w-0"><dt className="text-[14px] text-fg/60">{k}</dt><dd dir="auto" className={cx("break-words text-fg rtl:text-right", strong || roll ? "font-display text-[19px] font-semibold" : "text-[16px] font-medium")}>{roll ? <Roll id="price" text={v} /> : v}</dd></div>
       {change ? <button type="button" data-guide="change" aria-label={`${t("Change")}: ${k}`} onClick={change} className="-me-2 min-h-11 shrink-0 px-2 text-[15px] font-semibold text-accent">{t("Change")}</button> : null}
     </div>
   );

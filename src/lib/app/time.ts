@@ -85,7 +85,13 @@ export function ago(v: When, t: T = inEnglish) {
   return friendlyTime(v, t);
 }
 
-export function greeting(t: T = inEnglish) {
+export type DayPart = "night" | "morning" | "afternoon" | "evening";
+export function dayPart(): DayPart {
   const h = Number(clock(new Date()).slice(0, 2));
-  return h < 12 ? t("Good morning") : h < 18 ? t("Good afternoon") : t("Good evening");
+  return h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+}
+
+export function greeting(t: T = inEnglish) {
+  const part = dayPart();
+  return part === "night" || part === "morning" ? t("Good morning") : part === "afternoon" ? t("Good afternoon") : t("Good evening");
 }

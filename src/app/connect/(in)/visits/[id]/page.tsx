@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DoneMark } from "@/components/app/DoneMark";
 import { AppIcon } from "@/components/app/AppIcon";
 import { Live, Outside, YourTime } from "@/components/app/client";
 import { FamilyCameraCard, OfficeCameraCard, StaffCamera } from "@/components/app/Camera";
@@ -98,7 +99,7 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
       <div className="cx-in order-2 space-y-4 px-[1.15rem] pt-5 empty:hidden">
         {sp.new || sp.paid ? (
           <div className="mist-lime flex items-center gap-3.5 rounded-[1.7rem] p-4 text-fg">
-            <span className="draw-tick inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card/75"><AppIcon name="tick" size={26} /></span>
+            <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-card/75"><DoneMark id={`${v.id}:${sp.paid ? "paid" : "new"}`} size={42} added /></span>
             <p className="text-[15.5px] leading-snug"><strong className="font-semibold">{sp.paid ? t("Paid, thank you.") : t("Your booking is in.")}</strong> {v.status === "requested" ? t("We’ll tell you as soon as your visitor is confirmed.") : ""}</p>
           </div>
         ) : null}
