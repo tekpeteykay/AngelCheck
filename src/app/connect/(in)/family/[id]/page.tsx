@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pauseSeries, setPhoto, startSeries } from "../../../actions";
+import { DoneMark } from "@/components/app/DoneMark";
 import { AppIcon } from "@/components/app/AppIcon";
 import { CancelBooking, PayButton } from "@/components/app/ClientVisit";
 import { ActionButton, PhotoButton } from "@/components/app/client";
@@ -61,7 +62,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/c
           </div>
         </div>
 
-        {sp.new || sp.paid ? <p className="mist-lime rounded-[1.7rem] p-4 text-center text-[15.5px] font-medium text-fg">{sp.paid ? t("Paid, thank you. The visits are in your diary.") : t("Your booking is in. One step left before the visits start.")}</p> : null}
+        {sp.new || sp.paid ? <div className="mist-lime flex items-center gap-3.5 rounded-[1.7rem] p-4 text-fg"><span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-card/75"><DoneMark id={`${id}:${sp.paid ? "paid" : "new"}`} size={42} added /></span><p className="text-[15.5px] font-medium leading-snug">{sp.paid ? t("Paid, thank you. The visits are in your diary.") : t("Your booking is in. One step left before the visits start.")}</p></div> : null}
 
         {moods.length > 1 ? (
           <section className="mist-lime rounded-[2rem] p-5 text-fg">

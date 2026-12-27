@@ -6,7 +6,7 @@ import { ChatList } from "@/components/app/ChatList";
 import { Live } from "@/components/app/client";
 import { Avatar, Top } from "@/components/app/kit";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
-import { messages, users } from "@/lib/app/store";
+import { messages, reads, users } from "@/lib/app/store";
 import { ago, clock, friendlyDay } from "@/lib/app/time";
 import { mini, personFor, threadsFor } from "@/lib/app/visits";
 import { firstName } from "@/lib/app/words";
@@ -20,12 +20,15 @@ export default async function ChatPage({ params }: PageProps<"/connect/messages/
   const { id } = await params;
   const found = await personFor(me, id);
   if (!found) notFound();
-  const rows = (await messages.list({ eq: { person_id: id }, order: ["created_at", "desc"], limit: 150 })).reverse();
-  const who = await users.list({ in: { id: [...new Set(rows.map((m) => m.from_id).filter((x): x is string => !!x))] } });
+  const [newest, seen] = await Promise.all([messages.list({ eq: { person_id: id }, order: ["created_at", "desc"], limit: 150 }), reads.list({ eq: { person_id: id } })]);
+  const rows = newest.reverse();
+  const who = await users.list({ in: { id: [...new Set([...rows.map((m) => m.from_id), ...seen.map((r) => r.user_id)].filter((x): x is string => !!x))] } });
+  // "Read" means by someone on the other side: a relative opening the family's chat doesn't mean the visitor has seen it.
+  const readTo = seen.filter((r) => { const u = who.find((x) => x.id === r.user_id); return u && u.role !== me.role; }).map((r) => r.read_at).sort().at(-1) ?? "";
   const bubbles: Bubble[] = rows.map((m) => {
     const u = who.find((x) => x.id === m.from_id);
     const role = u?.role === "office" ? t("AngelCheck team") : u?.role === "staff" ? t("Visitor") : t("Family");
-    return { id: m.id, text: m.text, mine: m.from_id === me.id, day: friendlyDay(m.created_at, t), time: clock(m.created_at), who: u ? mini(u) : null, role };
+    return { id: m.id, text: m.text, mine: m.from_id === me.id, read: m.from_id === me.id && Date.parse(m.created_at) <= Date.parse(readTo), day: friendlyDay(m.created_at, t), time: clock(m.created_at), who: u ? mini(u) : null, role };
   });
   const first = firstName(found.person.name);
   const ideas = me.role === "client" ? [t("How is everything going?"), t("Please ask them to call me"), t("Thank you so much!")] : [t("I’m on my way"), t("Everything is going well"), t("Thank you for letting me know")];

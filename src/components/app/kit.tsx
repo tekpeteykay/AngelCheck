@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Mini, VisitView } from "@/lib/app/visits";
 import { clock, friendlyTime } from "@/lib/app/time";
+import { EmptyArt } from "./EmptyArt";
 import { initials, minutesLabel, photoUrl, statusLabel, type VisitStatus } from "@/lib/app/words";
 import { photoFocus } from "@/lib/photo-focus";
 import { cx } from "../ui";
@@ -111,9 +112,7 @@ export function Top({ title, back, right, sub }: { title: string; back?: string;
 export function Empty({ icon, title, text, children }: { icon: AppIconName; title: string; text: string; children?: ReactNode }) {
   return (
     <div className="glass flex flex-col items-center rounded-[2rem] px-6 py-10 text-center">
-      <span className="mist-lime inline-flex h-16 w-16 items-center justify-center rounded-full text-fg">
-        <AppIcon name={icon} size={28} />
-      </span>
+      <EmptyArt icon={icon} />
       <h2 className="mt-5 text-[21px] font-semibold text-fg">{title}</h2>
       <p className="mt-2 max-w-[19rem] text-[15px] leading-relaxed text-fg/70">{text}</p>
       {children ? <div className="mt-6">{children}</div> : null}

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { Role } from "@/lib/app/store";
 import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { VISIT_ADDED } from "./DoneMark";
 import { buzz } from "./buzz";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
@@ -67,6 +68,14 @@ function Bar({ role, unread, path }: { role: Role; unread: number; path: string 
   // Where the pill rests. On a screen that isn't in the menu it fades out where it was, rather than sliding off somewhere.
   const [pill, setPill] = useState({ spot: Math.max(at, 0), moves: 0 });
   if (at >= 0 && at !== pill.spot) setPill({ spot: at, moves: pill.moves + 1 });
+
+  // The calendar bounces when a visit has been added. A new key plays it again.
+  const [bounce, setBounce] = useState(0);
+  useEffect(() => {
+    const added = () => setBounce((n) => n + 1);
+    window.addEventListener(VISIT_ADDED, added);
+    return () => window.removeEventListener(VISIT_ADDED, added);
+  }, []);
 
   // Holding the menu lifts a piece of glass off it, which follows the finger and opens whatever it is let go on. A tap sends
   // the glass across by itself (glass.ts). Between times there is only the plain pill.
@@ -192,7 +201,7 @@ function Bar({ role, unread, path }: { role: Role; unread: number; path: string 
           return (
             <Link key={tab.href} draggable={false} href={tab.href} data-guide={tab.href.split("/").slice(2).at(-1)} onNavigate={go(i)} aria-current={isOn(tab, path) ? "page" : undefined} className={cx("tap relative flex h-full flex-col items-center justify-center gap-1 text-[11.5px] font-semibold transition-[color,transform] duration-300", on && "text-fg")}>
               <span className={cx("relative inline-flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-300", on && "text-lime-400")}>
-                <AppIcon name={tab.icon} size={22} />
+                {tab.icon === "diary" && bounce ? <span key={bounce} className="cx-bounce inline-flex"><AppIcon name="diary" size={22} /></span> : <AppIcon name={tab.icon} size={22} />}
                 {tab.icon === "chat" && unread ? <span className="absolute -end-0.5 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white dark:border-rim bg-[#c22f35] px-1 text-[11px] font-bold text-white">{unread > 9 ? "9+" : unread}</span> : null}
               </span>
               {t(tab.label)}

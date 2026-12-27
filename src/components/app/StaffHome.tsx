@@ -7,6 +7,7 @@ import { thanksCount } from "@/lib/app/thanks";
 import { clearedOn, vetState, vettingOf } from "@/lib/app/vetting";
 import { liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
 import { LiquidButton } from "../LiquidButton";
+import { Roll } from "./Roll";
 import { AppIcon } from "./AppIcon";
 import { Live } from "./client";
 import { GuidePart } from "./Guide";
@@ -103,9 +104,9 @@ export async function StaffHome({ me }: { me: AppUser }) {
         {now.filter((v) => v !== next).length ? <section><Heading>{t("Also today")}</Heading><div className="tray space-y-2">{now.filter((v) => v !== next).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
         {later.length ? <section><Heading action={{ href: "/connect/visits", text: t("Full diary") }}>{t("Next few days")}</Heading><div className="tray space-y-2">{later.slice(0, 5).map((v) => <VisitRow key={v.id} v={v} show="both" />)}</div></section> : null}
         <section className="mist-navy rounded-[2rem] p-5">
-          <p className="font-display text-[24px] font-semibold">{stats.visits === 1 ? t("1 visit so far") : t("{n} visits so far", { n: stats.visits })}</p>
+          <p className="font-display text-[24px] font-semibold"><Roll id="visits" text={stats.visits === 1 ? t("1 visit so far") : t("{n} visits so far", { n: stats.visits })} /></p>
           <p className="mb-4 mt-0.5 text-[15px] text-white/75">{t("Thank you for being there.")}</p>
-          <span className="flex flex-wrap items-center gap-2.5"><RatingPill rating={stats.rating} count={stats.ratings} />{hearts ? <span className="inline-flex h-11 items-center gap-2 rounded-full bg-card px-4 text-[14.5px] font-semibold text-fg shadow-sm"><AppIcon name="heart" size={18} fill className="text-[#e0355a] dark:text-[#ff7d98]" />{hearts === 1 ? t("1 thank you") : t("{n} thank-yous", { n: hearts })}</span> : null}</span>
+          <span className="flex flex-wrap items-center gap-2.5"><RatingPill rating={stats.rating} count={stats.ratings} />{hearts ? <span className="inline-flex h-11 items-center gap-2 rounded-full bg-card px-4 text-[14.5px] font-semibold text-fg shadow-sm"><AppIcon name="heart" size={18} fill className="text-[#e0355a] dark:text-[#ff7d98]" /><Roll id="thanks" text={hearts === 1 ? t("1 thank you") : t("{n} thank-yous", { n: hearts })} /></span> : null}</span>
         </section>
         <HelpButton visitId={null} office={settings.officePhone} />
       </div>

@@ -10,6 +10,7 @@ import { viewVisits } from "@/lib/app/visits";
 import { waitingNotes } from "@/lib/app/visit-notes";
 import { clearedOn, missingChecks, vettingFor } from "@/lib/app/vetting";
 import { delayReason, firstName, liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
+import { Roll } from "./Roll";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
@@ -98,7 +99,7 @@ export async function OfficeHome({ me }: { me: AppUser }) {
             {stats.map(([label, n, href, icon]) => (
               <Link key={label} href={href} className="glass-clear tap flex items-center gap-3 rounded-[1.6rem] p-3.5">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-500 text-navy-900"><AppIcon name={icon} size={20} /></span>
-                <span><span className="block font-display text-[24px] font-semibold leading-none tabular-nums">{n}</span><span className="mt-1 block text-[13px] leading-tight text-white/80">{label}</span></span>
+                <span><span className="block font-display text-[24px] font-semibold leading-none tabular-nums"><Roll id={`office:${label}`} text={String(n)} /></span><span className="mt-1 block text-[13px] leading-tight text-white/80">{label}</span></span>
               </Link>
             ))}
           </div>

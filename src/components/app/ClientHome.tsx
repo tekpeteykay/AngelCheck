@@ -6,6 +6,7 @@ import { clock, friendlyDay, friendlyTime, longDay, nowMs } from "@/lib/app/time
 import { coversFor, dealCovers, firstName, liveStatuses, moodLabel, photoUrl } from "@/lib/app/words";
 import { heartFor } from "@/lib/app/thanks";
 import { getPaymentLink } from "@/lib/db";
+import { Roll } from "./Roll";
 import { AppIcon } from "./AppIcon";
 import { Carousel } from "./Carousel";
 import { Live } from "./client";
@@ -209,7 +210,7 @@ export async function LiveCard({ v, photos, said }: { v: VisitView; photos: stri
         </span>
         <span data-guide="live" className="glass-clear block rounded-[1.8rem] p-5">
           <span className="mb-4 flex items-center gap-4">
-            {v.staff ? <LiveRing who={v.staff} {...ring} /> : null}
+            {v.staff ? <LiveRing who={v.staff} {...ring} mark={v.id} /> : null}
             {/* A new key plays the change each time the visit moves on. */}
             <span key={v.status} className="cx-turn min-w-0 flex-1">
               <span className="block font-display text-[22px] font-semibold leading-[1.15]">{title}</span>
@@ -218,7 +219,7 @@ export async function LiveCard({ v, photos, said }: { v: VisitView; photos: stri
           </span>
           <StepBars status={v.status} dark />
           <span className="mt-4 flex items-center justify-between">
-            <span className="text-[15px] font-medium">{here && v.tasks.length ? t("{n} of {total} things done", { n: done, total: v.tasks.length }) : over ? (v.update ? t("Read the full update") : t("Open the visit")) : t("Follow the visit")}</span>
+            <span className="text-[15px] font-medium">{here && v.tasks.length ? <Roll id={`tasks:${v.id}`} text={t("{n} of {total} things done", { n: done, total: v.tasks.length })} /> : over ? (v.update ? t("Read the full update") : t("Open the visit")) : t("Follow the visit")}</span>
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/75"><AppIcon name="arrowRight" size={20} className="icon-directional" /></span>
           </span>
         </span>
