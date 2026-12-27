@@ -491,6 +491,39 @@ html:has(.cx-welcome) .cx-mesh::after {
     animation: none;
   }
 }
+/* Held down: glass.ts draws the whole menu, bent by the glass, in place of the real icons. */
+.cx-nav {
+  touch-action: none;
+}
+.cx-nav a {
+  -webkit-user-drag: none;
+}
+.cx-nav-glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cx-nav[data-glass] a {
+  opacity: 0;
+}
+/* Not see-through, because that fades back in; the pill must be there the moment the glass is gone. */
+.cx-nav[data-glass] .cx-nav-pill {
+  visibility: hidden;
+}
+/* Without the glass, the pill itself follows the finger and lights the icon it is on. */
+.cx-nav[data-slide] a:not([data-under], .bg-lime-500) > span {
+  color: inherit;
+}
+.cx-nav[data-slide] a[data-under]:not(.bg-lime-500) > span {
+  color: var(--color-lime-400);
+}
+.cx-nav[data-glass] :is(a, .cx-nav-pill),
+.cx-nav[data-slide] .cx-nav-pill {
+  transition: none;
+}
+.cx-nav[data-glass] a {
+  transform: none;
+}
 .cx-nav-fade {
   position: fixed;
   inset: auto 0 0;
