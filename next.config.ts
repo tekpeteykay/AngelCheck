@@ -36,6 +36,9 @@ const codes = languages.map((l) => l.code);
 const page = `/:path((?!(?:${codes.join("|")}|admin|connect|api|_next)(?:/|$)|billing/.|.*\\.).+)`;
 const others = codes.filter((c) => c !== defaultLang).join("|");
 
+// The reports are PDFs drawn with these files, read from the disk.
+const pdfFiles = ["./src/lib/app/fonts/*.ttf", "./public/brand/ac-logo-v2-light.png"];
+
 const nextConfig: NextConfig = {
   // Lets phones and other computers on your home/office Wi-Fi open the dev site
   // (npm run dev -- -H 0.0.0.0, then http://192.168.x.x:3000). Development only.
@@ -60,9 +63,8 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
   },
   poweredByHeader: false,
-  // The PDFs an organisation downloads are drawn with these files, read from the disk.
   serverExternalPackages: ["pdfkit"],
-  outputFileTracingIncludes: { "/connect/org/download": ["./src/lib/app/fonts/*.ttf", "./public/brand/ac-logo-v2-light.png"] },
+  outputFileTracingIncludes: { "/connect/org/download": pdfFiles, "/api/admin/report": pdfFiles, "/api/cron/*": pdfFiles, "/admin/automations": pdfFiles },
   async redirects() {
     // Someone who chose another language gets it again when they come back or follow an English link.
     const has = [{ type: "cookie" as const, key: LANG_COOKIE, value: `(?<lang>${others})` }];

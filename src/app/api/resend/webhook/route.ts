@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
-import { sendInboxAlert, type MailFile } from "@/lib/email";
+import { after, NextResponse } from "next/server";
+import { replyToEmail } from "@/lib/automations";
+import { sendInboxAlert, type Incoming, type MailFile } from "@/lib/email";
 
 /*
  * Resend webhook: emails the team when a customer writes to the Resend inbox.
  * In Resend (Webhooks) send only inbox.email.received to https://<your domain>/api/resend/webhook
  * and put its signing secret in RESEND_WEBHOOK_SECRET.
+ * The customer then gets an automatic reply, unless it is switched off in Admin > Automations.
  */
 
 type InboxEvent = {
@@ -77,6 +79,23 @@ async function messageText(d: NonNullable<InboxEvent["data"]>) {
   }
 }
 
+/** The hidden lines at the top of an email, which say if a machine sent it, and whether the sender's address is real. */
+async function envelope(emailId: string): Promise<Pick<Incoming, "headers" | "forged">> {
+  try {
+    const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, {
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const m = (await res.json()) as { headers?: Record<string, unknown> | null; authentication?: { dmarc?: string | null } | null };
+    const headers = m.headers ? Object.fromEntries(Object.entries(m.headers).map(([k, v]) => [k.toLowerCase(), String(v)])) : null;
+    return { headers, forged: m.authentication?.dmarc === "fail" };
+  } catch (e) {
+    console.warn("[inbox] could not read the email's headers", e);
+    return { headers: null, forged: false };
+  }
+}
+
 type Listed = { id: string; filename?: string | null; size?: number | null; download_url: string };
 
 /** Downloads the customer's files. Any that are too big, blocked or unavailable come back by name only. */
@@ -135,16 +154,10 @@ export async function POST(req: Request) {
 
   const e = d.email;
   const [body, attachments] = await Promise.all([messageText(d), getFiles(d.email_id, (e.attachments ?? []).map((a) => a.filename || "unnamed file"))]);
-  const ok = await sendInboxAlert({
-    id: d.email_id,
-    from: e.from,
-    to: e.to ?? [],
-    replyTo: e.reply_to?.[0],
-    subject: e.subject ?? "",
-    body,
-    messageId: e.message_id,
-    ...attachments,
-  });
+  const mail = { id: d.email_id, from: e.from, to: e.to ?? [], replyTo: e.reply_to?.[0], subject: e.subject ?? "", body, messageId: e.message_id };
+  const ok = await sendInboxAlert({ ...mail, ...attachments });
+  // Only once the team has it, so nobody is told their email arrived when it didn't.
+  if (ok) after(async () => replyToEmail({ ...mail, ...(await envelope(mail.id)) }));
   // An error makes Resend send the event again later; the email id stops a repeat alert.
   return ok ? NextResponse.json({ received: true }) : NextResponse.json({ error: "Alert not sent" }, { status: 500 });
 }

@@ -221,6 +221,9 @@ export type OrgSettings = {
   without_sharing: "yes" | "no" | "each";
   contact_name: string;
   contact_phone: string;
+  /** Tell their people when last month's report, or a finished bill, is ready. */
+  tell_report: boolean;
+  tell_bill: boolean;
 };
 export type Org = { id: string; name: string; kind: string; active: boolean; settings: OrgSettings; paid: { from: string; to: string; total: number; by: string; at: string }[]; log: Line[]; rev: number; created_at: string };
 export type ReferralDetails = { name: string; phone: string; address_line: string; town: string; postcode: string; contact_name: string; contact_phone: string; own_ref: string; group: string; reason: string; wish: string; needs: string };
@@ -526,6 +529,40 @@ export async function watchStopped(url: string): Promise<boolean> {
   } else if (w.url !== url) await writeConfig("watch", { ...w, url });
   const ran = (await readConfig<{ at: string }>("watch_ran"))?.at ?? "";
   return Date.now() - Date.parse([ran, w?.since ?? now()].sort().at(-1)!) > 20 * 60_000;
+}
+
+/** Jobs the system does by itself. The office switches them on and off in Admin > Automations. */
+export type AutomationSettings = { autoReply: boolean; weekly: boolean; monthly: boolean; chase: boolean };
+export async function automationSettings(): Promise<AutomationSettings> {
+  return { autoReply: true, weekly: true, monthly: true, chase: true, ...(await readConfig<Partial<AutomationSettings>>("automations")) };
+}
+export const saveAutomationSettings = async (s: Partial<AutomationSettings>) => writeConfig("automations", { ...(await automationSettings()), ...s });
+
+/** Marks a job as done. False if it already was, so two servers at once never do the same job twice. */
+export async function claimJob(job: string): Promise<boolean> {
+  const key = `auto:${job}`;
+  const client = sb();
+  if (client) {
+    const { error } = await client.from("app_config").insert({ key, value: { at: now() }, updated_at: now() });
+    if (error && error.code !== "23505") throw new Error(`app_config: ${error.message}`);
+    return !error;
+  }
+  return changeLocal((s) => {
+    s.config ??= {};
+    if (s.config[key]) return false;
+    s.config[key] = { at: now() };
+    return true;
+  });
+}
+/** Lets a job that failed be tried again. */
+export async function releaseJob(job: string) {
+  const client = sb();
+  if (client) await client.from("app_config").delete().eq("key", `auto:${job}`);
+  else await changeLocal((s) => void delete s.config?.[`auto:${job}`]);
+}
+/** Forgets marks too old to matter. */
+export async function tidyJobs() {
+  await sb()?.from("app_config").delete().like("key", "auto:%").lt("updated_at", new Date(Date.now() - 120 * 86400_000).toISOString());
 }
 
 /** False until the app's tables exist (migration 0010). */

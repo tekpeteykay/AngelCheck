@@ -5,6 +5,7 @@ import { addDays, clock, dayKey, longDay, ukTime } from "@/lib/app/time";
 import { dueWorkWarnings } from "@/lib/app/vetting";
 import { firstName } from "@/lib/app/words";
 import { teamSummary } from "@/lib/app/summary";
+import { runAutomations } from "@/lib/automations";
 import { ignoreMissingApp } from "@/lib/db";
 
 export const maxDuration = 60;
@@ -23,7 +24,8 @@ export async function GET(req: Request) {
     console.error("[connect] summary failed", e);
     return false;
   });
-  return Response.json({ ok: true, reminded, work, summary });
+  // Normally done already by the database's timer. This catches up if that has stopped.
+  return Response.json({ ok: true, reminded, work, summary, jobs: await runAutomations() });
 }
 
 /** Tells the office 8 weeks, 4 weeks and 1 week before a visitor's right to work runs out, and when it has. */

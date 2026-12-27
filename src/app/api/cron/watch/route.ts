@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { watchVisits } from "@/lib/app/followups";
+import { runAutomations } from "@/lib/automations";
 import { watchSetup } from "@/lib/app/store";
 
 export const maxDuration = 60;
@@ -11,5 +12,7 @@ export async function POST(req: Request) {
   const sent = Buffer.from(req.headers.get("authorization") ?? "");
   const want = Buffer.from(`Bearer ${key}`);
   if (!key || sent.length !== want.length || !crypto.timingSafeEqual(sent, want)) return new Response("Not allowed", { status: 401 });
-  return Response.json({ ok: true, ...(await watchVisits()) });
+  // Late visits always come first.
+  const watched = await watchVisits();
+  return Response.json({ ok: true, ...watched, jobs: await runAutomations() });
 }

@@ -28,6 +28,7 @@ export default async function OrgPage({ params, searchParams }: PageProps<"/conn
     ["Money comes from", fundings.find((x) => x.value === s.funding)!.label],
     ["Visits without sharing", sharingRules.find((x) => x.value === s.without_sharing)!.label],
     ["See how people felt", s.wellbeing ? "Yes, if the person agreed" : "No"],
+    ["Told by themselves", [s.tell_report && "Monthly report", s.tell_bill && "New bills"].filter(Boolean).join(", ") || "Nothing"],
     ["Call if we’re worried", [s.contact_name, s.contact_phone].filter(Boolean).join(", ") || "Not set yet"],
   ];
   const order = { new: 0, accepted: 1, declined: 2, ended: 3 };

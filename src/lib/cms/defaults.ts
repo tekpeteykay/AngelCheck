@@ -114,6 +114,18 @@ export const defaults = {
       teamPaymentSubject: "Payment update: {event} ({name})",
       errorAlertsTo: "",
     },
+    autoReply: {
+      subject: "Thank you for your email to AngelCheck",
+      text: "Thank you for getting in touch. Your email has arrived, and a member of our team will read it and reply to you personally.",
+      topics: [
+        { words: "job, jobs, vacancy, vacancies, apply, career, careers, CV, work for you", answer: "**Working with us:** you can read about the role and apply on our [careers page](/careers)." },
+        { words: "price, prices, pricing, cost, costs, how much, fee, fees, charge", answer: "**Prices:** all our plans and prices are on our [plans page](/plans)." },
+        { words: "cancel, reschedule, move my visit, change my visit", answer: "**Changing a visit:** if you use the AngelCheck Connect app, open the visit there to see your choices. Otherwise our team will help you when they reply." },
+        { words: "book, booking, arrange a visit, start visits", answer: "**Arranging a visit:** you can [tell us what you need](/arrange-a-visit), or [book and pay online](/book)." },
+        { words: "area, areas, cover, postcode, near me", answer: "**Where we visit:** you can check your postcode on our [contact page](/contact)." },
+        { words: "council, housing association, partnership, refer, referral", answer: "**Organisations:** see how we work with partners on our [organisations page](/organisations)." },
+      ],
+    },
     privacy: {
       retentionMonths: 24,
     },
