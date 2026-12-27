@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { AppIcon } from "@/components/app/AppIcon";
 import { Live, Outside, YourTime } from "@/components/app/client";
 import { FamilyCameraCard, OfficeCameraCard, StaffCamera } from "@/components/app/Camera";
+import { LiveRing } from "@/components/app/LiveRing";
+import { ThankYou } from "@/components/app/ThankYou";
+import { BackToCard } from "@/components/app/VisitCard";
 import { ClientVisitButtons, PayButton, RateVisit } from "@/components/app/ClientVisit";
 import { Avatar, Cover, Fact, Stars, Status, StepBars, Timeline } from "@/components/app/kit";
 import { AssignVisitor, CheckUpdate, CloseVisit, Offers } from "@/components/app/OfficeVisit";
@@ -16,9 +19,10 @@ import { FollowUpCard } from "@/components/app/FollowUp";
 import { dueToEnd, followUpsFor, viewFollowUps } from "@/lib/app/followups";
 import { choicesFor } from "@/lib/app/offers";
 import { appKeys, appSettings, cameraSettings, users, type AppUser, type Camera, type CameraSettings, type Person, type Visit, type VisitNote } from "@/lib/app/store";
-import { addDays, clock, dayKey, friendlyTime, longDay, nowMs } from "@/lib/app/time";
+import { addDays, clock, dayKey, friendlyTime, listOf, longDay, nowMs } from "@/lib/app/time";
+import { heartFor, thankedBy } from "@/lib/app/thanks";
 import { canAddNote, notesOn } from "@/lib/app/visit-notes";
-import { viewVisits, visitFor } from "@/lib/app/visits";
+import { ringOf, viewVisits, visitFor } from "@/lib/app/visits";
 import { delayReason, firstName, liveStatuses, minutesLabel, moodLabel, photoUrl } from "@/lib/app/words";
 import { listed, say } from "@/lib/i18n/translate";
 
@@ -37,10 +41,11 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
   const { person } = access;
   const live = liveStatuses.includes(v.status);
   const open = v.status === "requested" || v.status === "confirmed";
-  const [filming, cam, check, notes] = await Promise.all([cameraSettings(), cameraOf(visit), cameraCheckOf(visit.person_id).then(checkState), notesOn(visit, me)]);
+  const [filming, cam, check, notes, heart, thanked] = await Promise.all([cameraSettings(), cameraOf(visit), cameraCheckOf(visit.person_id).then(checkState), notesOn(visit, me), heartFor(visit, me), me.role === "client" || v.status !== "finished" ? [] : thankedBy(visit)]);
   const toCheck = me.role === "office" && filming.on && cam.wanted && (open || live) && check !== "ok";
   // While cameras are switched off, only visits that already have an answer or a recording say anything about them.
   const showCamera = cam.spans.length > 0 || !!cam.said || (filming.on && (open || live) && (cam.wanted || access.canBook));
+  const ring = me.role === "staff" ? null : ringOf(v);
   const doneTasks = v.tasks.filter((x) => x.done_at).length;
   const change = me.role !== "staff" && open && access.canBook ? <ClientVisitButtons id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={me.role === "office"} name={v.person.first} payment={v.payment} /> : null;
 
@@ -49,17 +54,19 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
       {me.role !== "staff" ? <Live every={live ? 8 : 30} /> : v.status === "arrived" && showCamera ? <Live every={10} /> : null}
       <div className="cx-duo">
       <div>
-      <div className={`melt order-1 flex min-h-[23rem] flex-col justify-between !rounded-t-none rounded-b-[2.4rem] ${me.role === "office" ? "lg:!rounded-[2.4rem] lg:!px-7" : ""} px-[1.15rem] pb-6`} style={{ "--melt": "36%" } as React.CSSProperties}>
+      <div data-hero className={`melt order-1 flex min-h-[23rem] flex-col justify-between !rounded-t-none rounded-b-[2.4rem] ${me.role === "office" ? "lg:!rounded-[2.4rem] lg:!px-7" : ""} px-[1.15rem] pb-6`} style={{ "--melt": "36%" } as React.CSSProperties}>
         <Cover src={v.cover} priority sizes={me.role === "office" ? "(min-width: 1024px) 700px, 480px" : undefined} />
         <div className="cx-top flex items-center justify-between">
-          <Link href={me.role === "client" ? "/connect" : "/connect/visits"} aria-label={t("Back")} className="glass-chip tap inline-flex h-11 w-11 items-center justify-center rounded-full"><AppIcon name="chevronLeft" size={22} className="icon-directional" /></Link>
+          <BackToCard id={v.id} href={me.role === "client" ? "/connect" : "/connect/visits"} />
           <Status status={v.status} late={v.late} glass />
         </div>
         <div className="cx-in">
-          <span className="mb-3 flex -space-x-3">
-            <Avatar who={v.person} size={56} className="ring-[3px] ring-white/80" />
-            {v.staff ? <Avatar who={v.staff} size={56} className="ring-[3px] ring-white/80" /> : null}
-          </span>
+          {v.staff && ring ? <span className="mb-3 block"><LiveRing who={v.staff} {...ring} /></span> : (
+            <span className="mb-3 flex -space-x-3">
+              <Avatar who={v.person} size={56} className="ring-[3px] ring-white/80" />
+              {v.staff ? <Avatar who={v.staff} size={56} className="ring-[3px] ring-white/80" /> : null}
+            </span>
+          )}
           <h1 className="text-[29px] font-semibold leading-[1.12]">{v.title}</h1>
           <p className="mt-1.5 text-[16.5px] text-white/90">{t("{day}, {time}", { day: longDay(v.starts_at, t), time: clock(v.starts_at) })}</p>
           {v.expected ? <p className="mt-1 text-[16.5px] font-semibold text-lime-400">{t("Expected at about {time}", { time: clock(v.expected) })}</p> : null}
@@ -117,7 +124,14 @@ export default async function VisitPage({ params, searchParams }: PageProps<"/co
             <Photos names={v.update.photos} />
             {me.role === "client" ? notes.map((n) => <div key={n.id} className="mt-4 border-t border-fg/15 pt-4"><Later text={n.text} label={t("Added later")} /></div>) : null}
             {v.staff ? <p className="mt-4 text-[14.5px] font-medium text-fg/75">{t("From {name}", { name: v.staff.first })}</p> : null}
+            {heart && v.staff ? <ThankYou id={v.id} staff={v.staff.first} said={heart.said} className="mt-4" /> : null}
           </section>
+        ) : null}
+        {thanked.length ? (
+          <p className="glass flex items-center gap-3.5 rounded-[1.7rem] p-4 text-[16px] font-medium leading-snug text-fg">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fde3ea] text-[#d32c52] dark:bg-[#5a1f3c] dark:text-[#ff9db2]"><AppIcon name="heart" size={22} fill /></span>
+            {thanked.length === 1 ? t("{name} says thank you", { name: thanked[0] }) : t("{names} say thank you", { names: listOf(thanked, t) })}
+          </p>
         ) : null}
         {!v.update && me.role === "client" && notes.length ? <section className="mist-lime space-y-4 rounded-[2rem] p-5 text-fg">{notes.map((n) => <Later key={n.id} text={n.text} label={t("Added later")} />)}</section> : null}
         {me.role === "staff" && notes.length ? (

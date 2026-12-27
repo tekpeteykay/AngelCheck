@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { Role } from "@/lib/app/store";
 import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { buzz } from "./buzz";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 import { createGlass, warmGlass, type Glass } from "./glass";
@@ -109,7 +110,7 @@ function Bar({ role, unread, path }: { role: Role; unread: number; path: string 
       nav.current!.style.setProperty("--spot", String(spot));
       nav.current!.querySelectorAll("a").forEach((a, i) => a.toggleAttribute("data-under", i === near));
     }
-    if (near !== p.over) navigator.vibrate?.(8);
+    if (near !== p.over) buzz(8);
     p.over = near;
   };
   const down = (e: PointerEvent) => {
@@ -125,7 +126,7 @@ function Bar({ role, unread, path }: { role: Role; unread: number; path: string 
       p.over = under(p.x).near;
       p.drawn = !!getGlass()?.lift(at < 0 ? -1 : pill.spot, p.x);
       if (!p.drawn) bar.setAttribute("data-slide", "");
-      navigator.vibrate?.(8);
+      buzz(8);
       slide(p.x);
     }, 220);
     press.current = { id, x: e.clientX, over: -1, timer, lifted: false, drawn: false };

@@ -3,6 +3,7 @@ import { openVisitsFor } from "@/lib/app/offers";
 import { appKeys, appSettings, visits, type AppUser, type Vetting } from "@/lib/app/store";
 import { addDays, clock, dayKey, friendlyDay, ukTime } from "@/lib/app/time";
 import { staffStats, viewVisits, visitsFor } from "@/lib/app/visits";
+import { thanksCount } from "@/lib/app/thanks";
 import { clearedOn, vetState, vettingOf } from "@/lib/app/vetting";
 import { liveStatuses, minutesLabel, vetChecks } from "@/lib/app/words";
 import { LiquidButton } from "../LiquidButton";
@@ -10,7 +11,8 @@ import { AppIcon } from "./AppIcon";
 import { Live } from "./client";
 import { GuidePart } from "./Guide";
 import { HomeTop } from "./HomeTop";
-import { Avatar, Cover, Empty, Glow, Heading, RatingPill, Status, StepBars, VisitRow } from "./kit";
+import { Avatar, Cover, Empty, Glow, Heading, RatingPill, Status, StepBars } from "./kit";
+import { VisitCard, VisitRow } from "./VisitCard";
 import { PushCard } from "./PushToggle";
 import { HelpButton } from "./StaffVisit";
 import { getAppT } from "@/lib/app/auth";
@@ -52,7 +54,7 @@ export async function StaffHome({ me }: { me: AppUser }) {
   const v = await vettingOf(me.id);
   if (!clearedOn(v)) return <BeingChecked me={me} v={v} publicKey={(await appKeys()).vapidPublic} />;
   const today = dayKey();
-  const [settings, unfinished, rows, stats, keys, open] = await Promise.all([appSettings(), visits.list({ eq: { staff_id: me.id, status: "arrived" }, lt: { starts_at: ukTime(today, "00:00").toISOString() }, order: ["starts_at", "asc"] }), visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys(), openVisitsFor(me)]);
+  const [settings, unfinished, rows, stats, keys, open, hearts] = await Promise.all([appSettings(), visits.list({ eq: { staff_id: me.id, status: "arrived" }, lt: { starts_at: ukTime(today, "00:00").toISOString() }, order: ["starts_at", "asc"] }), visitsFor(me, { from: ukTime(today, "00:00").getTime(), to: ukTime(addDays(today, 8), "00:00").getTime() }), staffStats(me.id), appKeys(), openVisitsFor(me), thanksCount(me.id)]);
   const all = (await viewVisits(rows, me)).filter((v) => v.status !== "cancelled");
   const forgotten = await viewVisits(unfinished, me);
   const now = all.filter((v) => dayKey(v.starts_at) === today);
@@ -75,7 +77,7 @@ export async function StaffHome({ me }: { me: AppUser }) {
         {next ? (
           <div className="glow">
             <Glow src={next.cover} />
-            <Link href={`/connect/visits/${next.id}`} className="melt tap flex min-h-[25rem] flex-col justify-between p-3" style={{ "--melt": "70%" } as React.CSSProperties}>
+            <VisitCard v={next} className="melt tap flex min-h-[25rem] flex-col justify-between p-3" style={{ "--melt": "70%" } as React.CSSProperties}>
               <Cover src={next.cover} priority />
               <span className="flex items-start justify-between p-2"><Status status={next.status} glass /><Avatar who={next.person} size={54} className="ring-[3px] ring-white/70" /></span>
               <span data-guide="soon" className="glass-clear block rounded-[1.8rem] p-5">
@@ -85,7 +87,7 @@ export async function StaffHome({ me }: { me: AppUser }) {
                 <StepBars status={next.status} dark />
                 <span className="mt-4 flex items-center justify-between"><span className="text-[15px] font-medium">{next.status === "arrived" ? t("Open the visit") : t("See the details")}</span><span className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/75"><AppIcon name="arrowRight" size={20} className="icon-directional" /></span></span>
               </span>
-            </Link>
+            </VisitCard>
           </div>
         ) : (
           <Empty icon="teacup" title={now.length ? t("Lovely work today") : t("Nothing on today")} text={later[0] ? t("Your next visit is {day} at {time}, with {name}.", { day: inside(friendlyDay(later[0].starts_at, t), t), time: clock(later[0].starts_at), name: later[0].person.first }) : t("When the office gives you a visit, it will show here.")} />
@@ -103,7 +105,7 @@ export async function StaffHome({ me }: { me: AppUser }) {
         <section className="mist-navy rounded-[2rem] p-5">
           <p className="font-display text-[24px] font-semibold">{stats.visits === 1 ? t("1 visit so far") : t("{n} visits so far", { n: stats.visits })}</p>
           <p className="mb-4 mt-0.5 text-[15px] text-white/75">{t("Thank you for being there.")}</p>
-          <RatingPill rating={stats.rating} count={stats.ratings} />
+          <span className="flex flex-wrap items-center gap-2.5"><RatingPill rating={stats.rating} count={stats.ratings} />{hearts ? <span className="inline-flex h-11 items-center gap-2 rounded-full bg-card px-4 text-[14.5px] font-semibold text-fg shadow-sm"><AppIcon name="heart" size={18} fill className="text-[#e0355a] dark:text-[#ff7d98]" />{hearts === 1 ? t("1 thank you") : t("{n} thank-yous", { n: hearts })}</span> : null}</span>
         </section>
         <HelpButton visitId={null} office={settings.officePhone} />
       </div>

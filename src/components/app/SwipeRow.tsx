@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { buzz } from "./buzz";
 
 const ONE = 84; // how far a row slides to uncover one button
 const MORE = 67; // and how much further for each button after that
@@ -22,10 +23,11 @@ export type SwipeAction = { label: string; icon: AppIconName; tone: "red" | "blu
 /**
  * A row that slides aside to uncover one or more round buttons, as in the phone's own messages.
  * They pour out of the row like drops, and the last one, at the edge, grows longer as the row is pulled. Letting go
- * after a full pull does the same as tapping that one. A short swipe, or pressing and holding, only shows them.
+ * after a full pull does the same as tapping that one. A short swipe only shows them, and so does pressing and holding,
+ * unless `onHold` has something better to show (see Peek.tsx).
  * The row itself is a link when it has an `href`, and otherwise a button.
  */
-export function SwipeRow({ actions, href, onTap, guide, className, children }: { actions: SwipeAction[]; href?: string; onTap?: () => void; guide?: string; className?: string; children: ReactNode }) {
+export function SwipeRow({ actions, href, onTap, onHold, card, guide, className, children }: { actions: SwipeAction[]; href?: string; onTap?: (row: HTMLElement) => void; onHold?: (from: DOMRect) => void; /** Marks the row for opening.ts. */ card?: string; guide?: string; className?: string; children: ReactNode }) {
   const id = useId();
   const own = useState("");
   const [open, setOpen] = useContext(Group) ?? own;
@@ -106,14 +108,20 @@ export function SwipeRow({ actions, href, onTap, guide, className, children }: {
   };
 
   /** Says whether a tap was meant for the row, and not the end of a swipe or a way to close it. */
-  const tapped = () => {
+  const tapped = (el: HTMLElement) => {
     if (skip.current) return (skip.current = false);
     if (isOpen) {
       settle(false);
       return false;
     }
-    onTap?.();
+    onTap?.(el);
     return true;
+  };
+
+  /** Held, or clicked with the right button. */
+  const held = () => {
+    if (!onHold || isOpen) return settle(true);
+    onHold(row.current!.getBoundingClientRect());
   };
 
   return (
@@ -131,7 +139,7 @@ export function SwipeRow({ actions, href, onTap, guide, className, children }: {
           if (e.button !== 0 || !e.isPrimary || skip.current) return;
           press.current = {
             x: e.clientX, y: e.clientY, at: e.timeStamp, from: isOpen ? wide : 0, dx: 0, sliding: false,
-            hold: setTimeout(() => { letGo(); skip.current = true; navigator.vibrate?.(12); settle(true); }, HOLD),
+            hold: setTimeout(() => { letGo(); skip.current = true; buzz(12); held(); }, HOLD),
           };
         }}
         onPointerMove={(e) => {
@@ -149,18 +157,18 @@ export function SwipeRow({ actions, href, onTap, guide, className, children }: {
           p.dx = getComputedStyle(e.currentTarget).direction === "rtl" ? x : -x;
           const by = p.from + p.dx;
           const ready = by > width() * FULL;
-          if (ready !== armed.current) navigator.vibrate?.(12);
+          if (ready !== armed.current) buzz(12);
           armed.current = ready;
           place(by < 0 ? by / 8 : Math.min(by, width()), true);
         }}
         onPointerUp={(e) => end(false, e.timeStamp)}
         onPointerCancel={(e) => end(true, e.timeStamp)}
-        onContextMenu={(e) => { e.preventDefault(); if (press.current) skip.current = true; letGo(); settle(true); }}
+        onContextMenu={(e) => { e.preventDefault(); if (press.current) skip.current = true; letGo(); held(); }}
       >
         {href ? (
-          <Link href={href} data-guide={guide} className={cx("w-full", className)} onClick={(e) => { if (!tapped()) e.preventDefault(); }}>{children}</Link>
+          <Link href={href} data-card={card} data-guide={guide} className={cx("w-full", className)} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; if (!tapped(e.currentTarget)) e.preventDefault(); }}>{children}</Link>
         ) : (
-          <button type="button" data-guide={guide} className={cx("w-full", className)} onClick={tapped}>{children}</button>
+          <button type="button" data-guide={guide} className={cx("w-full", className)} onClick={(e) => tapped(e.currentTarget)}>{children}</button>
         )}
         {/* Only shows for the office with a mouse (connect.css). */}
         <button type="button" tabIndex={-1} aria-label="More" title="More" className="cx-more" onPointerDown={(e) => e.stopPropagation()} onClick={() => settle(!isOpen)}><AppIcon name="dots" size={22} /></button>

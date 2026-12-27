@@ -2,15 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Mini, VisitView } from "@/lib/app/visits";
-import { clock, dayKey, friendlyTime } from "@/lib/app/time";
+import { clock, friendlyTime } from "@/lib/app/time";
 import { initials, minutesLabel, photoUrl, statusLabel, type VisitStatus } from "@/lib/app/words";
 import { photoFocus } from "@/lib/photo-focus";
 import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
-import { ChangeVisit } from "./ClientVisit";
-import { SwipeRow } from "./SwipeRow";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 
@@ -123,51 +121,6 @@ export function Empty({ icon, title, text, children }: { icon: AppIconName; titl
   );
 }
 
-/** One visit in a list. While it can still be moved or cancelled, swiping it uncovers a button for each. */
-export function VisitRow({ v, show = "person", href, guide = "visit" }: { v: VisitView; show?: "person" | "both"; href?: string; guide?: string }) {
-  const t = useT();
-  const face = show === "person" && v.staff ? v.staff : v.person;
-  const [panel, setPanel] = useState<{ open: "move" | "cancel"; close: () => void } | null>(null);
-  const to = href ?? `/connect/visits/${v.id}`;
-  const look = "leaf tap flex items-center gap-3.5 p-3.5";
-  const inside = (
-    <>
-      <Avatar who={face} size={50} />
-      <span className="min-w-0 flex-1">
-        <span className="block break-words font-display text-[16.5px] font-semibold leading-snug text-fg">{show === "both" ? v.person.name : v.title}</span>
-        <span className="mt-0.5 block text-[14px] leading-snug text-fg/65">
-          {friendlyTime(v.starts_at, t)}
-          {show === "both" ? ` · ${v.staff ? v.staff.first : t("No visitor yet")}` : v.staff ? ` · ${v.staff.first}` : ""}
-        </span>
-        <span className="mt-2 flex flex-wrap gap-1.5">
-          <Status status={v.status} late={v.late} />
-          {v.payment === "due" ? <span className="inline-flex h-8 items-center rounded-full bg-warn px-3 text-[13px] font-semibold text-warn-fg">{t("To pay")}</span> : null}
-        </span>
-      </span>
-      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-well text-fg">
-        <AppIcon name="chevronRight" size={18} className="icon-directional" />
-      </span>
-    </>
-  );
-  if (!v.change) return <Link href={to} data-guide={guide} className={look}>{inside}</Link>;
-  return (
-    <>
-      <SwipeRow
-        href={to}
-        guide={guide}
-        className={look}
-        actions={[
-          { label: t("Change time"), icon: "clock", tone: "blue", run: (close) => setPanel({ open: "move", close }) },
-          { label: t("Cancel visit"), icon: "close", tone: "red", run: (close) => setPanel({ open: "cancel", close }) },
-        ]}
-      >
-        {inside}
-      </SwipeRow>
-      {panel ? <ChangeVisit id={v.id} date={dayKey(v.starts_at)} time={clock(v.starts_at)} office={v.change === "office"} name={v.person.first} payment={v.payment} open={panel.open} close={() => { panel.close(); setPanel(null); }} /> : null}
-    </>
-  );
-}
-
 const steps: { status: VisitStatus; label: string }[] = [
   { status: "requested", label: say("Booked") },
   { status: "confirmed", label: say("Confirmed") },
@@ -185,7 +138,7 @@ export function StepBars({ status, dark }: { status: VisitStatus; dark?: boolean
   return (
     <div role="img" aria-label={t("Step {n} of {total}: {name}", { n: at + 1, total: steps.length, name: t(steps[at].label) })} className="flex gap-1.5">
       {steps.map((s, i) => (
-        <span key={s.status} className={cx("h-1.5 flex-1 rounded-full", i === at && live ? "bar-now" : i <= at ? "bg-lime-500" : dark ? "bg-white/30" : "bg-fg/12 dark:bg-fg/25")} />
+        <span key={s.status} className={cx("h-1.5 flex-1 rounded-full transition-colors duration-700", i === at && live ? "bar-now" : i <= at ? "bg-lime-500" : dark ? "bg-white/30" : "bg-fg/12 dark:bg-fg/25")} />
       ))}
     </div>
   );

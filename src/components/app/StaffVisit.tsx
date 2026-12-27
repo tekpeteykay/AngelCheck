@@ -11,6 +11,8 @@ import { Btn, Chips, MainButton, Sheet, shrink, Spinner, useAct, useToast } from
 import { useT } from "../Language";
 import { withParts } from "./parts";
 import { GuidePart } from "./Guide";
+import { Since } from "./LiveRing";
+import { SlideButton } from "./SlideButton";
 
 /** Where the phone is, asked for once when the visitor taps "I've arrived". Null if they'd rather not, or it takes too long. */
 const where = () =>
@@ -51,8 +53,8 @@ export function StaffVisit({ v, today, cameraOn, office }: { v: VisitView; today
           ) : (
             <>
               <h2 className="text-[19px] font-semibold">{t("The family knows you’re coming")}</h2>
-              <p className="!mb-4 text-[15px] leading-snug text-white/80">{t("Tap this at the door. We’ll check you’re at the right address, just this once.")}</p>
-              <MainButton data-guide="arrive" busy={busy} icon="tick" onClick={() => act(async () => arrive(v.id, await where()))}>{t("I’ve arrived")}</MainButton>
+              <p className="!mb-4 text-[15px] leading-snug text-white/80">{t("Slide this at the door. We’ll check you’re at the right address, just this once.")}</p>
+              <SlideButton guide="slide" label={t("I’ve arrived")} busy={busy} run={() => act(async () => arrive(v.id, await where()))} />
             </>
           )}
         </section>
@@ -63,7 +65,7 @@ export function StaffVisit({ v, today, cameraOn, office }: { v: VisitView; today
           <div className="flex items-center justify-between"><h2 className="text-[19px] font-semibold">{t("With {name}", { name: v.person.first })}</h2><Since at={v.times.arrived!} of={v.minutes} /></div>
           {v.tasks.length ? <p className="mt-1 text-[14.5px] text-white/75">{t("Tick things off as you go. The family sees them.")}</p> : null}
           <Tasks v={v} />
-          <div className="mt-4"><MainButton data-guide="finish" icon="tick" onClick={() => setFinishing(true)}>{t("Finish visit")}</MainButton></div>
+          <div className="mt-4"><SlideButton guide="slide" label={t("Finish visit")} run={() => setFinishing(true)} /></div>
         </section>
       ) : null}
 
@@ -147,18 +149,6 @@ function Tasks({ v }: { v: VisitView }) {
       })}
     </ul>
   );
-}
-
-function Since({ at, of }: { at: string; of: number }) {
-  const t = useT();
-  const [m, setM] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setM(Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60000)));
-    tick();
-    const timer = setInterval(tick, 20000);
-    return () => clearInterval(timer);
-  }, [at]);
-  return m === null ? null : <span className="glass-chip rounded-full px-3.5 py-1.5 text-[14.5px] font-semibold tabular-nums">{t("{n} of {total} min", { n: m, total: of })}</span>;
 }
 
 function Finish({ v, cameraOn, open, close }: { v: VisitView; cameraOn: boolean; open: boolean; close: () => void }) {

@@ -13,7 +13,8 @@ import { delayReason, firstName, liveStatuses, minutesLabel, vetChecks } from "@
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { Live } from "./client";
 import { HomeTop } from "./HomeTop";
-import { Avatar, Heading, LinkRow, Status, StepBars, VisitRow } from "./kit";
+import { Avatar, Heading, LinkRow, Status, StepBars } from "./kit";
+import { VisitRow } from "./VisitCard";
 import { OfferRows } from "./OfficeVisit";
 import { PushCard } from "./PushToggle";
 

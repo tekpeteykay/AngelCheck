@@ -1,5 +1,7 @@
 import { nowMs } from "@/lib/app/time";
-import { Empty, Heading, Top, VisitRow } from "@/components/app/kit";
+import { Empty, Heading, Top } from "@/components/app/kit";
+import { VisitRow } from "@/components/app/VisitCard";
+import { Live } from "@/components/app/client";
 import { WeekBoard } from "@/components/app/WeekBoard";
 import { WeekStrip } from "@/components/app/WeekStrip";
 import { LiquidButton } from "@/components/LiquidButton";
@@ -23,6 +25,7 @@ export default async function Visits() {
   const office = me.role === "office";
   return (
     <main className="cx-page cx-page-wide">
+      <Live every={60} />
       <Top title={me.role === "staff" ? t("Your diary") : t("Visits")} right={me.role === "client" || me.role === "office" ? <LiquidButton data-guide="new" href="/connect/book" size="sm" variant="navy" icon="plus">{t("Book")}</LiquidButton> : null} />
       {all.length ? (
         <div className="cx-in space-y-7">
@@ -34,13 +37,13 @@ export default async function Visits() {
           {ahead.length ? (
             <section>
               <Heading>{t("Coming up")}</Heading>
-              <div className="tray space-y-2">{ahead.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
+              <div data-guide="hold" className="tray space-y-2">{ahead.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
             </section>
           ) : null}
           {past.length ? (
             <section>
               <Heading>{t("Past visits")}</Heading>
-              <div className="tray space-y-2">{past.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
+              <div data-guide={ahead.length ? undefined : "hold"} className="tray space-y-2">{past.slice(0, 30).map((v) => <VisitRow key={v.id} v={v} show={show} />)}</div>
             </section>
           ) : null}
           </div>

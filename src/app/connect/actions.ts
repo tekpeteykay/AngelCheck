@@ -13,6 +13,7 @@ import { offerId, openVisitFor, takeOffers } from "@/lib/app/offers";
 import { addTeamMember, switchAccess } from "@/lib/app/team";
 import { addDays, clock, dayKey, friendlyTime, ukTime, weekday } from "@/lib/app/time";
 import { blankPerson, bringFromWebsite, fillPaid, fillSeries, findPlace, followers, metresBetween, newVisit, personFor, planMinutes, planRhythm, planSpec, plansOf, visitFor } from "@/lib/app/visits";
+import { addThanks, canThank } from "@/lib/app/thanks";
 import { canAddNote, NOTE_DAYS } from "@/lib/app/visit-notes";
 import { delayReason, delayReasons, extraChecks, firstName, minutesLabel, moods, openStatuses, unpaidUrl, type Unpaid, type VisitStatus } from "@/lib/app/words";
 import { cameraIsOff, wishAtBooking } from "@/lib/app/camera";
@@ -759,6 +760,18 @@ export async function rateVisit(id: string, rating: number, note: string): Promi
   else await notify([found.visit.staff_id], (t) => ({ title: t("{n} stars from {name}", { n: rating, name: firstName(me.name) }), body: t("Thank you for a lovely visit."), url: visitUrl(found.visit), icon: "heartCheck" }));
   refresh();
   return { ok: true, message: say("Thank you") };
+}
+
+/** One tap on the heart. The visitor hears about it; thanking twice does nothing. */
+export async function sayThanks(id: string): Promise<Result> {
+  const me = await requireUser("client");
+  const found = await visitFor(me, id);
+  if (!found || !canThank(found.visit)) return no("You can say thank you once the update is here.");
+  const { visit, access } = found;
+  if (!(await addThanks(visit, me))) return { ok: true };
+  await notify([visit.staff_id], (t) => ({ title: t("{name} says thank you", { name: firstName(me.name) }), body: t("For your visit with {name}.", { name: firstName(access.person.name) }), url: visitUrl(visit), icon: "heart" }));
+  refresh();
+  return { ok: true };
 }
 
 // ---------- the visitor's day ----------
