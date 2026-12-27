@@ -37,14 +37,15 @@ export function OfferRows({ id, choices }: { id: string; choices: Choice[] }) {
 
 export function AssignVisitor({ id, choices, current, asked }: { id: string; choices: Choice[]; current: string | null; asked: string | null }) {
   const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState(current ?? choices.find((c) => c.asked && c.ok)?.id ?? "");
+  const best = choices.find((c) => c.ok && (c.near || c.asked || c.offered)); // the list starts with who suits it best
+  const [pick, setPick] = useState(current ?? best?.id ?? "");
   const { busy, act } = useAct();
   return (
     <>
       {current ? <Btn data-guide="assign" tone="navy" className="w-full" icon="people" onClick={() => setOpen(true)}>Send someone else</Btn> : (
         <section className="mist-navy rounded-[2rem] p-5">
           <h2 className="text-[19px] font-semibold">Who should go?</h2>
-          <p className="mb-4 mt-1 text-[15px] text-white/80">{asked ? `The family asked for ${asked}.` : "The family is waiting to hear who’s coming."}</p>
+          <p className="mb-4 mt-1 text-[15px] text-white/80">{asked ? `The family asked for ${asked}. ` : ""}{best ? `${best.asked ? "They look" : `${best.first} looks`} like the best person to go. ${best.note}.` : "Nobody nearby looks free, so please check with your visitors."}</p>
           <MainButton data-guide="assign" onClick={() => setOpen(true)}>Choose a visitor</MainButton>
         </section>
       )}

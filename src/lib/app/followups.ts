@@ -1,6 +1,6 @@
 import "server-only";
 import { ignoreMissingApp } from "../db";
-import { withoutUnpaid } from "./offers";
+import { choicesFor, suggestion, withoutUnpaid } from "./offers";
 import { followUpTitle } from "./followup-words";
 import { notify, notifyOffice } from "./notify";
 import { followUps, newId, now, people, users, visits, watchRan, type AppUser, type FollowUp, type Visit } from "./store";
@@ -147,7 +147,9 @@ async function watchEmpty(): Promise<number> {
     warned++;
     const person = await people.get(v.person_id);
     const late = step === EMPTY[2];
-    await notifyOffice({ title: followUpTitle("unassigned", person?.name), body: late ? `The visit was due to start at ${clock(v.starts_at)}, and nobody was going. Please call the family now.` : `The visit is ${friendlyTime(v.starts_at)}. Please choose someone to go, or call the family.`, url: `/connect/visits/${v.id}`, icon: "alert", email: "yes", sms: step.text, tag: `${v.id}:watch` });
+    // The warning matters more than the suggestion, so it goes out without one if that fails.
+    const free = suggestion(await choicesFor([v]).then((m) => m.get(v.id), () => []));
+    await notifyOffice({ title: followUpTitle("unassigned", person?.name), body: late ? `The visit was due to start at ${clock(v.starts_at)}, and nobody was going. Please call the family now.` : `The visit is ${friendlyTime(v.starts_at)}. ${free ? `Free to go: ${free}. Open the visit to choose.` : "Nobody nearby looks free. Please choose someone to go, or call the family."}`, url: `/connect/visits/${v.id}`, icon: "alert", email: "yes", sms: step.text, tag: `${v.id}:watch` });
   }
   return warned;
 }

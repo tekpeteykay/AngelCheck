@@ -10,7 +10,7 @@ import { ActForm, ActionButton, Btn, Chips, Field, FormChips, Outside, Sheet } f
 const day = (s: string) => new Date(`${s.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 
 /** One check: what was done, by whom, and the form to record it. */
-export function CheckCard({ id, check, record, locked, today }: { id: string; check: VetKey; record?: VetRecord; locked: boolean; today: string }) {
+export function CheckCard({ id, check, record, due, locked, today }: { id: string; check: VetKey; record?: VetRecord; /** The day it should be done again. A reminder only: it never stops their visits. */ due?: string; locked: boolean; today: string }) {
   const c = vetChecks.find((x) => x.key === check)!;
   const [open, setOpen] = useState(false);
   const [limited, setLimited] = useState(record ? (record.until ? "yes" : "no") : "");
@@ -25,6 +25,7 @@ export function CheckCard({ id, check, record, locked, today }: { id: string; ch
             <>
               <p className="mt-0.5 text-[15px] leading-snug text-fg/80">{record.how}, {day(record.on)}</p>
               {check === "work" ? <p className={`mt-0.5 text-[15px] leading-snug ${over ? "font-semibold text-bad" : "text-fg/80"}`}>{record.until ? `${over ? "Ran out after" : "Until"} ${day(record.until)}` : "No end date"}</p> : null}
+              {due ? <p className={`mt-0.5 text-[15px] leading-snug ${due <= today ? "font-semibold text-bad" : "text-fg/80"}`}>{due <= today ? "Was due again on" : "Due again on"} {day(due)}</p> : null}
               {record.note ? <p className="mt-1 whitespace-pre-line break-words text-[14.5px] text-fg/70">{record.note}</p> : null}
               <p className="mt-1 text-[13.5px] text-fg/60">Recorded by {record.by}, {day(record.at)}</p>
             </>

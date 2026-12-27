@@ -4,7 +4,8 @@ import { AppIcon } from "@/components/app/AppIcon";
 import { Fact, Heading, Top } from "@/components/app/kit";
 import { CheckCard, Decide } from "@/components/app/Vetting";
 import { requireUser } from "@/lib/app/auth";
-import { users } from "@/lib/app/store";
+import { renewOn } from "@/lib/app/jobs";
+import { automationSettings, users } from "@/lib/app/store";
 import { dayKey, friendlyTime, longDay } from "@/lib/app/time";
 import { missingChecks, vetLabel, vetState, vettingOf } from "@/lib/app/vetting";
 import { dbsAnswers, firstName, labelOf, photoUrl, vetChecks, workRoutes } from "@/lib/app/words";
@@ -17,7 +18,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
   const { id } = await params;
   const u = await users.get(id);
   if (u?.role !== "staff") notFound();
-  const v = await vettingOf(id);
+  const [v, timing] = await Promise.all([vettingOf(id), automationSettings()]);
   const state = vetState(v);
   const d = v.details;
   const first = firstName(u.name);
@@ -57,7 +58,7 @@ export default async function VisitorChecks({ params }: PageProps<"/connect/visi
         <div className="cx-in space-y-7 empty:hidden">
         <section>
           <Heading>Checks</Heading>
-          <div className="tray space-y-2">{vetChecks.map((c) => <CheckCard key={`${c.key}${v.checks[c.key]?.at ?? ""}`} id={id} check={c.key} record={v.checks[c.key]} locked={v.status === "declined"} today={dayKey()} />)}</div>
+          <div className="tray space-y-2">{vetChecks.map((c) => <CheckCard key={`${c.key}${v.checks[c.key]?.at ?? ""}`} id={id} check={c.key} record={v.checks[c.key]} due={renewOn(c.key, v.checks[c.key]?.on, timing) ?? undefined} locked={v.status === "declined"} today={dayKey()} />)}</div>
         </section>
         <Decide id={id} first={first} status={v.status} left={left.map((c) => c.title)} />
         {v.log.length ? (
