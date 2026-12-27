@@ -363,7 +363,7 @@ export const blankPerson = (p: Pick<Person, "owner_id" | "name"> & Partial<Perso
   ...p,
 });
 
-/** Where a postcode is, from the free postcodes.io service. Used only to check a visitor arrived at the right place. */
+/** Where a postcode is, from the free postcodes.io service. Used only to check a visitor arrived at the right place, and for the pin on the map. */
 export async function findPlace(postcode: string): Promise<{ lat: number | null; lng: number | null; unknown: boolean }> {
   try {
     const res = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode)}`, { signal: AbortSignal.timeout(4000) });

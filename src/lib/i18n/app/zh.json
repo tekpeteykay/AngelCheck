@@ -1273,5 +1273,13 @@
  "On": "开",
  "Off": "关",
  "Simple effects": "简单效果",
- "Less blur and movement, smoother on older phones": "减少模糊和动画，旧手机更流畅"
+ "Less blur and movement, smoother on older phones": "减少模糊和动画，旧手机更流畅",
+ "Where {name} lives": "{name}的住处",
+ "The pin shows the postcode, so look for the house number.": "图钉标示的是邮编位置，请留意门牌号。",
+ "Move the map with the arrow keys, and zoom with plus and minus.": "用方向键移动地图，用加号和减号缩放。",
+ "The map isn’t loading just now.": "地图暂时无法加载。",
+ "Closer": "放大",
+ "Further out": "缩小",
+ "Look around": "看看周围",
+ "Slide the map sideways, or with two fingers, to see the streets nearby.": "左右滑动地图，或用两根手指移动，查看附近的街道。"
 }

@@ -1273,5 +1273,13 @@
  "On": "تشغيل",
  "Off": "إيقاف",
  "Simple effects": "مؤثرات بسيطة",
- "Less blur and movement, smoother on older phones": "تمويه وحركة أقل، وأداء أسلس على الهواتف القديمة"
+ "Less blur and movement, smoother on older phones": "تمويه وحركة أقل، وأداء أسلس على الهواتف القديمة",
+ "Where {name} lives": "أين يسكن {name}",
+ "The pin shows the postcode, so look for the house number.": "تشير العلامة إلى الرمز البريدي، لذا ابحث عن رقم المنزل.",
+ "Move the map with the arrow keys, and zoom with plus and minus.": "حرّك الخريطة بمفاتيح الأسهم، وكبّرها أو صغّرها بمفتاحي زائد وناقص.",
+ "The map isn’t loading just now.": "الخريطة لا تظهر الآن.",
+ "Closer": "أقرب",
+ "Further out": "أبعد",
+ "Look around": "ألقِ نظرة حولك",
+ "Slide the map sideways, or with two fingers, to see the streets nearby.": "اسحب الخريطة إلى الجانب، أو بإصبعين، لترى الشوارع القريبة."
 }

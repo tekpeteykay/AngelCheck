@@ -43,10 +43,10 @@ export async function seedDemo() {
     await sharp(path.join(process.cwd(), "public", "images", file)).extract(box).jpeg({ quality: 86 }).toFile(path.join(dir, name));
     return name;
   };
-  const home = { address_line: "12 Rosemary Close", town: "Stourbridge", postcode: "DY8 1AA", lat: 52.4563, lng: -2.1487 };
+  const home = { address_line: "12 Rosemary Close", town: "Stourbridge", postcode: "DY8 1AA", lat: 52.45713, lng: -2.147645 };
   const margaret = blankPerson({ owner_id: sarah.id, name: "Margaret Whitlock", relationship: "Mum", ...home, phone: "+44 1384 496 0123", likes: "Tea with two sugars, Radio 4, and talking about her garden.", good_to_know: "A little hard of hearing on the left side. Please speak clearly.", entry_notes: "Ring the bell and give her a minute. The side gate sticks.", emergency_name: "Sarah (daughter)", emergency_phone: "+44 7700 900123" });
   const george = blankPerson({ owner_id: sarah.id, name: "George Whitlock", relationship: "Grandparent", ...home, address_line: "3 Mill Lane", likes: "Chess, cricket, and a slow walk to the paper shop." });
-  const robert = blankPerson({ owner_id: daniel.id, name: "Robert Osei", relationship: "Dad", address_line: "40 Park Road", town: "Dudley", postcode: "DY1 3DB", lat: 52.51, lng: -2.09, likes: "Football and highlife music." });
+  const robert = blankPerson({ owner_id: daniel.id, name: "Robert Osei", relationship: "Dad", address_line: "40 Park Road", town: "Dudley", postcode: "DY1 3DB", lat: 52.519907, lng: -2.106812, likes: "Football and highlife music." });
   margaret.photo = await photo("p", margaret.id, "trust-and-safeguarding.jpg", { left: 690, top: 130, width: 600, height: 780 });
   george.photo = await photo("p", george.id, "smiling-client-at-home.jpg", { left: 330, top: 60, width: 760, height: 980 });
   amara.photo = await photo("u", amara.id, "staff-careers.jpg", { left: 370, top: 20, width: 330, height: 400 });

@@ -115,7 +115,7 @@ export const guides: Record<string, Tip[]> = {
   ],
   available: [{ at: "offer", title: say("Offer to take it"), text: say("Tap this if you can go. The office will confirm, then you’ll see who and where.") }],
   "staff:visits": [day, visit, hold],
-  "staff:visit": [{ at: "note", title: say("Forgot something?"), text: say("Tap here to add a note after the visit.") }, { at: "message", title: say("Send a message"), text: say("Tap here to write to the family and our team."), go: true }],
+  "staff:visit": [{ at: "map", title: say("Look around"), text: say("Slide the map sideways, or with two fingers, to see the streets nearby.") }, { at: "note", title: say("Forgot something?"), text: say("Tap here to add a note after the visit.") }, { at: "message", title: say("Send a message"), text: say("Tap here to write to the family and our team."), go: true }],
   "visit-confirmed": [
     { at: "off", title: say("When you set off"), text: say("Tap this and the family will know you’re coming.") },
     { at: "route", title: say("Getting there"), text: say("Tap Directions to open the way in your map.") },
@@ -139,6 +139,7 @@ export const guides: Record<string, Tip[]> = {
     { at: "vet", title: "New visitors", text: "Tap a name to do their checks and approve them.", go: true },
     { at: "need", title: "Visits with nobody yet", text: "Tap one to choose who should go.", go: true },
     { at: "update", title: "Updates to check", text: "Tap one to read it, then share it with the family.", go: true },
+    { at: "map", title: "Today on the map", text: "Tap a face to open the visit. Two fingers move the map.", mouse: { title: "Today on the map", text: "Click a face to open the visit. Drag to move the map." } },
     { at: "team", title: "Visitors and clients", text: "Everyone is in here. Tap to find or add someone.", go: true },
     { at: "follow-ups", title: "Follow-ups", text: "Every worry and missed visit is kept here, with what was done about it.", go: true },
     bell,
