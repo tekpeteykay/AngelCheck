@@ -1268,5 +1268,10 @@
  "Slide this across to say how it went and finish the visit.": "اسحب هذا الزر لتخبرنا كيف سارت الزيارة وتنهيها.",
  "Visit finished. Thank you for being there.": "انتهت الزيارة. شكرًا لوجودك.",
  "Sent": "أُرسلت",
- "Read": "مقروءة"
+ "Read": "مقروءة",
+ "Automatic": "تلقائي",
+ "On": "تشغيل",
+ "Off": "إيقاف",
+ "Simple effects": "مؤثرات بسيطة",
+ "Less blur and movement, smoother on older phones": "تمويه وحركة أقل، وأداء أسلس على الهواتف القديمة"
 }

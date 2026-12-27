@@ -1268,5 +1268,10 @@
  "Slide this across to say how it went and finish the visit.": "滑动这里，说说情况并结束探访。",
  "Visit finished. Thank you for being there.": "探访已完成。谢谢您的陪伴。",
  "Sent": "已发送",
- "Read": "已读"
+ "Read": "已读",
+ "Automatic": "自动",
+ "On": "开",
+ "Off": "关",
+ "Simple effects": "简单效果",
+ "Less blur and movement, smoother on older phones": "减少模糊和动画，旧手机更流畅"
 }

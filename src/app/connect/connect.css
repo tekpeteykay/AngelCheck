@@ -1827,3 +1827,64 @@ html:has(> .cx) {
     padding: 0;
   }
 }
+
+/* ---------- simple effects ----------
+   For older phones, and anyone who chooses them under You (Effects.tsx puts data-lite on <html>). The same layout and
+   colours, with solid cards where there was glass, and no blur. Whatever blurs, or moves for ever, needs a line here. */
+[data-lite] :is(.glass, .glass-clear, .glass-chip, .cx-nav, .cx-focus, .cx-guide-veil),
+[data-lite] .cx [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-lite] :is(.glass, .cx-nav) {
+  background: #fff;
+}
+[data-lite][data-theme="dark"] :is(.glass, .cx-nav) {
+  background: #182760;
+}
+[data-lite] .glass-clear,
+[data-lite] .glass-clear.glass-deep {
+  background: rgba(8, 21, 64, 0.82);
+}
+[data-lite] .glass-chip {
+  background: rgba(8, 21, 64, 0.8);
+}
+[data-lite] :is(.cx-focus, .cx-guide-veil) {
+  background: rgba(8, 21, 64, 0.88);
+}
+[data-lite] :is(.glow > .glow-light, .melt-soft) {
+  display: none;
+}
+/* Without the blurred copy of the photo, the words need a deeper shade behind them. */
+[data-lite] .melt::after {
+  background: linear-gradient(180deg, transparent 30%, rgba(8, 21, 64, 0.9) calc(var(--melt, 38%) + 34%));
+}
+[data-lite] .cx-in > * {
+  animation: cx-fade 0.3s ease backwards;
+}
+[data-lite] .snap-center > div {
+  filter: none !important;
+  transform: none !important;
+}
+[data-lite] .cx .liquid-goo,
+[data-lite] .cx-swipe .cx-pour-in {
+  filter: none !important;
+}
+[data-lite] :is(.bar-now, .cx-beckon::before, .cx-sweep::before, .cx-ring, .cx-ring > svg) {
+  animation: none;
+}
+/* Someone who asked their phone for stronger contrast: soft grey words become plain ones, cards get an edge, and words on photos get navy behind them. */
+@media (prefers-contrast: more) {
+  .cx [class*="text-fg/"] {
+    color: var(--color-fg);
+  }
+  .cx [class*="text-white/"] {
+    color: #fff;
+  }
+  .cx :is(.glass-clear, .glass-chip) {
+    background: rgba(8, 21, 64, 0.88);
+  }
+  .cx :is(.leaf, .glass, .tray, .field) {
+    border: 1.5px solid color-mix(in srgb, var(--color-fg) 60%, transparent);
+  }
+}

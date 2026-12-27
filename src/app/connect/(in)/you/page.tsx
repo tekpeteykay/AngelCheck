@@ -4,6 +4,7 @@ import { ActionButton, Outside, PhotoButton } from "@/components/app/client";
 import { Avatar, Heading, LinkRow, Top } from "@/components/app/kit";
 import { GuideRow } from "@/components/app/Guide";
 import { PushSwitch, SignOutButton } from "@/components/app/PushToggle";
+import { EffectsRow } from "@/components/app/Effects";
 import { ThemeRow } from "@/components/app/Theme";
 import { CheckSwitch, EditMe, EmailSwitch, InstallRow, OfficePhones } from "@/components/app/YouParts";
 import { getAppT, requireUser, titled } from "@/lib/app/auth";
@@ -60,6 +61,7 @@ export default async function You() {
             {me.role !== "office" ? <EmailSwitch on={me.prefs.email !== false} /> : null}
             {me.role !== "office" ? <LanguageRow /> : null}
             <ThemeRow />
+            <EffectsRow />
             <InstallRow />
             {me.role === "office" ? <OfficePhones office={settings.officePhone} alerts={settings.alertPhones} texts={smsConfigured()} /> : null}
             {me.role === "office" ? <CheckSwitch on={settings.checkUpdates} /> : null}

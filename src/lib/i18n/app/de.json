@@ -1268,5 +1268,10 @@
  "Slide this across to say how it went and finish the visit.": "Schieben Sie das zur Seite, um zu erzählen, wie es war, und den Besuch zu beenden.",
  "Visit finished. Thank you for being there.": "Besuch beendet. Danke, dass Sie da waren.",
  "Sent": "Gesendet",
- "Read": "Gelesen"
+ "Read": "Gelesen",
+ "Automatic": "Automatisch",
+ "On": "An",
+ "Off": "Aus",
+ "Simple effects": "Einfache Effekte",
+ "Less blur and movement, smoother on older phones": "Weniger Unschärfe und Bewegung, flüssiger auf älteren Telefonen"
 }
