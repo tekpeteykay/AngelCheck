@@ -6,6 +6,7 @@ import { catchInstall } from "@/components/app/catch-install";
 import { Toasts } from "@/components/app/client";
 import { StartHelper } from "@/components/app/PushToggle";
 import { Splash } from "@/components/app/Splash";
+import { EffectsSetup } from "@/components/app/Effects";
 import { ThemeSetup } from "@/components/app/Theme";
 import { fontClasses } from "@/lib/fonts";
 import { AppLanguage } from "@/components/app/Language";
@@ -47,6 +48,7 @@ export default async function ConnectLayout({ children }: LayoutProps<"/connect"
     <html lang={language(lang).locale} dir={isRtl(lang) ? "rtl" : "ltr"} data-scroll-behavior="smooth" className={fontClasses} suppressHydrationWarning>
       <body className="cx">
         <ThemeSetup />
+        <EffectsSetup />
         <script dangerouslySetInnerHTML={{ __html: catchInstall }} />
         <Splash />
         <GooFilter />

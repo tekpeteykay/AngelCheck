@@ -8,6 +8,7 @@ import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { VISIT_ADDED } from "./DoneMark";
 import { buzz } from "./buzz";
+import { simpleEffects } from "./Effects";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
 import { createGlass, warmGlass, type Glass } from "./glass";
@@ -90,12 +91,12 @@ function Bar({ role, unread, path }: { role: Role; unread: number; path: string 
   useEffect(() => () => { letGo(); glass.current?.stop(); }, []);
   // Once the screen has settled, so the first tap finds the glass ready.
   useEffect(() => {
-    const timer = setTimeout(warmGlass, 1200);
+    const timer = setTimeout(() => { if (!simpleEffects()) warmGlass(); }, 1200);
     return () => clearTimeout(timer);
   }, []);
-  /** Null for people who asked for less movement; they get the plain pill. */
+  /** Null for people who asked for less movement, and with simple effects; they get the plain pill. */
   const getGlass = () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || simpleEffects()) return null;
     return (glass.current ??= createGlass(nav.current!, host.current!, slot.current!));
   };
   const go = (i: number) => (e: { preventDefault: () => void }) => {
