@@ -15,6 +15,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin/payments", label: "Payments", icon: "card" },
     { href: "/admin/automations", label: "Automations", icon: "loop" },
     { group: "Team", href: "/admin/team", label: "Team", icon: "people" },
+    { group: "Team", href: "/admin/hours", label: "Visitor hours", icon: "clock" },
     ...(owner ? [{ group: "Team", href: "/admin/users", label: "Website logins", icon: "key" }] : []),
     { group: "Team", href: "/admin/signature", label: "My signature", icon: "sign" },
     { group: "Website", href: "/admin/content", label: "Website content", icon: "pen" },
