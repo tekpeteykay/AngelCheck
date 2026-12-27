@@ -18,6 +18,7 @@ export type Tip = {
 const day: Tip = { at: "day", title: say("Look at any day"), text: say("Tap a day to see its visits. A dot means there’s one that day.") };
 const swipeVisit: Tip = { at: "swipe", title: say("Swipe to change it"), text: say("Slide a visit to the left to move it or cancel it."), mouse: { title: "Change it from here", text: "Point at a visit and click the three dots to move it or cancel it." } };
 const visit: Tip = { at: "visit", title: say("Open a visit"), text: say("Tap a visit to see everything about it."), go: true };
+const hold: Tip = { at: "hold", title: say("Hold for a quick look"), text: say("Press and hold a visit to see it at a glance, with shortcuts underneath."), mouse: { title: "A quick look", text: "Click a visit with the right button to see it at a glance." } };
 const bell: Tip = { at: "bell", title: say("Your news"), text: say("Tap the bell to see what’s happened. A number means there’s something new."), go: true };
 const start = say("Start here");
 const photo: Tip = { at: "photo", title: say("Add a photo"), text: say("Tap the little camera to add a photo or change it.") };
@@ -45,11 +46,12 @@ export const guides: Record<string, Tip[]> = {
     { at: "person", title: say("Your people"), text: say("Tap someone to see their page, change their details or share their visits with family."), go: true },
     bell,
   ],
-  "client:visits": [day, visit, swipeVisit, { at: "start", title: say("Book a visit"), text: say("Tap here to book your first one."), go: true }],
+  "client:visits": [day, visit, swipeVisit, hold, { at: "start", title: say("Book a visit"), text: say("Tap here to book your first one."), go: true }],
   "client:visit": [
     { at: "progress", title: say("How it’s going"), text: say("This line fills up as the visit goes from booked to finished.") },
     { at: "pay", title: say("Pay for the visit"), text: say("Tap Pay now when you’re ready. You’ll come straight back here afterwards.") },
     { at: "change", title: say("Change of plan?"), text: say("Use these to move the visit or cancel it.") },
+    { at: "thanks", title: say("Say thank you"), text: say("Tap the heart, and your visitor will see it.") },
     { at: "rate", title: say("Say how it went"), text: say("Tap a star to rate the visit. You can add a few words too.") },
     { at: "visitor", title: say("Your visitor"), text: say("Tap here to read about them."), go: true },
     { at: "message", title: say("Ask us anything"), text: say("Tap here to write to your visitor and our team."), go: true },
@@ -112,7 +114,7 @@ export const guides: Record<string, Tip[]> = {
     bell,
   ],
   available: [{ at: "offer", title: say("Offer to take it"), text: say("Tap this if you can go. The office will confirm, then you’ll see who and where.") }],
-  "staff:visits": [day, visit],
+  "staff:visits": [day, visit, hold],
   "staff:visit": [{ at: "note", title: say("Forgot something?"), text: say("Tap here to add a note after the visit.") }, { at: "message", title: say("Send a message"), text: say("Tap here to write to the family and our team."), go: true }],
   "visit-confirmed": [
     { at: "off", title: say("When you set off"), text: say("Tap this and the family will know you’re coming.") },
@@ -121,10 +123,10 @@ export const guides: Record<string, Tip[]> = {
     { at: "none", title: say("Nobody at the door?"), text: say("Tap No answer and we’ll help you with what to do.") },
     { at: "help", title: say("If something goes wrong"), text: say("Tap here to call 999 or alert the office.") },
   ],
-  "visit-on_way": [{ at: "arrive", title: say("At the door"), text: say("Tap this when you get there. The family will see that you’ve arrived.") }],
+  "visit-on_way": [{ at: "slide", title: say("At the door"), text: say("Slide this across when you get there. The family will see that you’ve arrived.") }],
   "visit-arrived": [
     { at: "tasks", title: say("Tick things off"), text: say("Tap each one when it’s done. The family sees them.") },
-    { at: "finish", title: say("When it’s time to go"), text: say("Tap here to say how it went and finish the visit.") },
+    { at: "slide", title: say("When it’s time to go"), text: say("Slide this across to say how it went and finish the visit.") },
   ],
   "staff:visitor": [{ at: "edit", title: say("Tell families about you"), text: say("Tap Edit to say a little about yourself and choose the days you work."), go: true }, photo],
   "staff:you": [{ at: "profile", title: say("Your profile"), text: say("Tap here to change what families see about you."), go: true }, ...settings],
@@ -141,7 +143,7 @@ export const guides: Record<string, Tip[]> = {
     { at: "follow-ups", title: "Follow-ups", text: "Every worry and missed visit is kept here, with what was done about it.", go: true },
     bell,
   ],
-  "office:visits": [{ at: "new", title: "Book for a client", text: "Tap here to add a visit yourself.", go: true }, day, visit, swipeVisit],
+  "office:visits": [{ at: "new", title: "Book for a client", text: "Tap here to add a visit yourself.", go: true }, day, visit, swipeVisit, hold],
   "office:visit": [
     { at: "take", title: "Deal with it", text: "Tap this so the team knows you’re on it. Then call, and add a note of what you did." },
     { at: "done", title: "When it’s sorted", text: "Tap here to say what was done. It stays on record." },

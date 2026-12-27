@@ -3,8 +3,10 @@ import { ComeBack } from "@/components/app/ComeBack";
 import { Guide } from "@/components/app/Guide";
 import { InstallPopup } from "@/components/app/Install";
 import { PhonesOnly } from "@/components/app/PhonesOnly";
+import { PullDown } from "@/components/app/PullDown";
 import { PushPopup } from "@/components/app/PushToggle";
 import { SideNav } from "@/components/app/SideNav";
+import { ScreenTrail } from "@/components/app/VisitCard";
 import { getAppT, requireUser } from "@/lib/app/auth";
 import { needsPhone } from "@/lib/app/device";
 import { openFollowUps } from "@/lib/app/followups";
@@ -33,6 +35,8 @@ export default async function SignedIn({ children }: LayoutProps<"/connect">) {
   return (
     <>
       <ComeBack />
+      <ScreenTrail />
+      <PullDown />
       {office ? (
         <div className="cx-office">
           <SideNav me={mini(me)} counts={{ unread, follow, news }} />

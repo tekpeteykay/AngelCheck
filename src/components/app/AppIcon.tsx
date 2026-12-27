@@ -2,6 +2,7 @@ import { Icon, iconNames, type IconName } from "../Icon";
 
 // Extra AngelCheck icons for the app, in the same hand as components/Icon.tsx: soft strokes and the halo.
 const extra = {
+  heart: <path d="M12 20.3S3.6 15.5 3.6 9.7A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8.4 2.1c0 5.8-8.4 10.6-8.4 10.6Z" />,
   home: (<><path d="M4.2 11.4 12 5.6l7.8 5.8" /><path d="M6 10.4v7.4c0 1.2.8 2 2 2h8c1.2 0 2-.8 2-2v-7.4" /><path d="M9.6 15.2c1.4 1.2 3.4 1.2 4.8 0" /><ellipse cx="12" cy="2.9" rx="2.9" ry=".9" strokeWidth={1.4} /></>),
   diary: (<><rect x="3.8" y="5.5" width="16.4" height="14.7" rx="3.4" /><path d="M8 3.5v3.6M16 3.5v3.6M3.8 10h16.4" /><path d="m9 14.9 2 2 4-4.1" /></>),
   people: (<><circle cx="9" cy="9.4" r="3" /><path d="M3.6 19c.4-3.2 2.5-5 5.4-5s5 1.8 5.4 5" /><path d="M15.4 6.6a2.7 2.7 0 0 1 .4 5.3M17.2 14.6c1.8.6 2.9 2.1 3.2 4.4" /><ellipse cx="9" cy="3.9" rx="2.5" ry=".8" strokeWidth={1.4} /></>),

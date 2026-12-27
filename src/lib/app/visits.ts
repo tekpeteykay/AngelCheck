@@ -380,6 +380,14 @@ export function metresBetween(a: { lat: number; lng: number }, b: { lat: number;
   return Math.round(12742000 * Math.asin(Math.sqrt(h)));
 }
 
+/** What the ring round the visitor's face measures: the way there, then the visit itself. Null when neither is happening. */
+export function ringOf(v: VisitView): { from: string; to: string; done?: boolean } | null {
+  const after = (at: string, minutes: number) => iso(Date.parse(at) + minutes * 60_000);
+  if (v.status === "on_way" && v.times.on_way) return { from: v.times.on_way, to: v.expected ?? after(v.times.on_way, v.eta ?? 15) };
+  if (v.status === "arrived" && v.times.arrived) return { from: v.times.arrived, to: after(v.times.arrived, v.minutes) };
+  return null;
+}
+
 // ---------- visitors ----------
 export async function staffStats(staffId: string) {
   const done = await visits.list({ eq: { staff_id: staffId, status: "finished" } });
@@ -396,7 +404,7 @@ export async function visitorsOf(user: AppUser): Promise<AppUser[]> {
 }
 
 // ---------- messages ----------
-export type Thread = { person: Mini; last: { text: string; at: string; mine: boolean } | null; unread: number; /** Someone else has written, so there is something to mark as unread. */ heard: boolean };
+export type Thread = { person: Mini; last: { text: string; at: string; mine: boolean } | null; unread: number; /** Someone else has written, so there is something to mark as unread. */ heard: boolean; /** The newest few, for a quick look without opening the chat. Oldest first. */ recent: { id: string; text: string; mine: boolean }[] };
 
 export async function threadsFor(user: AppUser): Promise<Thread[]> {
   const list = (await peopleFor(user)).map((a) => a.person);
@@ -407,7 +415,7 @@ export async function threadsFor(user: AppUser): Promise<Thread[]> {
       const mine = all.filter((m) => m.person_id === p.id);
       const since = seen.find((r) => r.person_id === p.id)?.read_at ?? "";
       const last = mine[0];
-      return { person: mini(p), last: last ? { text: last.text, at: last.created_at, mine: last.from_id === user.id } : null, unread: mine.filter((m) => m.from_id !== user.id && m.created_at > since).length, heard: mine.some((m) => m.from_id !== user.id) };
+      return { person: mini(p), last: last ? { text: last.text, at: last.created_at, mine: last.from_id === user.id } : null, unread: mine.filter((m) => m.from_id !== user.id && m.created_at > since).length, heard: mine.some((m) => m.from_id !== user.id), recent: mine.slice(0, 3).reverse().map((m) => ({ id: m.id, text: m.text.length > 220 ? `${m.text.slice(0, 220)}…` : m.text, mine: m.from_id === user.id })) };
     })
     .sort((a, b) => (b.last?.at ?? "").localeCompare(a.last?.at ?? ""));
 }

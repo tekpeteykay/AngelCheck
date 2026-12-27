@@ -903,6 +903,303 @@ html:has(.cx-guide[open]) {
   }
 }
 
+/* ---------- sliding a glass handle across (SlideButton.tsx) ----------
+   --x is how far the handle has moved, and --far the same from 0 to 1. */
+@property --x {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --far {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.cx-slider {
+  position: relative;
+  height: 4.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  touch-action: pan-y;
+  transition:
+    --x 0.5s cubic-bezier(0.3, 1.25, 0.5, 1),
+    --far 0.35s ease-out;
+}
+.cx-slider[data-held] {
+  transition: none;
+}
+.cx-slider-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--x) + 5rem + 12px);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(181, 230, 24, 0.35), var(--color-lime-500));
+  opacity: calc(0.15 + var(--far) * 0.85);
+  pointer-events: none;
+}
+[dir="rtl"] .cx-slider-fill {
+  background: linear-gradient(270deg, rgba(181, 230, 24, 0.35), var(--color-lime-500));
+}
+.cx-slider-words {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 5.4rem 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: transparent;
+  background: linear-gradient(100deg, #fff 40%, rgba(255, 255, 255, 0.45) 50%, #fff 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: calc(1 - var(--far) * 1.6);
+  pointer-events: none;
+  animation: cx-slider-shine 3.6s linear infinite;
+}
+@keyframes cx-slider-shine {
+  from { background-position: 125% 0; }
+  70%, to { background-position: -25% 0; }
+}
+.cx-slider-handle {
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 6px;
+  width: 5rem;
+  height: calc(100% - 12px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--color-navy-900);
+  background: linear-gradient(160deg, #fff, rgba(255, 255, 255, 0.8));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -6px 12px -8px rgba(8, 21, 64, 0.4),
+    0 8px 20px -8px rgba(3, 8, 28, 0.7);
+  transform: translateX(calc(var(--x) * var(--flow)));
+  touch-action: none;
+}
+.cx-slider[data-done] .cx-slider-handle {
+  color: var(--color-navy-900);
+  background: var(--color-lime-400);
+}
+.cx-slider-arrows > :last-child {
+  opacity: 0.45;
+}
+.cx-slider[data-hint] .cx-slider-handle {
+  animation: cx-slider-hop 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes cx-slider-hop {
+  35% { transform: translateX(calc(46px * var(--flow))); }
+}
+
+/* ---------- the live visit card ---------- */
+.cx-ring-fill {
+  transition:
+    stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s;
+}
+.cx-turn {
+  animation: cx-in 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- one-tap thank you ---------- */
+.cx-thanks[data-tapped] .cx-heart > svg {
+  animation: cx-heart 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes cx-heart {
+  0% { transform: scale(0.5); }
+  55% { transform: scale(1.35); }
+}
+.cx-heart-bit {
+  --turn: calc(var(--i) * 34deg - 68deg);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  animation: cx-heart-bit 0.8s 0.08s ease-out;
+}
+@keyframes cx-heart-bit {
+  0% { opacity: 1; transform: rotate(var(--turn)) translateY(-6px) scale(0.4); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--turn)) translateY(-34px) scale(1); }
+}
+
+/* ---------- press and hold for a quick look (Peek.tsx) ---------- */
+.cx-peek {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  outline: none;
+  animation: cx-fade 0.25s ease;
+}
+.cx-peek::backdrop {
+  background: transparent;
+}
+.cx-peek-card,
+.cx-peek-menu {
+  box-shadow: 0 30px 70px -24px rgba(3, 8, 28, 0.65);
+}
+.cx-peek-menu {
+  flex: none;
+  transform-origin: 80% 0;
+  animation: cx-peek-menu 0.4s 0.08s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+}
+@keyframes cx-peek-menu {
+  from {
+    opacity: 0;
+    transform: scale(0.7) translateY(-12px);
+  }
+}
+.cx-peek[data-leaving] {
+  opacity: 0;
+  transition: opacity 0.17s ease;
+}
+.cx-peek[data-leaving] .cx-peek-card,
+.cx-peek[data-leaving] .cx-peek-menu {
+  transform: scale(0.95);
+  transition: transform 0.17s ease;
+}
+
+/* ---------- a card opening into its page (opening.ts) ---------- */
+.cx-opening {
+  position: fixed;
+  z-index: 35; /* under the bottom menu, which stays put */
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #eef2ea 0%, #e6ece8 55%, #e4e9f3 100%);
+  box-shadow: 0 30px 70px -30px rgba(3, 8, 28, 0.6);
+}
+[data-theme="dark"] .cx-opening {
+  background: linear-gradient(180deg, #0b1848 0%, #081138 55%, #060d2c 100%);
+}
+.cx-opening-top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 23rem;
+  border-radius: 0 0 2.4rem 2.4rem;
+}
+.cx-opening-rest {
+  position: absolute;
+  inset: 24rem 1.15rem auto;
+  height: 20rem;
+  border-radius: 1.9rem;
+  background: color-mix(in srgb, var(--color-card) 50%, transparent);
+}
+.cx-opening-card {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  margin: 0;
+  max-width: none;
+  transform: none !important;
+}
+.cx-opening *,
+.cx-opening *::before,
+.cx-opening *::after {
+  animation: none !important;
+}
+
+/* ---------- pulling down for news (PullDown.tsx) ----------
+   --by is how far the page has been pulled, and --drawn how much of the halo there is, from 0 to 1. */
+html:has(> .cx) {
+  overscroll-behavior-y: none;
+}
+.cx-halo {
+  position: fixed;
+  z-index: 0;
+  inset-inline: 0;
+  top: calc(env(safe-area-inset-top) * 0.5);
+  height: var(--by, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: min(1, calc(var(--drawn, 0) * 1.6));
+  pointer-events: none;
+  overflow: visible;
+  transition:
+    height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s;
+}
+.cx-halo[data-moving] {
+  transition: none;
+}
+.cx-halo svg {
+  flex: none;
+  overflow: visible;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.cx-halo[data-ready] svg {
+  transform: scale(1.12);
+}
+.cx-halo ellipse {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.cx-halo-bed {
+  stroke: color-mix(in srgb, var(--color-fg) 12%, transparent);
+}
+.cx-halo-line,
+.cx-halo-glow {
+  stroke: #a3d112;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(1 - var(--drawn, 0));
+}
+[data-theme="dark"] .cx-halo-line {
+  stroke: var(--color-lime-500);
+}
+.cx-halo-glow {
+  stroke-width: 14 !important;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.cx-halo:is([data-ready], [data-state="done"]) .cx-halo-glow {
+  opacity: 0.35;
+}
+/* Looking: a light runs round the halo. */
+.cx-halo[data-state="busy"] .cx-halo-line {
+  stroke-dasharray: 0.35 0.65;
+  animation: cx-halo-run 0.95s linear infinite;
+}
+@keyframes cx-halo-run {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.cx-halo[data-state="done"] svg {
+  transform: scale(1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-slider-words,
+  .cx-turn,
+  .cx-thanks .cx-heart > svg,
+  .cx-heart-bit,
+  .cx-peek,
+  .cx-peek-menu {
+    animation: none !important;
+  }
+  .cx-slider,
+  .cx-ring-fill,
+  .cx-halo svg {
+    transition: none;
+  }
+  .cx-halo[data-state="busy"] .cx-halo-line {
+    animation-duration: 3s;
+  }
+}
+
 /* ---------- dark mode ----------
    Midnight navy with the same lime and royal light. Only colours change here, never layout.
    Colours by job are listed in globals.css; ThemeSetup (Theme.tsx) puts data-theme on <html>. */

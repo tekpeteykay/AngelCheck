@@ -143,6 +143,8 @@ export type Delay = { at: string; due: string; reason: string; note: string };
 export type VisitNote = { id: string; visit_id: string; user_id: string | null; text: string; private: boolean; concern: boolean; original: string | null; ok_by: string | null; ok_at: string | null; created_at: string };
 /** A visitor saying they can take a visit that has nobody yet. */
 export type Offer = { id: string; visit_id: string; user_id: string; created_at: string };
+/** One tap on the heart: a family member thanking the visitor for a visit. */
+export type Thanks = { id: string; visit_id: string; user_id: string; staff_id: string; created_at: string };
 export type Message = { id: string; person_id: string; from_id: string | null; text: string; created_at: string };
 export type Read = { id: string; user_id: string; person_id: string; read_at: string };
 export type Notice = { id: string; user_id: string; title: string; body: string; url: string; icon: string; read_at: string | null; /** Missing until migration 0015 has been run. */ archived_at?: string | null; created_at: string };
@@ -266,6 +268,7 @@ type Tables = {
   app_visits: Visit;
   app_visit_notes: VisitNote;
   app_offers: Offer;
+  app_thanks: Thanks;
   app_messages: Message;
   app_reads: Read;
   app_notices: Notice;
@@ -361,7 +364,7 @@ function table<K extends keyof Tables>(name: K) {
     async get(id: string | null | undefined): Promise<T | null> {
       if (!id) return null;
       // A mistyped address must read as "not found", not as a database error.
-      if (!["app_reads", "app_push", "app_codes", "app_offers", "app_followups"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!["app_reads", "app_push", "app_codes", "app_offers", "app_thanks", "app_followups"].includes(name) && !/^[0-9a-f-]{36}$/i.test(id)) return null;
       return (await list({ eq: { id } as Partial<T>, limit: 1 }))[0] ?? null;
     },
     async first(q: Query<T>): Promise<T | null> {
@@ -434,6 +437,7 @@ export const series = table("app_series");
 export const visits = table("app_visits");
 export const visitNotes = table("app_visit_notes");
 export const offers = table("app_offers");
+export const thanks = table("app_thanks");
 export const messages = table("app_messages");
 export const reads = table("app_reads");
 export const notices = table("app_notices");
@@ -632,18 +636,19 @@ export async function appDataFor(email: string) {
   if (!user) return invited.length ? { invited } : null;
   const ownPeople = await people.list({ eq: { owner_id: user.id } });
   const ids = ownPeople.map((p) => p.id);
-  const [visitRows, sent, inbox, offered, checks, filmed, followed] = await Promise.all([
+  const [visitRows, sent, inbox, offered, thanked, checks, filmed, followed] = await Promise.all([
     visits.list({ in: { person_id: ids } }),
     messages.list({ eq: { from_id: user.id } }),
     notices.list({ eq: { user_id: user.id } }),
     offers.list({ eq: { user_id: user.id } }).catch(ignoreMissingApp),
+    thanks.list({ eq: { user_id: user.id } }).catch(ignoreMissingApp),
     vetting.get(user.id).catch(ignoreMissingApp),
     cameras.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
     followUps.list({ in: { person_id: ids } }).catch(ignoreMissingApp),
   ]);
   // Notes this person wrote as a visitor, and ones about the people they added.
   const noted = (await Promise.all([visitNotes.list({ eq: { user_id: user.id } }), visitNotes.list({ in: { visit_id: visitRows.map((v) => v.id) } })]).catch(ignoreMissingApp))?.flat() ?? [];
-  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], vetting: checks, cameras: filmed ?? [], followUps: followed ?? [], visitNotes: noted, invited };
+  return { user, people: ownPeople, visits: visitRows, messages: sent, notifications: inbox, offers: offered ?? [], thanks: thanked ?? [], vetting: checks, cameras: filmed ?? [], followUps: followed ?? [], visitNotes: noted, invited };
 }
 
 /** Kinds of follow-up that are about someone's safety, not about the diary. */
@@ -683,15 +688,15 @@ export async function eraseAppData(email: string, worriesToo = false): Promise<b
     }
     await people.remove({ eq: { owner_id: user.id } });
     await vetting.remove({ eq: { id: user.id } });
-    for (const v of their) for (const t of [offers, visitNotes] as const) await (t as typeof offers).remove({ eq: { visit_id: v.id } });
-    for (const t of [notices, pushes, reads, offers] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
+    for (const v of their) for (const t of [offers, visitNotes, thanks] as const) await (t as typeof offers).remove({ eq: { visit_id: v.id } });
+    for (const t of [notices, pushes, reads, offers, thanks] as const) await (t as typeof notices).remove({ eq: { user_id: user.id } });
   }
   await users.remove({ eq: { id: user.id } });
   return true;
 }
 
 export async function exportAppData(): Promise<Record<string, unknown[]>> {
-  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_visit_notes: visitNotes, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps, app_orgs: orgs, app_referrals: referrals };
+  const all = { app_users: users, app_people: people, app_family: family, app_series: series, app_visits: visits, app_visit_notes: visitNotes, app_thanks: thanks, app_messages: messages, app_vetting: vetting, app_cameras: cameras, app_followups: followUps, app_orgs: orgs, app_referrals: referrals };
   const out: Record<string, unknown[]> = {};
   const client = sb();
   for (const [name, t] of Object.entries(all)) {
