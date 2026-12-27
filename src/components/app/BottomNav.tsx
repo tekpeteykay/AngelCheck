@@ -8,7 +8,7 @@ import { cx } from "../ui";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { useT } from "../Language";
 import { say } from "@/lib/i18n/translate";
-import { createGlass, type Glass } from "./glass";
+import { createGlass, warmGlass, type Glass } from "./glass";
 
 type Tab = { href: string; label: string; icon: AppIconName; also?: string[]; main?: boolean; /** Only this very address, not the ones under it. */ exact?: boolean };
 const tabs: Record<Role, Tab[]> = {
@@ -43,9 +43,15 @@ const tabs: Record<Role, Tab[]> = {
   ],
 };
 
-export function BottomNav({ role, unread }: { role: Role; unread: number }) {
-  const t = useT();
+export function BottomNav(props: { role: Role; unread: number }) {
   const path = usePathname();
+  // A chat, and the booking steps, need the whole screen for typing and their own button. The menu starts afresh after them.
+  if (/^\/connect\/messages\/./.test(path) || path === "/connect/book") return null;
+  return <Bar {...props} path={path} />;
+}
+
+function Bar({ role, unread, path }: { role: Role; unread: number; path: string }) {
+  const t = useT();
   const router = useRouter();
   // The menu answers a tap at once, without waiting for the next screen. When that has opened (or sent them elsewhere), the address decides again.
   const [showing, show] = useOptimistic(path);
@@ -63,7 +69,7 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
 
   // Holding the menu lifts a piece of glass off it, which follows the finger and opens whatever it is let go on. A tap sends
   // the glass across by itself (glass.ts). Between times there is only the plain pill.
-  const nav = useRef<HTMLElement>(null), host = useRef<HTMLSpanElement>(null), knob = useRef<HTMLSpanElement>(null);
+  const nav = useRef<HTMLElement>(null), host = useRef<HTMLSpanElement>(null), slot = useRef<HTMLSpanElement>(null);
   const glass = useRef<Glass | null>(null);
   const press = useRef<{ id: number; x: number; over: number; timer: ReturnType<typeof setTimeout>; lifted: boolean; drawn: boolean } | null>(null);
   const noClick = useRef(false);
@@ -72,10 +78,15 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
     press.current = null;
   };
   useEffect(() => () => { letGo(); glass.current?.stop(); }, []);
+  // Once the screen has settled, so the first tap finds the glass ready.
+  useEffect(() => {
+    const timer = setTimeout(warmGlass, 1200);
+    return () => clearTimeout(timer);
+  }, []);
   /** Null for people who asked for less movement; they get the plain pill. */
   const getGlass = () => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
-    return (glass.current ??= createGlass(nav.current!, host.current!, knob.current!));
+    return (glass.current ??= createGlass(nav.current!, host.current!, slot.current!));
   };
   const go = (i: number) => (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -139,8 +150,6 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
     if (tab && !cancelled && path !== tab.href) open(tab.href);
   };
 
-  // A chat, and the booking steps, need the whole screen for typing and their own button.
-  if (/^\/connect\/messages\/./.test(path) || path === "/connect/book") return null;
   return (
     <>
       <div className="cx-nav-fade" />
@@ -154,6 +163,7 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
         onPointerMove={moved}
         onPointerUp={(e) => up(e)}
         onPointerCancel={(e) => up(e, true)}
+        onLostPointerCapture={(e) => up(e, true)}
         onDragStart={(e) => e.preventDefault()}
         onContextMenu={(e) => { if (press.current) e.preventDefault(); }}
         onClickCapture={(e) => {
@@ -164,9 +174,9 @@ export function BottomNav({ role, unread }: { role: Role; unread: number }) {
           e.stopPropagation();
         }}
       >
-        <span aria-hidden className={cx("cx-nav-pill", at < 0 && "opacity-0")}>
+        <span ref={slot} aria-hidden className={cx("cx-nav-pill", at < 0 && "opacity-0")}>
           {/* A new key plays the stretch again on every move. */}
-          <span key={pill.moves} ref={knob} className={cx("h-8 w-12 rounded-full bg-pick text-lime-400", pill.moves > 0 && "cx-nav-stretch")} />
+          <span key={pill.moves} className={cx("h-8 w-12 rounded-full bg-pick text-lime-400", pill.moves > 0 && "cx-nav-stretch")} />
           {/* Takes the room of a label, so the pill lines up with the icons. */}
           <span className="invisible">.</span>
         </span>

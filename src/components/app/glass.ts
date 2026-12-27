@@ -192,6 +192,9 @@ function open() {
   return (shared = { canvas, gl, at, ink });
 }
 
+/** Gets the canvas ready ahead of time, so the first tap doesn't wait for it. */
+export const warmGlass = () => void open();
+
 /** A value on a spring. */
 const spring = (x: number) => ({ x, v: 0 });
 const pull = (s: { x: number; v: number }, to: number, stiff: number, damp: number, dt: number) => {
@@ -200,11 +203,12 @@ const pull = (s: { x: number; v: number }, to: number, stiff: number, damp: numb
 };
 
 /**
- * `nav` holds the items (its links), `host` is an empty span inside it for the canvas, `knob` is the pill's coloured part.
- * Colours come from the page: soft words from `nav`, lit ones from `host`, the chosen icon's from `knob`.
+ * `nav` holds the items (its links), `host` is an empty span inside it for the canvas, `slot` holds the pill's
+ * coloured part, looked up each time because React replaces it.
+ * Colours come from the page: soft words from `nav`, lit ones from `host`, the chosen icon's from that part.
  */
-export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLElement): Glass {
-  let frame = 0, last = 0, held = false, alone = false, ghost = false, goal = 0, cell = 0;
+export function createGlass(nav: HTMLElement, host: HTMLElement, slot: HTMLElement): Glass {
+  let frame = 0, last = 0, held = false, alone = false, ghost = false, melt = false, age = 0, goal = 0, cell = 0;
   let mids: number[] = [];
   let x = spring(0), up = spring(0);
   let draw = () => {};
@@ -213,6 +217,7 @@ export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLEleme
     const kit = open();
     if (!kit) return false;
     const { canvas, gl, at, ink } = kit;
+    const knob = slot.firstElementChild as HTMLElement;
     nav.setAttribute("data-glass", ""); // first, so nothing is caught halfway through a press
     const bar = nav.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
     const left = bar.left - SIDE, top = bar.top - OVER, W = bar.width + SIDE * 2, H = bar.height + OVER * 2;
@@ -237,7 +242,7 @@ export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLEleme
     };
     const [r, g, b] = rgb(lit), dark = r + g + b > 1.5;
     cell = (bar.width - 12) / items.length;
-    const k = knob.getBoundingClientRect(), knobY = k.top + k.height / 2 - top;
+    const k = slot.getBoundingClientRect(), knobX = knob.offsetWidth / 2, knobHalf = knob.offsetHeight / 2, knobY = k.top + knob.offsetTop + knobHalf - top;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(at("size"), W, H);
     gl.uniform2f(at("bar"), W / 2, H / 2);
@@ -250,8 +255,8 @@ export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLEleme
     gl.uniform3fv(at("page"), dark ? [0.02, 0.04, 0.14] : [0.8, 0.84, 0.88]);
     draw = () => {
       const big = Math.max(0, up.x), run = Math.min(0.2, Math.abs(x.v) / 4200) * Math.min(1, big);
-      const wide = knob.offsetWidth / 2 + (Math.min(cell * 0.66, 58) - knob.offsetWidth / 2) * big;
-      const tall = knob.offsetHeight / 2 + (bar.height / 2 + 5 - knob.offsetHeight / 2) * big;
+      const wide = knobX + (Math.min(cell * 0.66, 58) - knobX) * big;
+      const tall = knobHalf + (bar.height / 2 + 5 - knobHalf) * big;
       gl.uniform2f(at("at"), x.x, knobY + (H / 2 - knobY) * Math.min(1, big));
       gl.uniform2f(at("half_"), wide * (1 + run), tall * (1 - run * 0.5));
       gl.uniform1f(at("up"), big);
@@ -275,14 +280,20 @@ export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLEleme
     for (; dt > 0; dt -= 1 / 240) {
       const step = Math.min(dt, 1 / 240);
       if (held) {
-        pull(x, goal, 620, 40, step);
-        pull(up, 1, 330, 21, step); // swells a little past its size
+        age += step;
+        if (alone) pull(x, goal, 260, 28, step); // slow enough to be seen going across
+        else pull(x, goal, 620, 40, step);
+        pull(up, 1, 480, 27, step); // swells a little past its size
       } else {
         pull(x, goal, 520, 38, step);
         pull(up, 0, 300, 34, step);
       }
     }
-    if (held && alone && Math.abs(goal - x.x) < cell * 0.3 && up.x > 0.8) held = false; // arrived
+    // By itself, it stays whole until it is there. Counted in drawn time, so a slow moment while a page opens can't use it up.
+    if (held && alone && Math.abs(goal - x.x) < cell * 0.08 && age > 0.3) {
+      held = false;
+      ghost = melt;
+    }
     if (!held && up.x < 0.015 && Math.abs(goal - x.x) < 0.5) return stop();
     draw();
     frame = requestAnimationFrame(tick);
@@ -302,6 +313,7 @@ export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLEleme
     }
     held = true;
     goal = to();
+    age = 0;
     if (!going) {
       ghost = from < 0;
       x = spring(mids[from] ?? goal);
@@ -318,18 +330,18 @@ export function createGlass(nav: HTMLElement, host: HTMLElement, knob: HTMLEleme
       return begin(from, () => reach(clientX));
     },
     move(clientX) {
-      if (held) goal = reach(clientX);
+      if (held && !alone) goal = reach(clientX);
     },
     glide(from, to, fade = false) {
       alone = true;
       const ok = begin(from, () => mids[to]);
-      ghost ||= fade;
+      melt = fade;
       return ok;
     },
     drop(to, fade = false) {
       if (!held) return;
-      held = false;
-      ghost = fade;
+      alone = true; // a short press ends up here before the glass has got anywhere, so it finishes the trip first
+      melt = fade;
       goal = mids[to] ?? goal;
     },
     stop,
