@@ -246,6 +246,17 @@ export async function listEnquiries(): Promise<Enquiry[]> {
   return (await readStore()).enquiries;
 }
 
+/** Requests sent between two moments. */
+export async function enquiriesBetween(from: string, to: string): Promise<Enquiry[]> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client.from("enquiries").select("*").gte("created_at", from).lt("created_at", to).order("created_at").limit(1000);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Enquiry[];
+  }
+  return (await readStore()).enquiries.filter((e) => Date.parse(e.created_at) >= Date.parse(from) && Date.parse(e.created_at) < Date.parse(to)).reverse();
+}
+
 export async function getEnquiry(id: string): Promise<Enquiry | null> {
   const client = sb();
   if (client) {
@@ -467,6 +478,8 @@ export async function firstTimeStripeEvent(id: string, type: string): Promise<bo
 }
 
 // ---------- activity log ----------
+/** What the system does by itself is logged under this target. */
+export const AUTOMATION = "automation";
 export async function logActivity(actor: string, action: string, target: string | null = null, detail: Record<string, unknown> = {}) {
   try {
     const client = sb();
@@ -484,16 +497,17 @@ export async function logActivity(actor: string, action: string, target: string 
   }
 }
 
-export async function listActivity(opts: { target?: string; limit?: number } = {}): Promise<ActivityEntry[]> {
+export async function listActivity(opts: { target?: string; /** Leaves out what the system did by itself. */ people?: boolean; limit?: number } = {}): Promise<ActivityEntry[]> {
   const limit = opts.limit ?? 50;
   const client = sb();
   if (client) {
     let q = client.from("activity_log").select("*").order("at", { ascending: false }).limit(limit);
     if (opts.target) q = q.eq("target", opts.target);
+    if (opts.people) q = q.or(`target.is.null,target.neq.${AUTOMATION}`);
     const { data } = await q;
     return (data ?? []) as ActivityEntry[];
   }
-  return (await readStore()).activity_log.filter((a) => !opts.target || a.target === opts.target).slice(0, limit);
+  return (await readStore()).activity_log.filter((a) => (!opts.target || a.target === opts.target) && !(opts.people && a.target === AUTOMATION)).slice(0, limit);
 }
 
 // ---------- personal data (GDPR requests) ----------

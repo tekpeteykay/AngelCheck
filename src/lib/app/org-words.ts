@@ -36,7 +36,7 @@ export const askedHow = ["In person", "By phone", "By video call", "In writing"]
 
 export const referralLabel: Record<Referral["status"], string> = { new: "Waiting for AngelCheck", accepted: "Having visits", declined: "Not taken on", ended: "Ended" };
 
-export const blankSettings = (from: string): OrgSettings => ({ billing: "month", billing_from: from, rates: {}, charge_no_answer: true, po: "", funding: "unknown", wellbeing: true, without_sharing: "each", contact_name: "", contact_phone: "" });
+export const blankSettings = (from: string): OrgSettings => ({ billing: "month", billing_from: from, rates: {}, charge_no_answer: true, po: "", funding: "unknown", wellbeing: true, without_sharing: "each", contact_name: "", contact_phone: "", tell_report: false, tell_bill: false });
 export const blankDetails: ReferralDetails = { name: "", phone: "", address_line: "", town: "", postcode: "", contact_name: "", contact_phone: "", own_ref: "", group: "", reason: "", wish: "", needs: "" };
 
 /** "£1,250.00" from pence. */

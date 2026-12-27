@@ -13,7 +13,7 @@ export default async function Privacy({ searchParams }: PageProps<"/admin/privac
   await requireAdmin("owner");
   const sp = await searchParams;
   const email = (param(sp.email) ?? "").trim().toLowerCase();
-  const [found, app, activity, content] = await Promise.all([email ? findPersonData(email) : null, email ? inApp(email).catch(ignoreMissingApp) : null, listActivity({ limit: 40 }), getContent()]);
+  const [found, app, activity, content] = await Promise.all([email ? findPersonData(email) : null, email ? inApp(email).catch(ignoreMissingApp) : null, listActivity({ limit: 40, people: true }), getContent()]);
   const months = Number(content.settings.privacy.retentionMonths) || 0;
 
   return (

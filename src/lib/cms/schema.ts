@@ -44,6 +44,7 @@ const sectionNames: Record<string, string> = {
   coverage: "Coverage areas & postcode checker",
   cookies: "Cookie banner",
   emails: "Emails (alerts & confirmations)",
+  autoReply: "Automatic replies to emails",
   services: "Services",
   steps: "How it works steps",
   faqs: "FAQs",
@@ -237,6 +238,8 @@ const fieldNames: Record<string, string> = {
   alertSubject: "Form alert subject. Customers see it if you reply ({name}, {form} and {ref} are filled in)",
   teamPaymentSubject: "Team payment alert subject ({event} and {name} are filled in)",
   errorAlertsTo: "Send website error alerts to (email, leave empty to use the “All forms” address)",
+  words: "Words to look for in the email (separate them with commas)",
+  topics: "Helpful answers, added when an email mentions one of their words (two at most, the first ones listed win)",
   retentionMonths: "Delete closed and declined requests after this many months (0 = never)",
   noBilling: "Message when there is no billing page yet",
   videoMobile: "Phone version of the film (MP4, portrait, optional)",
@@ -294,7 +297,7 @@ export function itemTitle(item: unknown, index: number) {
   if (typeof item === "string") return item || `Item ${index + 1}`;
   if (item && typeof item === "object") {
     const o = item as Record<string, unknown>;
-    for (const k of ["title", "label", "name", "network", "q", "question", "heading", "text", "value", "caption", "email", "url"]) {
+    for (const k of ["title", "label", "name", "words", "network", "q", "question", "heading", "text", "value", "caption", "email", "url"]) {
       if (typeof o[k] === "string" && o[k]) return String(o[k]).replace(/\*\*|\[|\]\([^)]*\)/g, "").slice(0, 80);
     }
   }
@@ -363,6 +366,7 @@ const sectionHelp: Record<string, string> = {
   "settings.header": "The menu at the top of every page. Turn on “Highlight” to make a menu item stand out.",
   "settings.coverage": "The towns and postcode districts AngelCheck covers. The postcode checker, booking and enquiry forms all use this list.",
   "settings.emails": "Who gets an email when a form is sent, and the confirmation email customers receive. Emails send once RESEND_API_KEY and EMAIL_FROM are set on the server. {name}, {form} and {ref} are filled in.",
+  "settings.autoReply": "Sent once a day at most to each person who emails hello@ or another of your addresses. The greeting, sign-off and emergency note come from the Emails section. Don’t promise a time you can’t always keep. Switch it on or off under Automations in the menu.",
   "settings.seo": "How the site appears in Google and when shared on social media.",
   "shared.services": "Each service appears on the Services page, the home page and has its own page at /services/… The web address comes from its link.",
   "shared.faqs": "Every question on the FAQs page. The home page shows the first few (set the number under Home › FAQs preview).",

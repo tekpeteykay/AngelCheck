@@ -58,6 +58,8 @@ export function OrgSettingsForm({ org }: { org: Org }) {
             <Ask label="Where does the money come from?" hint="Only the office sees this."><FormChips name="funding" options={fundings} initial={[s.funding]} /></Ask>
             <Ask label="Can someone who won’t share their visits still have them?" hint={sharingRules.find((r) => r.value === rule[0])?.text}><Chips name="without_sharing" options={sharingRules.map((r) => ({ value: r.value, label: r.label }))} value={rule} onChange={(v) => setRule(v)} /></Ask>
             <Ask label="Can they see how people felt?" hint="Only ever for people who agreed to it."><FormChips name="wellbeing" options={yesNo} initial={[s.wellbeing ? "yes" : "no"]} /></Ask>
+            <Ask label="Tell them each month when their report is ready?" hint="On the 1st, everyone who can sign in gets a message and an email with a link. The report itself stays in the app, because it can name people."><FormChips name="tell_report" options={yesNo} initial={[s.tell_report ? "yes" : "no"]} /></Ask>
+            <Ask label="Tell them when a bill is ready?" hint="Sent 2 days after its last day. If a visit has no price or was never closed, we ask you first."><FormChips name="tell_bill" options={yesNo} initial={[s.tell_bill ? "yes" : "no"]} /></Ask>
             <Field name="contact_name" label="Who to call if we’re worried about someone" defaultValue={s.contact_name} autoComplete="off" />
             <PhoneBox name="contact_phone" label="Their phone" value={s.contact_phone} autoComplete="off" />
           </div>

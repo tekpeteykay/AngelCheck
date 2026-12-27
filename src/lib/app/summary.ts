@@ -1,6 +1,7 @@
 import "server-only";
 import { sendAppSummary } from "../email";
 import { siteUrl } from "../stripe";
+import { waitingRequests } from "../automations";
 import { cameraJobs } from "./camera";
 import { openFollowUps } from "./followups";
 import { followUpTitle } from "./followup-words";
@@ -36,7 +37,12 @@ export async function teamSummary(): Promise<boolean> {
   const offersOn = (v: Visit) => choices.get(v.id)?.filter((c) => c.offered).map((c) => c.first) ?? [];
   const some = (lines: string[]) => (lines.length > MOST ? [...lines.slice(0, MOST), `And ${lines.length - MOST} more in the app`] : lines);
   const offered = need.filter((v) => offersOn(v).length);
+  const unanswered = await waitingRequests().catch((e) => {
+    console.error("[connect] website requests not checked", e); // the rest of the summary must still go out
+    return [];
+  });
   const parts = [
+    { title: "Website requests to answer, or to mark as dealt with in the admin", lines: some(unanswered) },
     { title: "Still to follow up", lines: some(follow.map((f) => `${followUpTitle(f.kind, names.find((p) => p.id === f.person_id)?.name)}, ${friendlyTime(f.created_at)}${f.owner_id ? "" : ". Nobody has this yet"}`)) },
     { title: "Visitors ready for you to approve", lines: some(offered.map((v) => `${line(v)}: ${offersOn(v).join(", ")}`)) },
     { title: "Visits that need a visitor", lines: some(need.filter((v) => !offered.includes(v)).map(line)) },

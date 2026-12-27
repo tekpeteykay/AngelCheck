@@ -89,21 +89,8 @@ function table(doc: Doc, y: number, cols: { head: string; width: number; right?:
   return y + 10;
 }
 
-export type PersonRow = { name: string; done: number; booked: number; hours: string; last: string; mood: string };
-export async function reportPdf(o: { org: Org; range: Range; r: OrgReport; worries: { raised: number; closed: number }; folk: PersonRow[]; demo: boolean; made: string }): Promise<Buffer> {
-  const { org, range, r, worries, folk } = o;
-  const { doc, done, ...first } = await start("Progress report", org.name, range.label, o.demo);
-  let y = first.y;
-  const tiles: [string, string, string][] = [
-    ["People having visits", String(r.people), "Right now"],
-    ["Visits booked", String(r.booked), r.ahead ? `${r.ahead} still to come` : "In these dates"],
-    ["Completed", String(r.done), r.completion === null ? "None yet" : `${r.completion}% of visits we went to`],
-    ["On time", r.onTime === null ? "-" : `${r.onTime}%`, "Within 15 minutes"],
-    ["Time together", count(Math.round(r.minutes / 60), "hour"), "Completed visits"],
-    ["No answer", String(r.none), "At the door"],
-    ["Cancelled", String(r.cancelled), "Before the visit"],
-    ["Worries raised", String(worries.raised), worries.raised ? `${worries.closed} dealt with` : "By visitors"],
-  ];
+/** Numbers in boxes, four to a line. The third is the one that stands out. */
+function tileRows(doc: Doc, y: number, tiles: [string, string, string][]): number {
   const [tw, th] = [(FULL - 24) / 4, 62];
   tiles.forEach(([label, value, note], i) => {
     const [x, top] = [M + (i % 4) * (tw + 8), y + Math.floor(i / 4) * (th + 8)];
@@ -113,11 +100,13 @@ export async function reportPdf(o: { org: Org; range: Range; r: OrgReport; worri
     write(doc, value, x + 10, top + 21, { size: 17, bold: true, colour: ink, width: tw - 20 });
     write(doc, note, x + 10, top + 45, { size: 8, colour: i === 2 ? "#dfe6fb" : SOFT, width: tw - 20 });
   });
-  y += th * 2 + 30;
-
+  return y + Math.ceil(tiles.length / 4) * (th + 8) + 14;
+}
+/** Visits as bars, one for each day, week or month. `ahead` is what to call visits that haven't finished. */
+function chart(doc: Doc, y: number, r: OrgReport, ahead = "Still to come", tall = 130): number {
   write(doc, "Visits, planned and completed", M, y, { size: 13, bold: true, width: FULL });
   write(doc, `Each bar is one ${r.by}. Its full height is every visit planned.`, M, y + 18, { size: 9.5, colour: SOFT, width: FULL });
-  const series = [["done", "Completed", DONE], ["ahead", "Still to come", AHEAD], ["none", "No answer", NONE], ["cancelled", "Cancelled", QUIET]] as const;
+  const series = [["done", "Completed", DONE], ["ahead", ahead, AHEAD], ["none", "No answer", NONE], ["cancelled", "Cancelled", QUIET]] as const;
   let kx = M;
   for (const [, label, colour] of series) {
     doc.roundedRect(kx, y + 37, 8, 8, 2).fill(colour);
@@ -125,7 +114,6 @@ export async function reportPdf(o: { org: Org; range: Range; r: OrgReport; worri
     kx += 34 + doc.widthOfString(label);
   }
   y += 58;
-  const tall = 130;
   const top = ceiling(Math.max(...r.buckets.map((b) => b.done + b.ahead + b.none + b.cancelled), 0));
   for (const n of [0, 1, 2]) {
     const gy = y + (tall / 2) * n;
@@ -148,7 +136,27 @@ export async function reportPdf(o: { org: Org; range: Range; r: OrgReport; worri
     });
     if (i % every === 0) write(doc, b.label, x + w / 2 - 25, y + tall + 6, { size: 8.5, colour: SOFT, width: 50, align: "center" });
   });
-  y += tall + 34;
+  return y + tall + 34;
+}
+
+export type PersonRow = { name: string; done: number; booked: number; hours: string; last: string; mood: string };
+export async function reportPdf(o: { org: Org; range: Range; r: OrgReport; worries: { raised: number; closed: number }; folk: PersonRow[]; demo: boolean; made: string }): Promise<Buffer> {
+  const { org, range, r, worries, folk } = o;
+  const { doc, done, ...first } = await start("Progress report", org.name, range.label, o.demo);
+  let y = first.y;
+  const tiles: [string, string, string][] = [
+    ["People having visits", String(r.people), "Right now"],
+    ["Visits booked", String(r.booked), r.ahead ? `${r.ahead} still to come` : "In these dates"],
+    ["Completed", String(r.done), r.completion === null ? "None yet" : `${r.completion}% of visits we went to`],
+    ["On time", r.onTime === null ? "-" : `${r.onTime}%`, "Within 15 minutes"],
+    ["Time together", count(Math.round(r.minutes / 60), "hour"), "Completed visits"],
+    ["No answer", String(r.none), "At the door"],
+    ["Cancelled", String(r.cancelled), "Before the visit"],
+    ["Worries raised", String(worries.raised), worries.raised ? `${worries.closed} dealt with` : "By visitors"],
+  ];
+  y = tileRows(doc, y, tiles);
+
+  y = chart(doc, y, r);
 
   const felt = r.moods.reduce((n, m) => n + m.n, 0);
   if (org.settings.wellbeing && felt) {
@@ -181,6 +189,23 @@ export async function reportPdf(o: { org: Org; range: Range; r: OrgReport; worri
   write(doc, `Cost for these dates: ${money(r.cost)}`, M, y, { size: 13, bold: true, width: FULL });
   write(doc, `${r.unpriced ? `${count(r.unpriced, "visit")} not priced yet, so not included. ` : ""}People who keep their visits private are counted in the totals, but not named. If we’re ever seriously worried about someone, our team contacts you directly.`, M, y + 20, { size: 9, colour: SOFT, width: FULL, wrap: true });
   finish(doc, o.made);
+  return done;
+}
+
+/** The office's own weekly or monthly report. Totals only. */
+export async function officePdf(o: { title: string; label: string; r: OrgReport; tiles: [string, string, string][]; rows: { label: string; value: string; before: string }[]; look: string[] }): Promise<Buffer> {
+  const { doc, done, ...first } = await start(o.title, "All visits, families and requests", o.label, false);
+  let y = chart(doc, tileRows(doc, first.y, o.tiles), o.r, "Not closed", 66);
+  y = table(doc, y, [{ head: "In numbers", width: FULL - 200 }, { head: "This time", width: 100, right: true }, { head: "Before", width: 100, right: true }], o.rows.filter((r) => !o.tiles.some(([label]) => label === r.label && label === "People with visits")).map((r) => [r.label, r.value, r.before]));
+  if (o.look.length) {
+    if (y + 27 + o.look.length * 17 > FLOOR) {
+      doc.addPage();
+      y = M;
+    }
+    write(doc, "Worth a look", M, y + 4, { size: 13, bold: true, width: FULL });
+    o.look.forEach((l, i) => write(doc, `•  ${l}`, M, y + 27 + i * 17, { size: 10, width: FULL }));
+  }
+  finish(doc, madeOn());
   return done;
 }
 

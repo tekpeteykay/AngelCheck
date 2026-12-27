@@ -105,7 +105,7 @@ function rich(text: string, base: string) {
     })
     .replace(/\n/g, "<br>");
 }
-const plain = (text: string) => text.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)");
+const plain = (text: string) => text.replace(/\*\*/g, "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => `${label} (${href.startsWith("/") ? siteBase() : ""}${href})`);
 
 function layout(bodyHtml: string, footer: string, t: T = inEnglish) {
   return `<!doctype html><html lang="${t.lang}" dir="${isRtl(t.lang) ? "rtl" : "ltr"}"><body style="margin:0;background:#eef1f8;font-family:Arial,Helvetica,sans-serif;color:#0a1638">
@@ -154,6 +154,22 @@ function fromCustomer(name: string, via: string, words: string) {
     fromName: `${safe} via ${via}`,
     html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">${esc(words).replace(/\r?\n/g, "<br>")}</div>`,
     text: words,
+  };
+}
+
+/** The sign-off and team signature under our automatic emails to customers. */
+function teamSignoff(c: Awaited<ReturnType<typeof getContent>>, t: T, replyTo: string | undefined) {
+  const s = c.settings.emails;
+  const base = siteBase();
+  const teamName = s.teamSignatureName.trim();
+  // The footer already carries the emergency note, so the signature leaves it out.
+  const signature: Signature | null =
+    s.teamSignature && teamName ? { name: t(teamName), title: t(s.teamSignatureLine.trim()), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
+  return {
+    signoff: signature ? withoutName(t(s.signoff), t(teamName)) : t(s.signoff),
+    // On phones the email's card is too narrow for the logo and details side by side.
+    html: signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, stack: true })}</div>` : "",
+    text: signature ? signatureText(signature, base) : "",
   };
 }
 
@@ -218,20 +234,14 @@ export async function sendSubmissionEmails(e: Pick<Enquiry, "type" | "ref" | "fu
       const key = e.type === "coverage-interest" ? "coverage" : e.type === "connect-interest" ? "connect" : e.type;
       const message = t(thanks[key] || thanks.enquiry);
       const replyTo = fromEmail ?? c.settings.contact.emails[0]?.email;
-      const teamName = s.teamSignatureName.trim();
-      // The footer already carries the emergency note, so the signature leaves it out.
-      const signature: Signature | null =
-        s.teamSignature && teamName ? { name: t(teamName), title: t(s.teamSignatureLine.trim()), phone: "", email: replyTo || fromAddress(process.env.EMAIL_FROM || ""), emergency: false } : null;
-      const signoff = signature ? withoutName(t(s.signoff), t(teamName)) : t(s.signoff);
-      const parts = [helloTo(e.full_name, t, s.greeting), message, t(s.referenceLine, safeVars), signoff].filter(Boolean);
-      // On phones the email's card is too narrow for the logo and details side by side.
-      const signed = signature ? `<div style="margin-top:20px">${signatureHtml(signature, { base, region: c.settings.brand.region, stack: true })}</div>` : "";
+      const end = teamSignoff(c, t, replyTo);
+      const parts = [helloTo(e.full_name, t, s.greeting), message, t(s.referenceLine, safeVars), end.signoff].filter(Boolean);
       await send({
         to: [e.email],
         fromEmail,
         subject: t(s.confirmationSubject, safeVars),
-        html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + signed, rich(t(s.footerNote), base), t),
-        text: [...parts.map(plain), signature ? signatureText(signature, base) : "", plain(t(s.footerNote))].filter(Boolean).join("\n\n"),
+        html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + end.html, rich(t(s.footerNote), base), t),
+        text: [...parts.map(plain), end.text, plain(t(s.footerNote))].filter(Boolean).join("\n\n"),
         replyTo,
       });
     }
@@ -430,6 +440,98 @@ export async function sendInboxAlert(m: InboxMail): Promise<boolean> {
   if (!m.files.length) return false;
   // A file may be the reason it was refused, so send the message without the files rather than lose it.
   return send({ ...mail([...m.files.map((f) => f.filename), ...m.notAttached]), idempotencyKey: `inbox-alert-no-files/${m.id}` });
+}
+
+/** What decides whether an email gets an automatic reply. Header names are in small letters; null when they couldn't be read. */
+export type Incoming = Pick<InboxMail, "id" | "from" | "to" | "replyTo" | "subject" | "body" | "messageId"> & { headers: Record<string, string> | null; /** The sender's address was checked and is fake. */ forged: boolean };
+
+const ROBOT = /^(no-?_?\.?reply|do-?_?\.?not-?_?\.?reply|mailer-daemon|postmaster|bounces?|notifications?|newsletters?|alerts?|auto(mated|reply)?)([-+._\d]|@)/i;
+const ROBOT_SUBJECT = /^\s*(auto(matic)?[ -]?(reply|response)|out of (the )?office|undeliver(able|ed)|delivery (status|failure)|returned mail|mail delivery|failure notice)/i;
+
+/** Why an email shouldn't get an automatic reply, or null when it should. Answering another machine could go back and forth for ever. */
+export function noAutoReply(m: Incoming, ours: string[]): string | null {
+  const from = parseSender(m.from).address.toLowerCase();
+  const answerTo = (m.replyTo ? parseSender(m.replyTo).address : from).toLowerCase();
+  const h = m.headers ?? {};
+  const domain = ours[0]?.split("@")[1];
+  if (!isEmail(from)) return "no address";
+  if (domain && [from, answerTo].some((a) => a.endsWith(`@${domain}`))) return "from us";
+  // Replying somewhere other than where it came from is how a stranger could be sent our emails.
+  if (answerTo !== from) return "different reply address";
+  if (!m.to.some((t) => ours.includes(parseSender(t).address.toLowerCase()))) return "not written to us";
+  if (m.forged) return "fake sender";
+  if (ROBOT.test(from) || ROBOT_SUBJECT.test(m.subject)) return "automatic email";
+  if ((h["auto-submitted"] && !/^no\b/i.test(h["auto-submitted"])) || h["x-autoreply"] || h["x-autorespond"] || h["x-auto-response-suppress"] || h["list-id"] || h["list-unsubscribe"] || /bulk|list|junk|auto/i.test(h.precedence ?? "") || h["return-path"]?.trim() === "<>") return "automatic email";
+  // A person already talking to the team doesn't need telling that their email arrived.
+  if (h["in-reply-to"] || /^\s*(re|aw|sv|antw)\s*:/i.test(m.subject)) return "part of a conversation";
+  if (scamSigns({ type: "email", message: `${m.subject}\n${m.body ?? ""}` }).length) return "could be a scam";
+  return null;
+}
+
+/** The helpful answers that fit an email: those with one of their words in it, in the order they are listed. Two at most. */
+export function topicAnswers(topics: { words: string; answer: string }[], text: string): string[] {
+  const letters = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const said = letters(text);
+  return topics.filter((t) => t.answer.trim() && t.words.split(",").some((w) => letters(w).trim() && said.includes(letters(w)))).slice(0, 2).map((t) => t.answer);
+}
+
+/** Most automatic replies in a day, so a flood of email can't use up the day's sending limit and stop sign-in codes. */
+const REPLIES_A_DAY = 25;
+
+/** Tells someone who emailed one of our addresses that it arrived, with an answer or two that may help. One a day to each person. Returns what happened. */
+export async function sendAutoReply(m: Incoming): Promise<{ sent: boolean; why?: string }> {
+  try {
+    const c = await getContent();
+    const { emails: s, autoReply: a } = c.settings;
+    const main = fromAddress(process.env.EMAIL_FROM || "").toLowerCase();
+    const senders = formSenders(s.senders).map((x) => x.email);
+    const why = noAutoReply(m, [main, ...senders]);
+    if (why) return { sent: false, why };
+    const sender = parseSender(m.from);
+    const day = 24 * 60 * 60 * 1000;
+    if (await rateLimited(sender.address.toLowerCase(), 1, day, "auto-reply")) return { sent: false, why: "already had one today" };
+    if (await rateLimited("everyone", REPLIES_A_DAY, day, "auto-reply-all")) return { sent: false, why: "daily limit" };
+    const base = siteBase();
+    const us = m.to.map((t) => parseSender(t).address.toLowerCase()).find((t) => senders.includes(t)) ?? main;
+    const end = teamSignoff(c, inEnglish, us);
+    // Nothing the sender typed goes back out, apart from a name that looks like one.
+    const parts = [helloTo(sender.name === sender.address ? "" : sender.name, inEnglish, s.greeting), a.text, ...topicAnswers(a.topics, `${m.subject}\n${m.body ?? ""}`), end.signoff].filter((p) => p.trim());
+    const sent = await send({
+      to: [sender.address],
+      fromEmail: us,
+      subject: a.subject,
+      html: layout(parts.map((p) => `<p style="margin:0 0 14px">${rich(p, base)}</p>`).join("") + end.html, rich(s.footerNote, base)),
+      text: [...parts.map(plain), end.text, plain(s.footerNote)].filter(Boolean).join("\n\n"),
+      replyTo: us,
+      idempotencyKey: `auto-reply/${m.id}`,
+      // Marks it as automatic, so other people's out-of-office replies leave it alone.
+      headers: { "Auto-Submitted": "auto-replied", "X-Auto-Response-Suppress": "All", ...(m.messageId ? { "In-Reply-To": m.messageId, References: m.messageId } : {}) },
+    });
+    return sent ? { sent } : { sent, why: "not accepted" };
+  } catch (e) {
+    console.error("[email] automatic reply failed", e);
+    return { sent: false, why: "error" };
+  }
+}
+
+/** The office's weekly or monthly report, with the full version attached. Totals only, never anyone's name. */
+export async function sendOfficeReport(m: { title: string; label: string; rows: { label: string; value: string; before: string }[]; look: string[]; url: string; pdf: MailFile; key?: string }): Promise<boolean> {
+  const to = await teamAddresses("Online booking");
+  if (!to.length) return false;
+  const row = (r: (typeof m.rows)[number]) => `<tr><td style="padding:7px 10px 7px 0;border-top:1px solid #e3e8f4">${esc(r.label)}</td><td style="padding:7px 0;border-top:1px solid #e3e8f4;text-align:right;font-weight:bold;white-space:nowrap">${esc(r.value)}</td><td style="padding:7px 0 7px 14px;border-top:1px solid #e3e8f4;text-align:right;color:#5b6480;white-space:nowrap">${esc(r.before)}</td></tr>`;
+  return send({
+    to,
+    subject: `AngelCheck: ${m.title}, ${m.label}`,
+    html: layout(
+      `<p style="margin:0;font-size:18px;font-weight:bold">${esc(m.title)}</p><p style="margin:2px 0 16px;color:#5b6480">${esc(m.label)}</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><td></td><td></td><td style="padding:0 0 6px 14px;text-align:right;color:#5b6480;font-size:12.5px">Before</td></tr>${m.rows.map(row).join("")}</table>
+${m.look.length ? `<p style="margin:22px 0 6px;font-size:16px;font-weight:bold">Worth a look</p><ul style="margin:0;padding:0 0 0 20px">${m.look.map((l) => `<li style="margin:0 0 4px">${esc(l)}</li>`).join("")}</ul>` : ""}${button(m.url, "Open all reports")}`,
+      "Sent automatically by AngelCheck. You can switch it off in the admin, under Automations.",
+    ),
+    text: [m.title, m.label, ...m.rows.map((r) => `${r.label}: ${r.value} (before: ${r.before})`), ...m.look, m.url].join("\n"),
+    attachments: [m.pdf],
+    idempotencyKey: m.key,
+  });
 }
 
 // ---------- AngelCheck Connect (the app) ----------

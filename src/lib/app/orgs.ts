@@ -19,6 +19,8 @@ import { dayKey } from "./time";
 
 const DEMO_COOKIE = "ac_org_view";
 export type OrgView = { me: AppUser; org: Org; mode: "org" | "preview" | "demo" };
+/** Enough to read an organisation's visits, for jobs that run with nobody signed in. */
+export type OrgSource = Pick<OrgView, "org" | "mode">;
 
 const full = (o: Org): Org => ({ ...o, settings: { ...blankSettings(dayKey(o.created_at)), ...o.settings } });
 export const getOrg = async (id: string | null | undefined) => {
@@ -47,20 +49,20 @@ export async function lookAt(which: string | null) {
   else jar.delete({ name: DEMO_COOKIE, path: "/connect" });
 }
 
-/** The database gives at most 1,000 rows at a time, so a long period is fetched in halves until each part fits. */
-async function visitsBetween(orgId: string, from: number, to: number): Promise<Visit[]> {
-  const rows = await visits.list({ eq: { org_id: orgId }, gte: { starts_at: new Date(from).toISOString() }, lt: { starts_at: new Date(to).toISOString() }, order: ["starts_at", "asc"], limit: 1000 });
+/** Visits of one organisation, or of everyone. The database gives at most 1,000 rows at a time, so a long period is fetched in halves until each part fits. */
+export async function visitsBetween(orgId: string | null, from: number, to: number): Promise<Visit[]> {
+  const rows = await visits.list({ eq: orgId ? { org_id: orgId } : {}, gte: { starts_at: new Date(from).toISOString() }, lt: { starts_at: new Date(to).toISOString() }, order: ["starts_at", "asc"], limit: 1000 });
   if (rows.length < 1000 || to - from < 60_000) return rows;
   const half = Math.floor((from + to) / 2);
   return [...(await visitsBetween(orgId, from, half)), ...(await visitsBetween(orgId, half, to))];
 }
 
-export const referralsOf = cache(async (view: OrgView): Promise<Referral[]> => (view.mode === "demo" ? demoOrg().referrals : referrals.list({ eq: { org_id: view.org.id }, order: ["created_at", "desc"] })));
+export const referralsOf = cache(async (view: OrgSource): Promise<Referral[]> => (view.mode === "demo" ? demoOrg().referrals : referrals.list({ eq: { org_id: view.org.id }, order: ["created_at", "desc"] })));
 
 /** Whether an organisation may see this person's visits one by one. */
 export const shares = (r: Pick<Referral, "agreement" | "status">) => r.agreement.share && (r.status === "accepted" || r.status === "ended");
 
-export async function orgVisits(view: OrgView, range: Pick<Range, "from" | "to">): Promise<OrgVisit[]> {
+export async function orgVisits(view: OrgSource, range: Pick<Range, "from" | "to">): Promise<OrgVisit[]> {
   const { from, to } = edges(range);
   if (view.mode === "demo") return demoOrg().visits.filter((v) => Date.parse(v.starts_at) >= from && Date.parse(v.starts_at) < to).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const [rows, list] = await Promise.all([visitsBetween(view.org.id, from, to), referralsOf(view)]);
@@ -72,7 +74,7 @@ export async function orgVisits(view: OrgView, range: Pick<Range, "from" | "to">
 }
 
 /** How many worries were raised at these visits, and how many are dealt with. Numbers only: the office rings the organisation about anything serious. */
-export async function orgWorries(view: OrgView, list: OrgVisit[], range: Pick<Range, "from" | "to">): Promise<{ raised: number; closed: number }> {
+export async function orgWorries(view: OrgSource, list: OrgVisit[], range: Pick<Range, "from" | "to">): Promise<{ raised: number; closed: number }> {
   if (view.mode === "demo") {
     const { from, to } = edges(range);
     const all = demoOrg().worries.filter((w) => Date.parse(w.at) >= from && Date.parse(w.at) < to);
@@ -84,7 +86,7 @@ export async function orgWorries(view: OrgView, list: OrgVisit[], range: Pick<Ra
 }
 
 /** The day of their first visit, which is where their bills start. */
-export async function firstVisitDay(view: OrgView): Promise<string> {
+export async function firstVisitDay(view: OrgSource): Promise<string> {
   if (view.mode === "demo") return dayKey(view.org.created_at);
   const v = await visits.first({ eq: { org_id: view.org.id }, order: ["starts_at", "asc"] });
   return dayKey(v?.starts_at ?? now());

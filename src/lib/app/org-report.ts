@@ -34,7 +34,7 @@ export function toOrgVisit(v: Visit, who: { referral: string; name: string; ownR
 
 // ---------- the period on screen ----------
 export type Range = { key: string; from: string; to: string; label: string };
-const monthStart = (key: string, back = 0) => {
+export const monthStart = (key: string, back = 0) => {
   const [y, m] = key.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1 - back, 1, 12)).toISOString().slice(0, 10);
 };
@@ -85,18 +85,18 @@ export type OrgReport = {
   unpriced: number;
   moods: { id: string; n: number }[];
   buckets: Bucket[];
-  by: "week" | "month";
+  by: "day" | "week" | "month";
 };
 
 export const minutesOf = (v: OrgVisit) => (outcomeOf(v) === "done" ? (v.actual ?? v.minutes) : 0);
 export const priceOf = (v: OrgVisit, s: Pick<OrgSettings, "charge_no_answer">) => (outcomeOf(v) === "done" || (outcomeOf(v) === "none" && s.charge_no_answer) ? v.price : 0);
 
-export function reportOf(list: OrgVisit[], r: Pick<Range, "from" | "to">, settings: OrgSettings, people: number): OrgReport {
+export function reportOf(list: OrgVisit[], r: Pick<Range, "from" | "to">, settings: Pick<OrgSettings, "charge_no_answer">, people: number, daily = false): OrgReport {
   const days = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86400_000) + 1;
-  const by = days <= 100 ? "week" : "month";
-  const start = (key: string) => (by === "month" ? monthStart(key) : addDays(key, 1 - weekday(key)));
+  const by = daily ? "day" : days <= 100 ? "week" : "month";
+  const start = (key: string) => (by === "day" ? key : by === "month" ? monthStart(key) : addDays(key, 1 - weekday(key)));
   const buckets: (Bucket & { good: number })[] = [];
-  for (let k = start(r.from); k <= r.to; k = by === "month" ? monthStart(k, -1) : addDays(k, 7)) buckets.push({ from: k, label: by === "month" ? new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${k}T12:00:00Z`)) : dayMonth(`${k}T12:00:00Z`), done: 0, ahead: 0, none: 0, cancelled: 0, minutes: 0, well: null, felt: 0, good: 0 });
+  for (let k = start(r.from); k <= r.to; k = by === "month" ? monthStart(k, -1) : addDays(k, by === "day" ? 1 : 7)) buckets.push({ from: k, label: by === "month" ? new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${k}T12:00:00Z`)) : dayMonth(`${k}T12:00:00Z`), done: 0, ahead: 0, none: 0, cancelled: 0, minutes: 0, well: null, felt: 0, good: 0 });
   const n = { done: 0, ahead: 0, none: 0, cancelled: 0 };
   let [minutes, cost, unpriced, late, timed] = [0, 0, 0, 0, 0];
   const moods = new Map(moodOrder.map((m) => [m, 0]));

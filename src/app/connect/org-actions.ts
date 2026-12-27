@@ -125,7 +125,7 @@ export async function stopLooking(): Promise<void> {
 }
 
 // ---------- the office: organisations ----------
-const words: Record<string, string> = { billing: "how often they pay", rates: "prices", charge_no_answer: "paying for no answer", without_sharing: "the sharing rule", wellbeing: "seeing how people feel", po: "their order number", funding: "where the money comes from", contact_name: "the contact", contact_phone: "the contact", billing_from: "the first day of billing" };
+const words: Record<string, string> = { billing: "how often they pay", rates: "prices", charge_no_answer: "paying for no answer", without_sharing: "the sharing rule", wellbeing: "seeing how people feel", po: "their order number", funding: "where the money comes from", contact_name: "the contact", contact_phone: "the contact", billing_from: "the first day of billing", tell_report: "telling them when a report is ready", tell_bill: "telling them when a bill is ready" };
 
 export async function saveOrg(f: FormData): Promise<Result> {
   const me = await requireUser("office");
@@ -163,7 +163,7 @@ export async function saveOrg(f: FormData): Promise<Result> {
   if (billing !== "month" && !isDate(billing_from)) return refuse("Please choose the day their first bill starts.");
   if (contact_phone === null) return refuse("The contact’s phone number doesn’t look right.");
   const problem = await changeOrg(id, me.name, (o) => {
-    const settings: OrgSettings = { billing, billing_from: isDate(billing_from) ? billing_from : o.settings.billing_from, rates, charge_no_answer: str(f, "charge_no_answer") === "yes", po: str(f, "po", 60), funding, wellbeing: str(f, "wellbeing") === "yes", without_sharing, contact_name: str(f, "contact_name", 80), contact_phone };
+    const settings: OrgSettings = { billing, billing_from: isDate(billing_from) ? billing_from : o.settings.billing_from, rates, charge_no_answer: str(f, "charge_no_answer") === "yes", po: str(f, "po", 60), funding, wellbeing: str(f, "wellbeing") === "yes", without_sharing, contact_name: str(f, "contact_name", 80), contact_phone, tell_report: str(f, "tell_report") === "yes", tell_bill: str(f, "tell_bill") === "yes" };
     if (o.paid.length && (settings.billing !== o.settings.billing || settings.billing_from !== o.settings.billing_from)) return "Some bills are already marked as paid, so how often they pay can’t change here. Mark them as not paid first, then change it.";
     const changed = [...new Set([...(o.name !== name ? ["the name"] : []), ...(Object.keys(settings) as (keyof OrgSettings)[]).filter((k) => JSON.stringify(settings[k]) !== JSON.stringify(o.settings[k])).map((k) => words[k])])];
     return { patch: { name, kind, settings }, what: changed.length ? `Changed ${changed.join(", ")}` : "Saved without changes" };

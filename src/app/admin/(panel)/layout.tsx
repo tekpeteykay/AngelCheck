@@ -13,6 +13,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin", label: "Dashboard", icon: "home" },
     { href: "/admin/requests", label: "Requests & bookings", icon: "inbox", badge: fresh },
     { href: "/admin/payments", label: "Payments", icon: "card" },
+    { href: "/admin/automations", label: "Automations", icon: "loop" },
     { group: "Team", href: "/admin/team", label: "Team", icon: "people" },
     ...(owner ? [{ group: "Team", href: "/admin/users", label: "Website logins", icon: "key" }] : []),
     { group: "Team", href: "/admin/signature", label: "My signature", icon: "sign" },
